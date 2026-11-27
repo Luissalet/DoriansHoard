@@ -71,6 +71,58 @@ type Sheet = {
   traits: Trait[];
 };
 type Snapshot = { sheet: Sheet; permissions: Permissions };
+type Permission = { origin: Origin; spans: Span[] };
+type WriteState = {
+  revision: number;
+  phase: "idle" | "pending" | "saved" | "revoked" | "save_error" | "revoke_error";
+};
+const idleWrite: WriteState = { revision: 0, phase: "idle" };
+
+function label(t: ReturnType<typeof useText>, [es, en]: readonly [string, string]) {
+  return t(es, en);
+}
+
+// A write can outlive the audience view or an archive switch. Keep its state in
+// the workspace and invalidate only the archive and audience it changed.
+export function usePersonaPermissionWrites(api: API, space: string) {
+  const [writes, setWrites] = useState<Partial<Record<string, WriteState>>>({});
+  const pending = useRef(new Set<string>());
+  const key = (audience: Audience) => space + "/" + audience;
+
+  async function change(audience: Audience, id: string, permission?: Permission) {
+    const scope = key(audience);
+    if (pending.current.has(scope)) return false;
+    pending.current.add(scope);
+    setWrites((previous) => ({
+      ...previous,
+      [scope]: { revision: previous[scope]?.revision ?? 0, phase: "pending" },
+    }));
+
+    const path = "/persona/sources/" + audience + "/" + encodeURIComponent(id);
+    let phase: WriteState["phase"];
+    try {
+      if (permission) {
+        await api(path, { ...permission, owner_authored: true }, "PUT");
+        phase = "saved";
+      } else {
+        await api(path, undefined, "DELETE");
+        phase = "revoked";
+      }
+    } catch {
+      phase = permission ? "save_error" : "revoke_error";
+    }
+    pending.current.delete(scope);
+    setWrites((previous) => ({
+      ...previous,
+      [scope]: { revision: (previous[scope]?.revision ?? 0) + 1, phase },
+    }));
+    return phase === "saved" || phase === "revoked";
+  }
+
+  return { current: (audience: Audience) => writes[key(audience)] ?? idleWrite, change };
+}
+
+type PermissionWrites = ReturnType<typeof usePersonaPermissionWrites>;
 
 function SourceEditor({
   source,
@@ -165,7 +217,7 @@ function SourceEditor({
           }}
         >
           {(Object.keys(origins) as Origin[]).map((value) => (
-            <option key={value} value={value}>{t(...origins[value])}</option>
+            <option key={value} value={value}>{label(t, origins[value])}</option>
           ))}
         </select>
       </label>
@@ -206,13 +258,13 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
         <li key={trait.id} className="persona-trait">
           <div>
             <h3>{trait.kind === "verbal_style"
-              ? t("Estilo verbal", "Verbal style") + " · " + t(...styleFeatures[trait.feature])
-              : t(...kinds[trait.kind])}</h3>
+              ? t("Estilo verbal", "Verbal style") + " · " + label(t, styleFeatures[trait.feature])
+              : label(t, kinds[trait.kind])}</h3>
             {trait.kind === "verbal_style" ? (
               <>
                 <p className="persona-meta">
-                  {t("Contexto", "Context")} · {t(...contexts[trait.context])}
-                  {" / "}{t("Frecuencia", "Frequency")} · {t(...frequencies[trait.frequency])}
+                  {t("Contexto", "Context")} · {label(t, contexts[trait.context])}
+                  {" / "}{t("Frecuencia", "Frequency")} · {label(t, frequencies[trait.frequency])}
                 </p>
                 {trait.examples.map((example, index) => (
                   <blockquote key={example.source_id + "-" + index}>
@@ -232,7 +284,7 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
               {trait.evidence.map((item) => (
                 <li key={item.source_id + "-" + item.card_id}>
                   <span>{titles.get(item.source_id) ?? item.source_id}</span>
-                  <small>{t(...origins[item.origin])}</small>
+                  <small>{label(t, origins[item.origin])}</small>
                   <small>{t("Fuente", "Source")} {item.source_id}</small>
                   <small>{t("Ficha revisada", "Reviewed entry")} {item.card_id}</small>
                 </li>
@@ -246,86 +298,65 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
 }
 
 function AudienceView({
-  api, audience, sources, openPortrait,
+  api, audience, sources, openPortrait, writes,
 }: {
   api: API;
   audience: Audience;
   sources: Source[];
   openPortrait: () => void;
+  writes: PermissionWrites;
 }) {
   const t = useText();
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [loadError, setLoadError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<"saved" | "revoked" | null>(null);
-  const [writeError, setWriteError] = useState<"save" | "revoke" | null>(null);
+  const { phase, revision } = writes.current(audience);
+  const busy = phase === "pending";
+  const [retry, setRetry] = useState(0);
+  const [loaded, setLoaded] = useState<{ snapshot: Snapshot | null; revision: number; retry: number } | null>(null);
+  const view = !busy && loaded?.revision === revision && loaded.retry === retry ? loaded : null;
+  const snapshot = view?.snapshot ?? null;
+  const loadError = view !== null && snapshot === null;
   const [sourceId, setSourceId] = useState("");
   const source = sources.find((item) => item.id === sourceId);
   const permissionsHeading = useRef<HTMLHeadingElement>(null);
   const owns = new Map<string, Grant>(snapshot?.permissions.sources.map((grant) => [grant.source_id, grant]));
   const titles = new Map(sources.map((item) => [item.id, item.title]));
-  const path = "/persona/sources/" + audience;
-
   useEffect(() => {
+    if (busy) return;
     let live = true;
     Promise.all([
       api<Sheet>("/persona/sheets/" + audience),
       api<Permissions>("/persona/sources/" + audience),
     ]).then(([sheet, permissions]) => {
-      if (live) setSnapshot({ sheet, permissions });
+      if (live) setLoaded({ snapshot: { sheet, permissions }, revision, retry });
     }).catch(() => {
-      if (live) setLoadError(true);
+      if (live) setLoaded({ snapshot: null, revision, retry });
     });
     return () => { live = false; };
-  }, [api, audience, revision]);
+  }, [api, audience, busy, revision, retry]);
 
-  function refresh() {
-    setSnapshot(null);
-    setLoadError(false);
-    setRevision((value) => value + 1);
-  }
-
-  async function changePermission(id: string, permission?: { origin: Origin; spans: Span[] }) {
+  async function changePermission(id: string, permission?: Permission) {
     if (!snapshot || busy) return;
-    setBusy(true);
-    setNotice(null);
-    setWriteError(null);
-    try {
-      const url = path + "/" + encodeURIComponent(id);
-      if (permission) {
-        await api(url, { ...permission, owner_authored: true }, "PUT");
-        setNotice("saved");
-      } else {
-        await api(url, undefined, "DELETE");
-        setNotice("revoked");
-      }
+    if (await writes.change(audience, id, permission)) {
       if (sourceId === id) setSourceId("");
       permissionsHeading.current?.focus();
-    } catch {
-      setWriteError(permission ? "save" : "revoke");
-    } finally {
-      refresh();
-      setBusy(false);
     }
   }
 
   return (
     <>
       <div className="persona-messages" aria-live="polite">
-        {notice && <p className="alert success">{notice === "saved"
+        {(phase === "saved" || phase === "revoked") && <p className="alert success">{phase === "saved"
           ? t("Permiso guardado para esta audiencia.", "Permission saved for this audience.")
           : t("Permiso revocado para esta audiencia.", "Permission revoked for this audience.")}</p>}
       </div>
-      {writeError && (
-        <p className="alert error" role="alert">{writeError === "save"
+      {(phase === "save_error" || phase === "revoke_error") && (
+        <p className="alert error" role="alert">{phase === "save_error"
           ? t("No se pudo confirmar el permiso. Comprueba el estado y vuelve a guardar.", "Could not confirm the permission. Check its status and save again.")
           : t("No se pudo confirmar la revocación. Comprueba el estado y vuelve a intentarlo.", "Could not confirm revocation. Check its status and try again.")}</p>
       )}
       {loadError && (
         <div className="alert error" role="alert">
           <p>{t("No se pudo cargar esta audiencia.", "Could not load this audience.")}</p>
-          <button className="secondary" onClick={refresh}>{t("Reintentar", "Retry")}</button>
+          <button className="secondary" onClick={() => setRetry((value) => value + 1)}>{t("Reintentar", "Retry")}</button>
         </div>
       )}
       <div className="persona-layout">
@@ -375,7 +406,7 @@ function AudienceView({
                   <li key={grant.source_id}>
                     <span>
                       {titles.get(grant.source_id) ?? grant.source_id}
-                      <small>{t(...origins[grant.origin])}</small>
+                      <small>{label(t, origins[grant.origin])}</small>
                     </span>
                     <button
                       className="danger text-button"
@@ -429,7 +460,7 @@ function AudienceView({
               <ol>
                 {snapshot.permissions.events.map((event, index) => (
                   <li key={event.source_id + "-" + event.created_at + "-" + index}>
-                    <strong>{t(...actions[event.action])}</strong>
+                    <strong>{label(t, actions[event.action])}</strong>
                     <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString(t("es-ES", "en-GB"))}</time>
                     <small>{t("Fuente", "Source")} {event.source_id}</small>
                   </li>
@@ -443,7 +474,14 @@ function AudienceView({
   );
 }
 
-export function PersonaSheet({ api, sources, openPortrait }: { api: API; sources: Source[]; openPortrait: () => void }) {
+export function PersonaSheet({
+  api, sources, openPortrait, writes,
+}: {
+  api: API;
+  sources: Source[];
+  openPortrait: () => void;
+  writes: PermissionWrites;
+}) {
   const t = useText();
   const [audience, setAudience] = useState<Audience>("owner");
   return (
@@ -470,6 +508,7 @@ export function PersonaSheet({ api, sources, openPortrait }: { api: API; sources
         audience={audience}
         sources={sources.filter((source) => source.kind === "owner_statement" && source.author === "owner")}
         openPortrait={openPortrait}
+        writes={writes}
       />
     </>
   );

@@ -6,7 +6,7 @@
 
 Open **Persona sheet**, choose an audience, and pick an own source. Select the text with a mouse, touch handles, or Shift and the arrow keys. Choose **Add selected excerpt** for each passage and review the selection before saving permission. Saving a new selection replaces the previous one.
 
-The sheet displays reviewed traits and their evidence for the selected audience. When the sheet is disabled, open **The reflection → Portrait** to review consent. **Revoke** removes the excerpts for that audience and refreshes the sheet. The history shows the action, date, and source identifier. The original remains in the archive.
+The sheet displays reviewed traits and their evidence for the selected audience. When the sheet is disabled, open **The reflection → Portrait** to review consent. **Revoke** removes the excerpts for that audience and refreshes the sheet. You can switch audiences while the change is running. The affected view waits for it to finish before displaying its traits, permissions and history again. The history shows the action, date, and source identifier. The original remains in the archive.
 
 A new demo includes reviewed synthetic examples of a criterion and verbal style. The sources start without permission and portrait consent starts off.
 

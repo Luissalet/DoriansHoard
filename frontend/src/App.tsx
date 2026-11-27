@@ -37,7 +37,7 @@ import { Lab } from "./Lab";
 import { Neuro } from "./Neuro";
 import { Agents } from "./Agents";
 import { Reflection } from "./Reflection";
-import { PersonaSheet } from "./PersonaSheet";
+import { PersonaSheet, usePersonaPermissionWrites } from "./PersonaSheet";
 import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 
@@ -112,6 +112,7 @@ function Workspace({
     }
     return response.json();
   }, [space]);
+  const personaWrites = usePersonaPermissionWrites(api, space);
   const refresh = async () => {
     setArchive(await api<Archive>("/archive"));
     setResult(null);
@@ -778,6 +779,7 @@ function Workspace({
                     api={api}
                     sources={archive.sources}
                     openPortrait={() => navigate("reflection")}
+                    writes={personaWrites}
                   />
                 )}
               {page === "neuro" && <Neuro />}

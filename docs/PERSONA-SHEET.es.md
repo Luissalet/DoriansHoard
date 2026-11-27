@@ -6,7 +6,7 @@
 
 Abre **Ficha de persona**, elige la audiencia y selecciona una fuente propia. Marca el texto con el ratón, los controles táctiles o Mayús y las flechas. Pulsa **Añadir tramo marcado** para cada fragmento y revisa la selección antes de guardar el permiso. Puedes guardar una nueva selección para sustituir la anterior.
 
-La ficha muestra los rasgos revisados y su evidencia para la audiencia elegida. Si está desactivada, abre **El reflejo → Retrato** para revisar el consentimiento. **Revocar** retira los tramos de esa audiencia y actualiza la ficha. El historial muestra la acción, la fecha y el identificador de la fuente. El original sigue en el archivo.
+La ficha muestra los rasgos revisados y su evidencia para la audiencia elegida. Si está desactivada, abre **El reflejo → Retrato** para revisar el consentimiento. **Revocar** retira los tramos de esa audiencia y actualiza la ficha. Puedes cambiar de audiencia mientras se aplica el cambio. La vista afectada espera a que termine antes de mostrar de nuevo sus rasgos, permisos e historial. El historial muestra la acción, la fecha y el identificador de la fuente. El original sigue en el archivo.
 
 Una demo nueva incluye ejemplos sintéticos revisados, de criterio y de estilo verbal. Las fuentes empiezan sin permisos y el consentimiento inicial del retrato se mantiene desactivado.
 
