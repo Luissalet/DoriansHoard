@@ -1,5 +1,5 @@
 """Transactional single-owner evidence store; imported text is always data."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -156,13 +156,18 @@ class Store:
                     self.event(db, child, 'dependency_invalidated')
             return {'id': claim_id, 'state': state, 'affected': len(affected) if state != 'confirmed' else 0}
 
+    @staticmethod
+    def _claim_rows(db):
+        claims = [dict(row) for row in db.execute('SELECT * FROM claims ORDER BY created_at DESC,id')]
+        for claim in claims:
+            claim['dependencies'] = [row[0] for row in db.execute(
+                'SELECT parent FROM dependencies WHERE child=? ORDER BY parent', (claim['id'],))]
+        return claims
+
     def snapshot(self):
         with self.connect() as db:
             sources = [dict(r) for r in db.execute('SELECT * FROM sources ORDER BY created_at DESC,id')]
-            claims = [dict(r) for r in db.execute('SELECT * FROM claims ORDER BY created_at DESC,id')]
-            for claim in claims:
-                claim['dependencies'] = [r[0] for r in db.execute(
-                    'SELECT parent FROM dependencies WHERE child=? ORDER BY parent', (claim['id'],))]
+            claims = self._claim_rows(db)
             events = [dict(r) for r in db.execute('SELECT * FROM events ORDER BY created_at,id')]
         return {'format': 'selfhoard.archive', 'version': 1, 'sources': sources, 'claims': claims, 'events': events}
 
@@ -178,14 +183,14 @@ class Store:
                 db.execute('DELETE FROM sources WHERE id=?', (source_id,))
         return result
 
-    def search(self, query, as_of=None, *, include_all=False, offset=0, limit=30):
+    def search(self, query, as_of=None, *, include_all=False, offset=0, limit=30, allow_claim=None, db=None):
         # Conservative keyword retrieval, never a generated biographical answer.
         stop = set('que cual cuales es el la los las mi mis un una de del en por para y a al lo se me con como what which is are my the a an of in for and do i does have can you know about'.split())
         terms = [t for t in re.findall(r'\w+', normalized(query)) if t not in stop][:24]
         day = str(as_of or date.today())
-        archive = self.snapshot()
-        sources = {s['id']: s for s in archive['sources']}
-        by_id = {c['id']: c for c in archive['claims']}
+        with (self.connect() if db is None else nullcontext(db)) as connection:
+            sources = {row['id']: row for row in connection.execute('SELECT id,title,kind FROM sources')}
+            claims = self._claim_rows(connection)
 
         def directly_eligible(c):
             if c['state'] != 'confirmed' or c['kind'] != 'owner_statement' or c['subject'] != 'owner':
@@ -194,12 +199,12 @@ class Store:
                 return False
             if sources[c['source_id']]['kind'] != 'owner_statement':
                 return False
-            return True
+            return allow_claim is None or allow_claim(c)
 
         # Propagate invalid ancestors iteratively, including very deep imports.
-        blocked = {c['id'] for c in archive['claims'] if not directly_eligible(c)}
-        children = {item_id: [] for item_id in by_id}
-        for c in archive['claims']:
+        blocked = {c['id'] for c in claims if not directly_eligible(c)}
+        children = {c['id']: [] for c in claims}
+        for c in claims:
             for parent in c['dependencies']:
                 children[parent].append(c['id'])
         pending = list(blocked)
@@ -210,14 +215,15 @@ class Store:
                     pending.append(child)
 
         results = []
-        for claim in archive['claims']:
+        for claim in claims:
             if (not terms and not include_all) or claim['id'] in blocked:
                 continue
             words = set(re.findall(r'\w+', normalized(claim['text'])))
             if all(t in words for t in terms):
                 results.append(claim | {'source_title': sources[claim['source_id']]['title']})
-        return {'status': 'evidence' if results else 'unknown', 'matches': results[offset:offset+limit],
-                'total': len(results), 'has_more': len(results) > offset+limit,
+        end = None if limit is None else offset + limit
+        return {'status': 'evidence' if results else 'unknown', 'matches': results[offset:end],
+                 'total': len(results), 'has_more': end is not None and len(results) > end,
                 'method': 'literal_keywords', 'as_of': day}
 
     def restore(self, data: Archive):

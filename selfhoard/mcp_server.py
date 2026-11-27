@@ -73,6 +73,20 @@ def make_server(url: str, token: str):
         return await call('read_reflection', {'query':query,'offset':offset})
 
     @server.tool(annotations=read)
+    async def read_persona_sheet(audience: Literal['owner', 'third_party']) -> dict:
+        """Read the current approved traits and their evidence for one audience.
+
+        Requires that audience's persona permission. Refresh before each use.
+        Replace the cached sheet on change and clear it if access is denied.
+        """
+        return await call('read_persona_sheet', {'audience': audience})
+
+    @server.tool(annotations=read)
+    async def recall_persona_memory(audience: Literal['owner', 'third_party'], query: str) -> dict:
+        """Look up currently authorized literal evidence. Say it is unknown if none is returned."""
+        return await call('recall_persona_memory', {'audience': audience, 'query': query})
+
+    @server.tool(annotations=read)
     async def read_evidence(id: str) -> dict:
         """Read a source by source_id. Requires evidence.read; may expose unreviewed text."""
         return await call('read_evidence', {'id': id})

@@ -10,6 +10,7 @@ from .lab import Lab, SCENARIOS, TrialInput, AnswerInput, TrialPageInput
 from .agents import AgentHub, GrantInput, SwitchInput, UpdateReview
 from .decisions import Decisions, DecisionVault
 from .providers import ProviderManager
+from .persona_api import install as install_persona
 from .reflection_api import install as install_reflection
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
@@ -49,6 +50,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         return request.headers.get('X-Hoard-Space', 'personal')
 
     install_reflection(app,store,space_of,providers,vaults)
+    install_persona(app, store, space_of)
 
     def mutate_memory(request, operation):
         result=operation(store(request))

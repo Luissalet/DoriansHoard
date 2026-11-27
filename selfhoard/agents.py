@@ -10,15 +10,17 @@ import secrets
 from typing import Literal
 from pydantic import Field, ValidationError, field_validator
 from .models import StrictModel
+from .persona_sheet import AUDIENCE_SCOPES, AudienceInput, MemoryQuery, PersonaSheet
 from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
 
-Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read']
+Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read',
+                'persona.owner.read', 'persona.third_party.read']
 
 
 class GrantInput(StrictModel):
     name: str = Field(min_length=1, max_length=80)
-    scopes: list[Scope] = Field(min_length=1, max_length=5)
+    scopes: list[Scope] = Field(min_length=1, max_length=7)
     days: int = Field(default=30, ge=1, le=365, strict=True)
 
     @field_validator('name')
@@ -69,6 +71,8 @@ TOOLS = {
     'connection_status': (None, StrictModel),
     'read_context': ('context.read', ContextInput),
     'read_reflection': ('reflection.read', ContextInput),
+    'read_persona_sheet': (None, AudienceInput),
+    'recall_persona_memory': (None, MemoryQuery),
     'read_evidence': ('evidence.read', IdInput),
     'get_changes': ('context.read', RevisionInput),
     'submit_update': ('updates.write', UpdateInput),
@@ -181,6 +185,9 @@ class AgentHub(Store):
                 if scope and scope not in json.loads(grant['scopes']):
                     raise DomainError('scope_denied', 403)
                 data = schema.model_validate(arguments)
+                if action in ('read_persona_sheet', 'recall_persona_memory'):
+                    if AUDIENCE_SCOPES[data.audience] not in json.loads(grant['scopes']):
+                        raise DomainError('scope_denied', 403)
                 result = self.dispatch(db, grant, action, data, stores[space], labs[space])
             except ValidationError:
                 error = DomainError('invalid_arguments', 422)
@@ -214,6 +221,10 @@ class AgentHub(Store):
                     'Do not exaggerate catchphrases. Predictions are uncertain; reasons are reconstructed from evidence, not private thoughts. '
                     'Do not invent anecdotes. No conversations or held-out evaluation labels are included. '
                     'Re-read this tool before personalization and replace cached context after a revision change.'}
+        if action == 'read_persona_sheet':
+            return PersonaSheet(store).read(space, data.audience)
+        if action == 'recall_persona_memory':
+            return PersonaSheet(store).recall(data.audience, data.query)
         if action in ('read_context', 'get_changes'):
             eligible = store.search('', include_all=True, limit=100000)
             accepted = [dict(r) for r in db.execute("SELECT * FROM updates WHERE space=? AND state='accepted' ORDER BY created_at DESC", (space,))]

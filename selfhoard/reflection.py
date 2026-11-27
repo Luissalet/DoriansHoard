@@ -7,6 +7,7 @@ import re
 from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from .models import StrictModel, SourceInput
+from .persona_sheet import PersonaSheet, StyleContext, StyleFeature, TraitKind
 from .store import Store, DomainError, now, uid, normalized
 
 
@@ -26,7 +27,8 @@ CardKind = Literal['memory', 'chapter', 'person', 'criterion', 'word', 'voice', 
 
 
 class ExpressionPattern(StrictModel):
-    feature: Literal['catchphrase', 'vocabulary', 'rhythm', 'humor', 'address', 'storytelling', 'gesture'] = 'catchphrase'
+    feature: StyleFeature = 'catchphrase'
+    context: StyleContext = 'general'
     exact_examples: list[str] = Field(default_factory=list, max_length=8)
     use_when: str = Field(default='', max_length=1000)
     avoid_when: str = Field(default='', max_length=1000)
@@ -54,9 +56,12 @@ class CardInput(StrictModel):
     audiences: list[str] = Field(default_factory=list, max_length=30)
     supporting_claims: list[str] = Field(default_factory=list, max_length=50)
     expression: ExpressionPattern | None = None
+    persona_trait: TraitKind | None = None
 
     @model_validator(mode='after')
     def expression_evidence(self):
+        if self.persona_trait and self.kind != 'criterion':
+            raise ValueError('persona_trait_requires_criterion_card')
         if self.expression:
             if self.kind != 'voice':
                 raise ValueError('expression_requires_voice_card')
@@ -170,6 +175,7 @@ class Reflection(Store):
                 DELETE FROM packets WHERE id IN (SELECT packet_id FROM packet_sources WHERE source_id=OLD.source_id);
               END;
             ''')
+        PersonaSheet(self).install()
 
     def persona(self):
         with self.connect() as db:
