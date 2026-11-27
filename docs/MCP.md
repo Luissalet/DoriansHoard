@@ -21,11 +21,14 @@ El catálogo actual añade `read_reflection`, que requiere el permiso independie
 | --- | --- | --- |
 | Identidad de la conexión | `connection_status` | Archivo fijo, nombre, caducidad, permisos y reglas. También exige conexión habilitada y válida. |
 | `context.read` | `read_context`, `get_changes` | Declaraciones propias confirmadas vigentes y aportaciones de IA aceptadas, en categorías separadas. |
+| `persona.owner.read` / `persona.third_party.read` | `read_persona_sheet`, `recall_persona_memory` | Ficha y recuerdos citados para la audiencia autorizada, con permisos por fuente. |
 | `evidence.read` | `read_evidence` | Fuente original por ID; puede incluir contenido no revisado. No se concede por defecto. |
 | `updates.write` | `submit_update`, `list_my_updates` | Enviar novedades pendientes y consultar solo las propias. |
 | `lab.run` | `list_scenarios`, `start_trial`, `read_trial`, `list_trials` | Preparar/consultar actividades manuales; nunca contestar por el propietario. |
 
 Todas las llamadas verifican clave, pausa, caducidad y permiso en el servidor. El archivo personal/demo se fija al crear la credencial: una cabecera o argumento no lo cambia. No existen herramientas MCP para confirmar, rechazar, borrar, restaurar, otorgar permisos o responder pruebas. Las anotaciones MCP describen herramientas; la autorización efectiva se hace en el servidor.
+
+La [ficha de persona](PERSONA-SHEET.es.md) tiene permisos independientes de `context.read` y `reflection.read`. Vuelve a leerla para su audiencia antes de usarla y descarta la copia anterior si se retira el acceso.
 
 `list_trials(offset=0, limit=25, answered=null)` descubre los IDs de todo el
 historial de la demostración manual. Admite páginas de 1–100, `answered=true`
