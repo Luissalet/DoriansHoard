@@ -70,6 +70,36 @@ def read(client, credential, audience):
     return success(call(client, credential, 'read_persona_sheet', {'audience': audience}))
 
 
+def test_seeded_demo_has_reviewed_own_sources_without_preapproved_permissions(demo):
+    client, _ = demo
+    archive = success(client.get('/api/archive'))
+    own = [source for source in archive['sources']
+           if source['author'] == 'owner' and source['kind'] == 'owner_statement']
+    assert len(own) == 2
+    criteria = next(source for source in own if source['text'].startswith('🧭'))
+    style = next(source for source in own if source is not criteria)
+    prefix, _, passage = criteria['text'].partition('\r\n')
+    assert passage and prefix
+    assert success(client.get('/api/persona/sheets/owner'))['status'] == 'disabled'
+    assert success(client.get('/api/persona/sources/owner'))['sources'] == []
+
+    consent(client)
+    for audience in ('owner', 'third_party'):
+        success(allow(client, criteria['id'], audience, text=criteria['text'], start=len(prefix) + 2))
+        success(allow(client, style['id'], audience, text=style['text']))
+    owner = success(client.get('/api/persona/sheets/owner'))
+    others = success(client.get('/api/persona/sheets/third_party'))
+    assert {trait['kind'] for trait in owner['traits']} == {'criterion', 'verbal_style'}
+    assert [trait['text'] for trait in others['traits']] == [passage]
+
+    success(client.delete(f"/api/persona/sources/owner/{criteria['id']}"))
+    success(client.post('/api/demo'))
+    assert [trait['kind'] for trait in success(client.get('/api/persona/sheets/owner'))['traits']] == ['verbal_style']
+    assert success(client.get('/api/persona/sheets/third_party')) == others
+    revoked = success(client.get('/api/persona/sources/owner'))['events'][0]
+    assert revoked['action'] == 'revoked' and set(revoked) == {'action', 'source_id', 'created_at'}
+
+
 def test_persona_default_denial_and_agent_scopes(demo):
     client, archive = demo
     owner = grant(client, ['persona.owner.read'])
