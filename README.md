@@ -29,6 +29,7 @@ Self Hoard makes those ingredients inspectable. A memory keeps its source; an in
 | --- | --- | --- |
 | Personal archive | SQLite sources, literal quotes, review, attribution, dependency invalidation, JSON/Markdown export | Literal lexical retrieval; the archive export is not a complete reflection backup |
 | Reflection | Portrait, memory and expression cards, exact input preview, cited conversation, Spanish/English interface | No personal model fine-tuning, audio style extraction or voice cloning |
+| [Persona sheet](docs/PERSONA-SHEET.md) | Select and authorise excerpts from own sources per audience, review traits and their evidence, and revoke access | Uses reviewed literal excerpts |
 | Model connections | Ollama, local OpenAI-compatible servers, OpenAI Responses and Anthropic Messages adapters | The cloud adapters have no credential-based verification yet |
 | AI interoperability | MCP tools with scoped reads, change polling, an attributed update inbox, expiry and revocation | AI clients cannot approve evidence or grant themselves access |
 | Decisions laboratory | Bilingual example editor, explicit review, local pairwise preference fitting, sealed blind trials, result comparison | Human-supplied feature ratings; uncalibrated estimates; no validated personality fidelity |

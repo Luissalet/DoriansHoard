@@ -2,6 +2,14 @@
 
 [English](PERSONA-SHEET.md) · [JSON Schema v1](persona-sheet.v1.schema.json)
 
+## Usar la pantalla
+
+Abre **Ficha de persona**, elige la audiencia y selecciona una fuente propia. Marca el texto con el ratón, los controles táctiles o Mayús y las flechas. Pulsa **Añadir tramo marcado** para cada fragmento y revisa la selección antes de guardar el permiso. Puedes guardar una nueva selección para sustituir la anterior.
+
+La ficha muestra los rasgos revisados y su evidencia para la audiencia elegida. Si está desactivada, abre **El reflejo → Retrato** para revisar el consentimiento. **Revocar** retira los tramos de esa audiencia y actualiza la ficha. El historial muestra la acción, la fecha y el identificador de la fuente. El original sigue en el archivo.
+
+Una demo nueva incluye ejemplos sintéticos revisados, de criterio y de estilo verbal. Las fuentes empiezan sin permisos y el consentimiento inicial del retrato se mantiene desactivado.
+
 ## Contrato y procedencia
 
 `read_persona_sheet(audience)` entrega una vista de Dorian para `owner` (la persona a solas) o `third_party` (terceros). La ficha incluye `schema_version`, `version`, `fingerprint`, `status` y `provenance`. La procedencia identifica el archivo, Dorian y la revisión del extractor `verified-excerpts-v1`. Ante terceros, `disclose_digital_double=true` indica que la aplicación debe presentarse como doble digital.

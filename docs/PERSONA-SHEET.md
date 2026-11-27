@@ -2,6 +2,14 @@
 
 [Castellano](PERSONA-SHEET.es.md) · [JSON Schema v1](persona-sheet.v1.schema.json)
 
+## Using the screen
+
+Open **Persona sheet**, choose an audience, and pick an own source. Select the text with a mouse, touch handles, or Shift and the arrow keys. Choose **Add selected excerpt** for each passage and review the selection before saving permission. Saving a new selection replaces the previous one.
+
+The sheet displays reviewed traits and their evidence for the selected audience. When the sheet is disabled, open **The reflection → Portrait** to review consent. **Revoke** removes the excerpts for that audience and refreshes the sheet. The history shows the action, date, and source identifier. The original remains in the archive.
+
+A new demo includes reviewed synthetic examples of a criterion and verbal style. The sources start without permission and portrait consent starts off.
+
 ## Contract and provenance
 
 `read_persona_sheet(audience)` returns a Dorian view for `owner` (the person alone) or `third_party`. The sheet carries `schema_version`, `version`, `fingerprint`, `status` and `provenance`. Provenance identifies the archive, Dorian and the `verified-excerpts-v1` extractor. For a third-party audience, `disclose_digital_double=true` tells the client to identify itself as a digital double.
