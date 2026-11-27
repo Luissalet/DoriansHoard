@@ -29,6 +29,7 @@ Self Hoard hace inspeccionables esos ingredientes. Un recuerdo conserva su fuent
 | --- | --- | --- |
 | Archivo personal | Fuentes en SQLite, citas literales, revisión, atribución, invalidación de dependencias, exportación JSON/Markdown | Recuperación léxica literal; la exportación del archivo no es una copia completa del reflejo |
 | Reflejo | Retrato, fichas de recuerdo y de expresión, vista previa exacta de la entrada, conversación con citas, interfaz en español e inglés | Sin ajuste fino de un modelo personal, extracción de estilo de audio ni clonación de voz |
+| [Ficha de persona](docs/PERSONA-SHEET.es.md) | Selección de tramos de fuentes propias, permisos por audiencia, rasgos con su evidencia y revocación | Usa extractos literales revisados |
 | Conexiones de modelo | Ollama, servidores locales compatibles con OpenAI, adaptadores OpenAI Responses y Anthropic Messages | Los adaptadores en la nube aún no se han verificado con credenciales |
 | Interoperabilidad con IA | Herramientas MCP con lecturas acotadas, sondeo de cambios, bandeja de aportaciones atribuidas, caducidad y revocación | Las IA cliente no pueden aprobar evidencias ni concederse acceso |
 | Laboratorio de decisiones | Editor bilingüe de ejemplos, revisión explícita, ajuste local de preferencias por pares, pruebas ciegas selladas, comparación de resultados | Valoraciones de rasgos aportadas por una persona; estimaciones sin calibrar; sin fidelidad de personalidad validada |
