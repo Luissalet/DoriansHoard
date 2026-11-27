@@ -2,9 +2,14 @@
 from fastapi import Request
 
 from .persona_sheet import Audience, PersonaSheet, SourcePermission
+from .style_proposals import enqueue
 
 
 def install(app, store, space_of):
+    @app.post('/api/persona/proposals/{audience}')
+    def propose_styles(audience: Audience, request: Request):
+        return enqueue(store(request), audience)
+
     @app.get('/api/persona/sheets/{audience}')
     def read_persona(audience: Audience, request: Request):
         return PersonaSheet(store(request)).read(space_of(request), audience)

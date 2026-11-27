@@ -134,7 +134,7 @@ def test_extractor_requires_individual_permission_and_exact_self_authored_style(
     trait = body['traits'][0]
     assert trait['evidence'] == [{'source_id': src, 'card_id': wanted, 'origin': 'owner_message'}]
     assert trait['examples'] == [{'source_id': src, 'text': 'el torno no tiene prisa'}]
-    assert trait['context'] == 'formal' and trait['confidence'] == 'moderate'
+    assert trait['context'] == 'formal' and trait['confidence'] == 'low'
     assert {no_example, hidden, intruder, invalid}.isdisjoint({t['id'] for t in body['traits']})
 
 

@@ -23,7 +23,7 @@ def install(app, store, space_of, providers, vaults):
     @app.get('/api/reflection')
     def reflection(request: Request):
         memory=store(request)
-        return memory.persona() | {'cards':memory.cards(),'conversations':memory.conversations()}
+        return memory.persona() | {'cards':memory.cards(include_proposals=True),'conversations':memory.conversations()}
 
     @app.post('/api/reflection/persona')
     def persona(data: PersonaInput, request: Request):

@@ -7,6 +7,7 @@ from pydantic import ConfigDict, Field, model_validator
 
 from .models import StrictModel
 from .store import DomainError, normalized, now
+from .style_proposals import authorized_spans, confidence, representative_examples, proposal_context, proposal_support
 
 Audience = Literal['owner', 'third_party']
 Origin = Literal['owner_text', 'owner_message', 'owner_microphone']
@@ -15,7 +16,7 @@ StyleFeature = Literal['catchphrase', 'turn_of_phrase', 'vocabulary', 'rhythm', 
                        'register', 'address', 'storytelling', 'gesture']
 StyleContext = Literal['general', 'casual', 'formal', 'technical', 'intimate']
 Frequency = Literal['unknown', 'rare', 'sometimes', 'often']
-Confidence = Literal['moderate', 'high']
+Confidence = Literal['low', 'moderate', 'high']
 AUDIENCE_SCOPES = {'owner': 'persona.owner.read', 'third_party': 'persona.third_party.read'}
 
 
@@ -30,6 +31,7 @@ class MemoryQuery(AudienceInput):
 class Span(StrictModel):
     start: int = Field(ge=0, strict=True)
     end: int = Field(gt=0, strict=True)
+    context: StyleContext = 'general'
 
 
 class SourcePermission(StrictModel):
@@ -116,7 +118,7 @@ def is_own_source(source):
 
 def exact_excerpt(source, text):
     return bool(isinstance(text, str) and text.strip() and
-                any(text in source['text'][start:end] for start, end in source['spans']))
+                any(text in source['text'][start:end] for start, end, _ in authorized_spans(source)))
 
 
 class PersonaSheet:
@@ -134,6 +136,10 @@ class PersonaSheet:
                 CREATE TABLE IF NOT EXISTS persona_permission_events (
                     seq INTEGER PRIMARY KEY AUTOINCREMENT, audience TEXT NOT NULL,
                     source_id TEXT NOT NULL, action TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS persona_style_proposals (
+                    card_id TEXT PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+                    audience TEXT NOT NULL, signature TEXT NOT NULL, signal TEXT NOT NULL,
+                    occurrences TEXT NOT NULL, UNIQUE(audience, signature));
                 CREATE TABLE IF NOT EXISTS persona_sheet_versions (
                     audience TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, version INTEGER NOT NULL);
                 CREATE TRIGGER IF NOT EXISTS persona_permission_revoked
@@ -148,11 +154,12 @@ class PersonaSheet:
             source = self.store.get(db, 'sources', source_id)
             if not is_own_source(source):
                 raise DomainError('persona_source_not_owned', 422)
-            spans = sorted({(span.start, span.end) for span in permission.spans})
+            spans = sorted({(span.start, span.end, span.context) for span in permission.spans})
             if any(start >= end or end > len(source['text']) or not source['text'][start:end].strip()
-                   for start, end in spans):
+                   for start, end, _ in spans):
                 raise DomainError('invalid_persona_span', 422)
-            encoded = canonical(spans)
+            encoded = canonical([(start, end) if context == 'general' else (start, end, context)
+                                 for start, end, context in spans])
             previous = db.execute('''SELECT origin,source_digest,spans FROM persona_source_permissions
                 WHERE audience=? AND source_id=?''', (audience, source_id)).fetchone()
             target = (permission.origin, source['digest'], encoded)
@@ -192,11 +199,17 @@ class PersonaSheet:
 
     @staticmethod
     def cards(db, audience, sources, claims):
-        rows = db.execute('''SELECT c.id,c.source_id,c.payload FROM cards c
-            JOIN persona_source_permissions p ON c.source_id=p.source_id
-            WHERE c.state='confirmed' AND p.audience=? ORDER BY c.id''', (audience,))
+        rows = db.execute('''SELECT c.id,c.source_id,c.payload,p.audience,p.signal,p.occurrences FROM cards c
+            LEFT JOIN persona_style_proposals p ON p.card_id=c.id
+            WHERE c.state='confirmed' AND (p.audience=? OR (p.card_id IS NULL AND EXISTS (
+                SELECT 1 FROM persona_source_permissions permission WHERE permission.source_id=c.source_id
+                AND permission.audience=?))) ORDER BY c.id''', (audience, audience))
         for row in rows:
             card = json.loads(row['payload'])
+            if row['audience'] is not None:
+                if row['audience'] == audience and (support := proposal_support(row, sources)):
+                    yield card | {'id': row['id'], 'style_support': support, 'signal': row['signal']}
+                continue
             source = sources.get(row['source_id'])
             if (source and card.get('attribution') == 'owner_statement' and card.get('author') == 'owner'
                 and (audience == 'owner' or audience in card.get('audiences', []))
@@ -218,6 +231,18 @@ class PersonaSheet:
     def traits(self, db, audience, sources):
         claims = self.eligible_claims(db, sources)
         for card in self.cards(db, audience, sources, claims):
+            if 'style_support' in card:
+                support = card['style_support']
+                expression = card['expression']
+                evidence = [Evidence(source_id=source_id, card_id=card['id'], origin=sources[source_id]['origin'])
+                            for source_id in sorted({item.source_id for item in support})]
+                yield StyleTrait(id=card['id'], confidence=confidence(len(evidence), (item.context for item in support)),
+                                 evidence=evidence,
+                                 kind='verbal_style', feature=expression['feature'],
+                                 context=proposal_context(card['signal'], support), frequency='unknown',
+                                 examples=[LiteralExample(source_id=item.source_id, text=item.text)
+                                           for item in representative_examples(support)])
+                continue
             source_id = card['source_id']
             source = sources[source_id]
             evidence = [Evidence(source_id=source_id, card_id=card['id'], origin=source['origin'])]
@@ -227,7 +252,8 @@ class PersonaSheet:
             elif card['kind'] == 'voice' and (expression := card.get('expression')):
                 examples = expression['exact_examples']
                 if examples and all(exact_excerpt(source, example) and example in card['text'] for example in examples):
-                    yield StyleTrait(**fields, kind='verbal_style', feature=expression['feature'],
+                    yield StyleTrait(id=card['id'], confidence='low', evidence=evidence, kind='verbal_style',
+                                     feature=expression['feature'],
                                      context=expression.get('context', 'general'),
                                      frequency=expression['frequency'],
                                      examples=[LiteralExample(source_id=source_id, text=text) for text in examples])
