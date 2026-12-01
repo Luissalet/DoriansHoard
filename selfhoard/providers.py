@@ -115,9 +115,12 @@ class ProviderManager(Store):
         item=data.model_dump(); key=item.pop('api_key')
         item.update(id=provider_id or uid(),local=local,base_url=data.base_url.rstrip('/'))
         with self.connect() as db:
-            old=db.execute('SELECT secret FROM providers WHERE id=?',(item['id'],)).fetchone()
+            old=db.execute('SELECT payload,secret FROM providers WHERE id=?',(item['id'],)).fetchone()
             if provider_id and not old: raise DomainError('not_found',404)
-            secret=self.protect(key) if key else (old['secret'] if old else None)
+            # a stored key belongs to its destination: moving to another one needs a new key, a local one keeps none
+            before=json.loads(old['payload']) if old else {}
+            same=bool(old) and before.get('kind')==item['kind'] and before.get('base_url')==item['base_url']
+            secret=self.protect(key) if key else (old['secret'] if same and not local else None)
             if not local and not secret: raise DomainError('provider_key_required')
             db.execute('INSERT INTO providers VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,secret=excluded.secret',(item['id'],pack(item),secret))
         return item | {'has_key':bool(secret)}
