@@ -73,7 +73,8 @@ class ProviderManager(Store):
         if not value: return None
         if os.name!='nt': raise DomainError('os_secret_protection_unavailable',409)
         import win32crypt
-        return win32crypt.CryptProtectData(value.encode(),'Self Hoard provider credential',None,None,None,0)[1]
+        # CryptProtectData returns the protected bytes themselves (CryptUnprotectData is the one that returns a pair)
+        return win32crypt.CryptProtectData(value.encode(),'Self Hoard provider credential',None,None,None,0)
 
     @staticmethod
     def unprotect(value):

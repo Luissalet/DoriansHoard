@@ -44,3 +44,12 @@ def test_a_cloud_provider_turned_local_drops_its_key(manager):
     saved = manager.save(cloud('openai', api_key='synthetic-key-one'))
     local = manager.save(ProviderInput(name='Local', model='synthetic-local'), saved['id'])
     assert local['has_key'] is False
+
+@pytest.mark.skipif(__import__("os").name != "nt", reason="the operating system protection is a Windows service")
+def test_a_key_saved_with_the_os_protection_reads_back_whole(tmp_path):
+    real = ProviderManager(tmp_path / "providers.db")             # no fakes: the system's own protection, a synthetic key
+    saved = real.save(cloud("openai", api_key="synthetic-key-not-real-0123456789"))
+    assert saved["has_key"]
+    real.set_policy(False)
+    _, key, _ = real.authorize(saved["id"], 4000)
+    assert key == "synthetic-key-not-real-0123456789"
