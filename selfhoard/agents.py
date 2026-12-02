@@ -200,11 +200,12 @@ class AgentHub(Store):
                     'Accepted AI reports are not verified own statements. Do not infer missing biography. '
                     'Only the owner can confirm, reject, delete or answer a blind trial.'}
         if action == 'read_reflection':
-            if not hasattr(store,'persona') or not store.persona()['profile']['consent']:
+            snapshot=store.reflection_snapshot() if hasattr(store,'reflection_snapshot') else None
+            if not snapshot or not snapshot[0]['profile']['consent']:
                 return {'profile':None,'memories':[],'has_more':False,'revision':'disabled',
                         'rules':'The reflection is not enabled. Missing information is unknown.'}
-            profile=store.persona()
-            reviewed=[c for c in store.cards() if c['state']=='confirmed']
+            profile,cards=snapshot
+            reviewed=[c for c in cards if c['state']=='confirmed']
             revision=sha256(json.dumps([profile,reviewed],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
             selected=[c for c in reviewed if not data.query.strip() or normalized(data.query) in normalized(c['title']+' '+c['text'])]
             return {'profile':profile['profile'],'memories':selected[data.offset:data.offset+50],

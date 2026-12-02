@@ -173,9 +173,17 @@ class Reflection(Store):
 
     def persona(self):
         with self.connect() as db:
-            row = db.execute('SELECT * FROM persona WHERE id=1').fetchone()
-            return {'profile': PersonaInput.model_validate(json.loads(row['payload'])).model_dump() if row else PersonaInput().model_dump(),
-                    'revision': row['revision'] if row else 'empty'}
+            return self._persona_in(db)
+
+    def _persona_in(self, db):
+        row = db.execute('SELECT * FROM persona WHERE id=1').fetchone()
+        return {'profile': PersonaInput.model_validate(json.loads(row['payload'])).model_dump() if row else PersonaInput().model_dump(),
+                'revision': row['revision'] if row else 'empty'}
+
+    def reflection_snapshot(self):
+        # Consent, portrait and memories are read in one transaction, so a withdrawal cannot fall between them.
+        with self.connect() as db:
+            return self._persona_in(db), self._cards_in(db)
 
     def save_persona(self, data):
         with self.connect() as db:
@@ -200,7 +208,10 @@ class Reflection(Store):
 
     def cards(self, audience='owner'):
         with self.connect() as db:
-            rows = [dict(r) for r in db.execute('SELECT c.*,s.kind AS source_kind FROM cards c JOIN sources s ON s.id=c.source_id ORDER BY c.created_at DESC')]
+            return self._cards_in(db, audience)
+
+    def _cards_in(self, db, audience='owner'):
+        rows = [dict(r) for r in db.execute('SELECT c.*,s.kind AS source_kind FROM cards c JOIN sources s ON s.id=c.source_id ORDER BY c.created_at DESC')]
         results=[]
         for row in rows:
             item=json.loads(row.pop('payload')) | row
