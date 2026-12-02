@@ -10,7 +10,7 @@ A local-first research prototype that builds conversational reflections of peopl
 
 ## What it is
 
-The aim is personal continuity: a family might one day ask a reflection of a parent for an anecdote, advice or an opinion about a new situation. That requires preserving what mattered to them, how they weighed alternatives, exceptions to their preferences and the phrases they used with different people.
+The prototype preserves what mattered to a person, how they weighed alternatives, exceptions to their preferences and the phrases they used with different people. Their reviewed archive supplies evidence for questions about memories, advice and new situations.
 
 Self Hoard makes those ingredients inspectable. A memory keeps its source; an interpretation stays an interpretation; a catchphrase keeps its context and frequency; a generated answer remains a generated answer and is never added to the biography by itself. It is a single-owner Windows prototype and does not claim to reproduce consciousness or a human brain.
 
@@ -21,32 +21,36 @@ Self Hoard makes those ingredients inspectable. A memory keeps its source; an in
 2. **Review the person being represented.** Confirm memories, criteria and expression examples. Catchphrases, humor, rhythm and described gestures can specify relationship, language, period, frequency, when to use them and when to avoid them.
 3. **Ask a situated question.** "Would they enjoy this?", "Which option would they choose?", "How would they analyse it?" or "Tell me an anecdote."
 4. **Inspect the exact model input.** Evidence, instructions, destination and configured limits are previewed before sending. Local inference is the default.
-5. **Read an attributed simulation.** Responses keep citations; predictions and analyses must express uncertainty. Withdrawing evidence invalidates the context and dialogue that depend on it.
+5. **Read an attributed simulation.** Anecdotes, advice and predictions require citations. Predictions and analyses must express uncertainty. Withdrawing evidence invalidates the context and dialogue that depend on it.
 
 **Areas**
 
 | Area | What it offers | Boundary |
 | --- | --- | --- |
-| Personal archive | SQLite sources, literal quotes, review, attribution, dependency invalidation, JSON/Markdown export | Literal lexical retrieval; the archive export is not a complete reflection backup |
-| Reflection | Portrait, memory and expression cards, exact input preview, cited conversation, Spanish/English interface | No personal model fine-tuning, audio style extraction or voice cloning |
-| Model connections | Ollama, local OpenAI-compatible servers, OpenAI Responses and Anthropic Messages adapters | The cloud adapters have no credential-based verification yet |
+| Personal archive | SQLite sources, literal quotes, review, attribution, dependency invalidation, JSON/Markdown export and JSON restore into an empty archive under **My data** | Literal lexical retrieval. A complete reflection also includes the portrait, expression details and conversations |
+| Reflection | Portrait, reviewed memory and expression cards, guided questions, exact input preview, cited conversation, Spanish/English interface | Captures expression through written evidence |
+| Model connections | Ollama, local OpenAI-compatible servers, OpenAI Responses and Anthropic Messages adapters | Starts in local-only mode |
 | AI interoperability | MCP tools with scoped reads, change polling, an attributed update inbox, expiry and revocation | AI clients cannot approve evidence or grant themselves access |
 | Decisions laboratory | Bilingual example editor, explicit review, local pairwise preference fitting, sealed blind trials, result comparison | Human-supplied feature ratings; uncalibrated estimates; no validated personality fidelity |
 | Visual laboratory | Activity scenarios, manual priorities, hidden predictions, revealed comparisons | A manual-policy demonstration, not a learned digital twin |
 
-**Decisions laboratory.** Under **Laboratory → Your decisions**, describe alternatives and rate shared criteria from 0 to 5, review your examples, then fit a local model from at least three confirmed choices in one domain (the existing small statistical model, on the CPU, with no LLM connection). Prepare a new situation, seal the prediction and the model version, record your own choice, then reveal the comparison: choice agreement and Brier score against a uniform reference, plus a rating of how well the reasons match. Held-out labels are excluded from conversational retrieval. Saved trials can be reopened and downloaded as JSON. **Manual demonstration** sits beside this workflow, with All/Pending/Answered filters and paged history (pending predictions stay sealed). A lower Brier score is better for that case; it does not establish calibration or fidelity to a person.
+**Decisions laboratory.** Under **Laboratory → Your decisions**, describe alternatives and rate shared criteria from 0 to 5. Review your examples, then fit a local statistical model on the CPU from at least three confirmed choices with comparable criteria in one domain. Prepare a new situation, seal the prediction and model version, then record your own choice and reason. Reveal the comparison to see choice agreement and, when you report a preference, the Brier score against a uniform reference. Held-out labels are excluded from conversational retrieval. Reopen saved trials and download answered trials as JSON. **Manual demonstration** sits beside this workflow, with All/Pending/Answered filters and paged history. Pending predictions stay sealed. A lower Brier score is better for that case. These estimates are uncalibrated.
 
 The research question behind it: can a reflection preserve a person's choices, explanations and expression while making its evidence and uncertainty inspectable? Sounding familiar is not evidence of choosing accurately, and choosing correctly does not show that a stated reason is the person's reason. The [neuroscience notes](docs/Neurociencia_y_mundos_del_gemelo.md) look at connectomes and embodied simulation as inspiration for testing behaviour; the app does not run those simulators.
 
 ## How to run it
 
-Prerequisites: Python 3.11+, Node.js 22 LTS with npm, and Git. The first run downloads dependencies. Conversations also need a model connection; model weights are not bundled.
+Prerequisites for the Windows launcher are Python 3.11+ and Node.js 22 with npm to build the interface. The first run downloads dependencies if the Python environment or UI build is missing. Conversations need a separately configured model service.
 
 ```powershell
 & '.\Iniciar Self Hoard.cmd'
 ```
 
-The launcher prepares Python, builds the interface when missing and opens **http://127.0.0.1:8741**. Choose English or Español in the header. **Synthetic example / Ejemplo sintético** uses separate demo data. Prepare a portrait and reviewed memories, then configure **The reflection → Model**. **Detener Self Hoard.cmd** stops the server.
+The launcher prepares Python, builds the interface when missing and opens **http://127.0.0.1:8741**. Choose English or Español in the header. Switch from **Personal archive** to **Synthetic example** to explore a separate archive with sample data. Both spaces share the model configuration. **Detener Self Hoard.cmd** stops the server started by the launcher.
+
+Under **The reflection → Memories and expression**, **Guide me with a question** suggests a prompt from a set of bilingual questions based on reviewed cards and recent prompts. Save the answer as a card for review or choose another question.
+
+In **The reflection → Model**, **Find models in Ollama** queries the default local Ollama address (`http://127.0.0.1:11434`). To send requests to a cloud adapter, turn off **Allow local models only** and supply a service key and a rate verified within the last 30 days. The provider has per-day limits for calls and estimated cost. Changing the cloud destination requires its own key when updating a provider through the API.
 
 After pulling an update, refresh dependencies and rebuild before restarting:
 
@@ -60,21 +64,23 @@ Pop-Location
 
 ## Connecting other AIs and Faustus
 
-An MCP client can read permitted context, check for changes, contribute attributed knowledge to an inbox or run a permitted activity trial. The owner controls scopes, review, pause, expiry and revocation in **AI connections**; reading the reflection needs its own permission. The application provides the client configuration; keep its credential private. Change detection uses polling, not push. See [MCP setup, tools and trust boundaries](docs/MCP.md).
+Use **AI connections** to create a credential for a fixed personal or demo archive and manage its scopes, review, pause, expiry and revocation. Import the app's local stdio MCP configuration into the client and keep the credential private. The adapter uses `SELFHOARD_URL` (defaults to `http://127.0.0.1:8741`) and `SELFHOARD_TOKEN`, or a JSON file supplied with `--credential-file`. Consult `connection_status` first. Use `read_context` and `get_changes` to poll for reviewed context, `read_evidence` for permitted sources and `read_reflection` for the portrait and cards with independent `reflection.read` permission. `submit_update` and `list_my_updates` handle attributed submissions. `list_scenarios`, `start_trial`, `read_trial` and `list_trials` work with the manual demonstration. See [MCP setup, tools and trust boundaries](docs/MCP.md).
 
-**Faustus assistant.** With the shared Hoard Link launcher installed, the app shows the family's Faustus panel (a floating button). The conversation, model and tools live in Faustus; this app only tells the panel what is open.
-- Context per view: since the app has no URL routes, it publishes the open page, space (the `X-Hoard-Space` header), claim, source and reflection section. Saved objects are referenced as `claim` (80-character title preview, state, kind, subject, source id), `source`, `persona` (name, life status, consent) and `conversation` (title, number of turns), never with full saved texts, quotes, provider keys or connection tokens.
-- Unsaved fields are returned on the `dorian:context-request` window event by the forms `persona-form`, `claim-correction`, `claim-new`, `source-new`, `card-new` and `reflection-question`.
+**Faustus connector.** The plugin uses Dorian’s stdio MCP adapter with the credential file configured in the manifest. The owner setup in `scripts/connect_faustus.py` creates a personal connection for context reads and attributed submissions. Grant `reflection.read` separately to let a client read the reflection.
+
+**Faustus assistant.** The app includes the shared Hoard Link launcher with a floating button for the Faustus panel. Faustus runs the conversation, model and tools. The app provides the current view. The panel URL can be set with `DORIAN_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL`.
+- The panel receives the active page and space, the reflection section when open, and references to the active objects. A `claim` includes a text preview of up to 80 characters, state, kind, subject and source ID. Other references are `source`, `persona` (name, life status and consent) and `conversation` (title and turn count).
+- Unsaved fields are available on request from the portrait, claim, source, card, reflection question and decision example and case forms through `dorian:context-request`.
 - When the assistant finishes a turn the archive reloads in place and open forms and search results stay as they are. The portrait form sends only changed fields to `PATCH /api/reflection/persona`, which merges them in the same transaction that reads the stored portrait; derived dialogue is forgotten only when something actually changed.
 - `create_app` installs the copilot before the static catch-all and `faustus-plugin.json` declares `x-family.copilot`. The relay (`/api/copilot/proxy`) follows the same `X-Hoard-Request` rule as every other write, and the content security policy has no `'unsafe-inline'`.
 
-**Skills.** The app carries `personal-context-consult` and `pretask-interview` from the family's skill library for connecting agents, read with `skills_list` and `skill_read`, assigned on the skills page (`/api/agent/skills/page`) or in the hub's Skills tab.
+**Skills.** The manifest requests `personal-context-consult` and `pretask-interview` from the family library. Manage assignment in the Hub’s **Skills** tab. When the local skill collection is populated, the MCP bridge exposes `skills_list`, `skill_read`, `skills_library`, `skills_assign` and skill prompts. `DORIAN_DATA_DIR` points this bridge to an alternate data directory for skills. Set `HOARD_SKILLS=0` to disable the skills integration.
 
 ## Data and trust boundaries
 
-Personal data lives under the ignored `data/` directory, separate from the demo. There is no telemetry. Model requests send approved context to the selected destination; external MCP clients have their own providers and retention. Local destinations are loopback-only, remote endpoints are fixed, and there are no automatic retries, tool calls or fallback providers.
+Personal data uses the ignored `data/` directory by default. To run a separate instance on loopback, use `python -m selfhoard` with `--port` and `--data-dir`. `DORIAN_ALLOWED_HOSTS` accepts additional HTTP Host names for loopback requests. There is no telemetry. Model requests send approved context to the selected destination. External MCP clients have their own providers and retention. Local destinations are loopback-only, remote endpoints are fixed, and there are no automatic retries, tool calls or fallback providers.
 
-Windows DPAPI protects cloud-provider keys. **The full archive is not encrypted, and the application does not authenticate different users of the same Windows account.** Local origin checks are not an OS sandbox. Revocation blocks future reads; it cannot erase copies another client already retained. This prototype is intended for local use, not public multi-user hosting. Still to come: family reader access, complete protected backups, semantic retrieval and longitudinal evaluation (see the [implementation plan](docs/IMPLEMENTATION_PLAN.md)).
+Windows DPAPI protects cloud-provider keys. **The archive is unencrypted and anyone using the same Windows account can access the local application.** Local origin checks protect the application's HTTP boundary. Revocation blocks future reads. Previously downloaded or retained copies remain with their recipients. The prototype is designed for local, single-owner use.
 
 ## Project layout
 
@@ -95,8 +101,8 @@ Windows DPAPI protects cloud-provider keys. **The full archive is not encrypted,
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Browser tests need a separate test server (`python -m selfhoard --port 8742 --data-dir <temporary folder>`) and Microsoft Edge, then `npm.cmd run test:e2e` in `frontend`. An opt-in check against a real local model is `scripts/smoke_reflection_local.py --model <name>`. These verify software and integrations, not psychological validity or accuracy on real people; see [docs/VALIDATION.md](docs/VALIDATION.md).
+Browser tests use Microsoft Edge in headless mode. Start a test server with `.\.venv\Scripts\python.exe -m selfhoard --port 8742 --data-dir '<temporary folder>'`, then run `npm.cmd run test:e2e` in `frontend`. With that isolated server and Ollama running, the optional check uses `.\.venv\Scripts\python.exe scripts/smoke_reflection_local.py --model '<name>' --output '<output file>'` from the project root. See [docs/VALIDATION.md](docs/VALIDATION.md) for what the tests cover.
 
 ## Licence
 
-A licence for the original project code has not been selected yet; public availability is not a licence grant. Dependencies retain their respective licences.
+The repository contains no licence for the original project code. Dependencies retain their respective licences.

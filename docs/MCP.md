@@ -1,12 +1,12 @@
 # IA conectadas a Self Hoard
 
-Una IA puede consultar conocimiento sobre el propietario y aportar novedades a una bandeja de revisión. Un cliente MCP local ejecuta `selfhoard/mcp_server.py` por **stdio**; el adaptador usa el API de la aplicación en loopback. No requiere una clave de OpenAI, un puerto público ni un proveedor integrado. El modelo lo pone el cliente (Codex u otro compatible).
+Una IA puede consultar conocimiento sobre el propietario y aportar novedades a una bandeja de revisión. Un cliente MCP local ejecuta `selfhoard/mcp_server.py` por **stdio**; el adaptador llama a `POST /agent/call` en la API de bucle local. `GET /api/session` sirve como comprobación de disponibilidad y devuelve el modo `local`. No requiere una clave de OpenAI, un puerto público ni un proveedor integrado. El modelo lo pone el cliente (Codex u otro compatible).
 
 ## Conectar
 
 1. Inicia Self Hoard. Abre **Conexiones IA / AI connections** en el archivo personal o de demostración.
 2. Asigna un nombre, permisos y caducidad. Descarga la configuración MCP; contiene una clave y solo está disponible en ese paso.
-3. Añade esa configuración a tu cliente MCP local. `command` es Python del entorno del proyecto y `args` contiene la ruta absoluta del adaptador. No se presupone un directorio de trabajo. Los clientes que no acepten el bloque `mcpServers` necesitan copiar los campos `command`, `args` y `env` en su formato.
+3. Añade esa configuración a tu cliente MCP local. `command` es Python del entorno del proyecto y `args` contiene la ruta absoluta del adaptador. El bloque `env` usa `SELFHOARD_URL` y `SELFHOARD_TOKEN`. Para configurar el adaptador a mano también puedes pasar `--credential-file` con un JSON que contenga `url` y `token`. Los campos del fichero tienen prioridad sobre las variables. La URL debe ser HTTP en bucle local y, si se omite, se usa `http://127.0.0.1:8741`.
 4. Habilita las conexiones. Pide al modelo que consulte `connection_status`, después `read_context` y que use `submit_update` para nuevas aportaciones. Self Hoard debe permanecer abierto.
 
 Para Codex en este equipo, el instalador de propietario `scripts/connect_codex.py` crea una conexión personal de 30 días con **consulta de contexto y aportación de novedades**, guarda la credencial en `data/agent-clients/codex.json` y registra `selfhoard` con `codex mcp add`. Restringe la carpeta de credenciales al usuario actual de Windows antes de escribir. No sustituye conexiones existentes ni reactiva credenciales revocadas. Si caduca, revoca/elimina la conexión anterior conscientemente y crea una nueva. La ruta del archivo de credencial puede aparecer en la configuración de Codex; la clave no va en los argumentos.
@@ -15,17 +15,18 @@ La disponibilidad de las herramientas en una conversación ya abierta depende de
 
 ## Permisos y herramientas
 
-El catálogo actual añade `read_reflection`, que requiere el permiso independiente `reflection.read`. Devuelve el retrato autorizado y las fichas revisadas, incluidos criterios y expresiones con autoría/contexto. No devuelve conversaciones ni etiquetas reservadas de evaluación. Las conexiones creadas antes de esta ampliación conservan sus permisos. Refresca esta herramienta antes de personalizar y reemplaza el contexto cuando cambie su revisión.
+`read_reflection` devuelve el retrato autorizado y las fichas revisadas, incluidos criterios y expresiones con autoría y contexto. Quedan fuera las conversaciones y las etiquetas reservadas de evaluación. Las conexiones existentes conservan sus permisos. Refresca esta herramienta antes de personalizar y reemplaza el contexto cuando cambie su revisión.
 
 | Permiso | Herramientas | Qué permite |
 | --- | --- | --- |
 | Identidad de la conexión | `connection_status` | Archivo fijo, nombre, caducidad, permisos y reglas. También exige conexión habilitada y válida. |
 | `context.read` | `read_context`, `get_changes` | Declaraciones propias confirmadas vigentes y aportaciones de IA aceptadas, en categorías separadas. |
+| `reflection.read` | `read_reflection` | Retrato autorizado y fichas revisadas. Es independiente de `context.read`. |
 | `evidence.read` | `read_evidence` | Fuente original por ID; puede incluir contenido no revisado. No se concede por defecto. |
 | `updates.write` | `submit_update`, `list_my_updates` | Enviar novedades pendientes y consultar solo las propias. |
 | `lab.run` | `list_scenarios`, `start_trial`, `read_trial`, `list_trials` | Preparar/consultar actividades manuales; nunca contestar por el propietario. |
 
-Todas las llamadas verifican clave, pausa, caducidad y permiso en el servidor. El archivo personal/demo se fija al crear la credencial: una cabecera o argumento no lo cambia. No existen herramientas MCP para confirmar, rechazar, borrar, restaurar, otorgar permisos o responder pruebas. Las anotaciones MCP describen herramientas; la autorización efectiva se hace en el servidor.
+Todas las llamadas del archivo verifican clave, pausa, caducidad y permiso en el servidor. El archivo personal/demo se fija al crear la credencial. La confirmación, el rechazo, el borrado, la restauración, la gestión de permisos y la respuesta a pruebas son acciones de propietario. Las anotaciones MCP describen herramientas y la autorización del archivo se comprueba en el servidor.
 
 `list_trials(offset=0, limit=25, answered=null)` descubre los IDs de todo el
 historial de la demostración manual. Admite páginas de 1–100, `answered=true`
@@ -66,7 +67,7 @@ El `request_id` permite reintentos idénticos sin duplicar. Cambiar el contenido
 - La exportación de **Mis datos** conserva el archivo de fuentes/afirmaciones. Las aportaciones de IA y el laboratorio tienen exportaciones separadas para lectura; estas últimas no ofrecen restauración desde la interfaz. Una copia completa requiere parar la app y copiar `data/`; contiene también secretos de clientes y debe protegerse.
 - Las aportaciones IA son documentos independientes: `source_reference` es una descripción, no una dependencia enlazada a una afirmación. Si una IA copió información de una fuente en una aportación, borrar la fuente no borra automáticamente esa aportación. Retírala o elimínala también en **Conexiones IA**. La propagación de dependencias del archivo se aplica a sus afirmaciones, no a referencias en texto libre.
 - La frontera local protege llamadas MCP y sitios web de otro origen, **no es un sandbox contra un proceso con acceso completo a tu cuenta de Windows**. Dicho proceso puede acceder a archivos o a la sesión local de propietario. La base personal no está cifrada por la aplicación. No se debe presentar este sistema como protección frente a una IA con herramientas arbitrarias de shell en la misma cuenta.
-- El laboratorio sigue siendo una demostración de política manual. No hay un modelo neuronal personal, aprendizaje de identidad ni entrevista adaptativa implementados.
+Por MCP, `lab.run` da acceso a la demostración de política manual. La interfaz incluye por separado el laboratorio de decisiones y las preguntas guiadas del reflejo.
 
 ## Verificar el protocolo
 
