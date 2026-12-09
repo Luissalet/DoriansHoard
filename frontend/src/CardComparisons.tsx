@@ -286,32 +286,38 @@ function ProjectPicker({ api, path, value, change }: {
 function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: string; variants: Variants }) {
   const t = useText();
   const entries = [
-    { label: t("Variante A", "Variant A"), ref: variants.left },
-    { label: t("Variante B", "Variant B"), ref: variants.right },
-  ].filter(({ ref }) => ref.uri.startsWith("hoard://dorian/"));
-  const [results, setResults] = useState<PromiseSettledResult<SentInput>[]>([]);
+    { label: t("Variante A", "Variant A"), openLabel: t("Abrir variante A", "Open variant A"), ref: variants.left },
+    { label: t("Variante B", "Variant B"), openLabel: t("Abrir variante B", "Open variant B"), ref: variants.right },
+  ].map((entry) => ({ ...entry, local: entry.ref.uri.startsWith("hoard://dorian/") }));
+  const [results, setResults] = useState<PromiseSettledResult<SentInput | undefined>[]>([]);
   const [loading, setLoading] = useState(false);
-  if (!entries.length) return null;
 
   async function load() {
     setLoading(true);
-    setResults(await Promise.allSettled(entries.map(({ ref }) =>
-      api<SentInput>("/reflection/comparison-input", { request_id: requestId, ref }),
+    setResults(await Promise.allSettled(entries.map(async ({ ref, local }) =>
+      local ? api<SentInput>("/reflection/comparison-input", { request_id: requestId, ref }) : undefined,
     )));
     setLoading(false);
   }
 
   return (
     <details onToggle={(event) => {
-      if (event.currentTarget.open && !loading) void load();
+      if (event.currentTarget.open && !loading && entries.some(({ local }) => local)) void load();
     }}>
       <summary>{t("Ver variantes enviadas", "View sent variants")}</summary>
-      {loading ? <p role="status">{t("Cargando las variantes…", "Loading variants…")}</p> : (
-        <div className="form-two">
-          {results.map((result, index) => (
-            <section key={entries[index].label}>
-              <h4>{entries[index].label}</h4>
-              {result.status === "fulfilled" ? (
+      <div className="form-two comparison-variants">
+        {entries.map(({ label, openLabel, ref, local }, index) => {
+          const result = results[index];
+          return (
+            <section key={label}>
+              <h4>{label}</h4>
+              <p className="muted">{t("Revisión", "Revision")} <code>{ref.revision}</code></p>
+              {ref.locator && <p className="muted">{t("Localizador", "Locator")} <code>{ref.locator}</code></p>}
+              {!local ? (
+                <OpenComparisonRef api={api} destination={ref} label={openLabel} />
+              ) : loading || !result ? (
+                <p role="status">{t("Cargando la variante…", "Loading variant…")}</p>
+              ) : result.status === "fulfilled" && result.value ? (
                 <>
                   <p>{result.value.question ?? result.value.title}</p>
                   <blockquote>{result.value.text}</blockquote>
@@ -321,9 +327,9 @@ function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: s
                 </>
               ) : <p role="status">{t("Esta revisión ya no está disponible.", "This revision is no longer available.")}</p>}
             </section>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </details>
   );
 }

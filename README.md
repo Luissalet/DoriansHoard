@@ -94,7 +94,7 @@ After choosing two replies and an Atlas project, **Compare style in Hyde** sends
 
 **Find projects in Atlas** lets you choose by name and fills the address. It uses the revision from the catalogue or an earlier delivery from the card when available. You can enter the address and revision manually.
 
-On a saved delivery, **View sent variants** shows local replies at the submitted revision and links to their turns.
+On a saved delivery, **View sent variants** shows both submitted revisions and any locators, in order. Open local replies at their turns and external variants in the app that owns them.
 
 Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt.
 

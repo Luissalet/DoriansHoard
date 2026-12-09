@@ -179,6 +179,52 @@ test("reuses a saved evaluation as a draft with all cases and criteria", async (
   expect(submissions).toEqual([{ variants, ...configuration }]);
 });
 
+test("opens both external variants at their saved locators and shows their revisions on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = {
+    id: "synthetic-external-variants", kind: "memory", title: "Comparación de dos procedimientos",
+    text: "Ficha de ejemplo.", state: "confirmed", attribution: "attributed",
+  };
+  const left = { uri: "hoard://atlas/file/fictional-procedure-a", revision: "sha256:" + "a".repeat(64), locator: "section:a" };
+  const right = { uri: "hoard://atlas/file/fictional-procedure-b", revision: "fictional-r2", locator: "section:b" };
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [card], conversations: [],
+  } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: { uri: "hoard://dorian/card/" + card.id }, replies: [],
+    examples: [{ source: { uri: "hoard://dorian/source/example", revision: "fictional-r1" }, excerpt: card.text }],
+    deliveries: [{ operation: "evaluate_procedure_pair", variants: { left, right },
+      receipt: { status: "done", request_id: "external-evaluation", result: { uri: "hoard://galton/run/fictional", revision: "run-r1" } },
+    }],
+  } }));
+  let localReads = 0;
+  await page.route("**/comparison-input", (route) => {
+    localReads += 1;
+    return route.fulfill({ status: 404 });
+  });
+  const opened: unknown[] = [];
+  await page.route("**/api/family/open", (route) => {
+    opened.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true, opened: true } });
+  });
+  await page.goto("/#/card/" + card.id);
+  const panel = page.locator(".card-comparisons");
+  await panel.getByText("Comparar respuestas", { exact: true }).click();
+  await panel.getByText("Ver variantes enviadas", { exact: true }).click();
+  const variants = panel.locator(".comparison-variants");
+  await expect(variants.getByRole("heading")).toHaveText(["Variante A", "Variante B"]);
+  for (const [index, ref] of [left, right].entries()) {
+    const section = variants.locator("section").nth(index);
+    await expect(section.getByText(ref.revision, { exact: true })).toBeVisible();
+    await expect(section.getByText(ref.locator, { exact: true })).toBeVisible();
+    await section.getByRole("button", { name: /Abrir variante/ }).click();
+    await expect.poll(() => opened).toHaveLength(index + 1);
+  }
+  expect(opened).toEqual([left, right].map(({ uri, locator }) => ({ uri, locator, start: true })));
+  expect(localReads).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("opens cited memories from a conversation and returns to the exact turn on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {

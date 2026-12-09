@@ -94,7 +94,7 @@ Tras elegir dos respuestas y el proyecto de Atlas, **Comparar estilo en Hyde** e
 
 **Buscar proyectos en Atlas** permite elegir por nombre y rellena la dirección. La revisión se toma del catálogo o de un envío anterior de la ficha cuando está disponible. Si falta, se puede escribir junto con la dirección.
 
-En un envío guardado, **Ver variantes enviadas** muestra las respuestas locales de la revisión remitida y enlaza con sus turnos.
+En un envío guardado, **Ver variantes enviadas** muestra en orden las dos revisiones remitidas y sus localizadores. Las respuestas locales enlazan con su turno y las variantes externas se abren en su aplicación de origen.
 
 Los resultados y pendientes aparecen antes del formulario, con acciones distintas para abrir un juicio recibido, una comparación de estilo o una evaluación. Al enviar o consultar, el foco va a su recibo.
 
