@@ -100,13 +100,55 @@ def search(query):
     return {'items': items, 'cached': bool(response.get('cached'))}
 
 
+def links_original_id(address):
+    if not address or address['app'] != 'links':
+        return None
+    if address['kind'] == 'link':
+        return address['id']
+    if address['kind'] == 'document':
+        return address['id'].removeprefix('article-').removeprefix('digest-')
+    return None
+
+
+def meeting_minutes(meeting_id):
+    answer = family.call('talos', 'minutes_get', {'minutes_id': meeting_id, 'generate': False}, timeout=8)
+    row = answer.get('result')
+    if isinstance(row, dict) and row.get('status') in ('not_generated', 'not_ready', 'no_speech'):
+        raise DomainError('family_minutes_missing', 422)
+    if not answer.get('ok') or not isinstance(row, dict) or row.get('status') != 'ready':
+        raise DomainError('family_document_unavailable', 502)
+    parts = []
+    if row.get('date'):
+        parts.append('Fecha / Date: ' + row['date'])
+    if row.get('attendees'):
+        parts.append('Asistentes / Attendees: ' + ', '.join(row['attendees']))
+    if row.get('summary'):
+        parts.append(row['summary'])
+    actions = []
+    for action in row.get('action_items', []):
+        context = ' · '.join(filter(None, (action.get('owner'), action.get('counterpart'),
+                                          action.get('due') or action.get('due_text'), action.get('t'))))
+        line = action['text'] + (f' ({context})' if context else '')
+        if action.get('quote'):
+            line += '\n  ' + action['quote']
+        actions.append(line)
+    for label, entries in (
+        ('Acuerdos / Decisions', row.get('decisions')),
+        ('Tareas / Actions', actions),
+        ('Preguntas / Questions', row.get('open_questions')),
+    ):
+        if entries:
+            parts.append(label + '\n' + '\n'.join('- ' + entry for entry in entries))
+    return row.get('title'), '\n\n'.join(parts), None, False
+
+
 def available_document(address):
     app, kind = address['app'], address['kind']
-    if app == 'links' and kind in ('link', 'document'):
+    if link_id := links_original_id(address):
         parts, offset = [], 0
         while offset < 98_000:
             answer = family.call('links', 'read_link', {
-                'id': address['id'], 'offset': offset, 'max_chars': 20_000,
+                'id': link_id, 'offset': offset, 'max_chars': 20_000,
             }, timeout=8)
             row = answer.get('result')
             if not answer.get('ok') or not isinstance(row, dict):
@@ -133,6 +175,11 @@ def available_document(address):
         selected = next((entry for entry in row.get('pages', []) if entry.get('page') == page), {})
         text = selected.get('text') or ''
         return (row.get('document') or {}).get('title'), text, f'page:{page}', len(text) < (selected.get('chars') or 0)
+
+    if app == 'talos' and kind == 'digest':
+        prefix, _, meeting_id = address['id'].partition('meeting-')
+        if not prefix and meeting_id:
+            return meeting_minutes(meeting_id)
 
     raise DomainError('family_document_unsupported', 422)
 

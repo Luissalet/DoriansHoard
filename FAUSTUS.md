@@ -14,7 +14,7 @@ Usa las direcciones declaradas en `x-family.open` para volver desde una cita al 
 
 La pantalla Conexiones IA busca en la memoria central del ámbito personal y archiva los resultados elegidos como fuentes atribuidas. Una fuente incorporada queda disponible mediante `read_evidence` con los mismos permisos que las demás fuentes. Una aportación de otra aplicación puede conservar su dirección en `source_reference` al llamar a `submit_update`.
 
-**Importar original** desde Fuentes lee el texto guardado de un enlace de Links o una página de Kafka mediante el Hub. La fuente atribuida conserva la dirección de familia y queda disponible en `read_evidence`.
+**Importar original** desde Fuentes lee el texto guardado de un enlace de Links, una página de Kafka o un acta guardada de Talos mediante el Hub. La fuente atribuida conserva la dirección de familia y queda disponible en `read_evidence`.
 
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 

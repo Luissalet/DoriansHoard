@@ -41,7 +41,7 @@ def test_imports_saved_text_directly_from_original_apps(tmp_path, monkeypatch):
     with TestClient(create_app(tmp_path, test_mode=True)) as client:
         client.get('/api/session')
         client.headers.update({'X-Hoard-Request': '1'})
-        link = 'hoard://links/link/synthetic-a'
+        link = 'hoard://links/document/article-synthetic-a'
         page = 'hoard://kafka/document/synthetic-b#page:3'
         endpoint = '/api/family-sources/import-original'
         saved = [client.post(endpoint, json={'uri': uri}).json() for uri in (link, page)]
@@ -54,6 +54,31 @@ def test_imports_saved_text_directly_from_original_apps(tmp_path, monkeypatch):
         ('links', 'read_link', {'id': 'synthetic-a', 'offset': 0, 'max_chars': 20_000}),
         ('kafka', 'doc_get', {'doc': 'synthetic-b', 'pages': [3]}),
     ]
+
+
+def test_imports_saved_meeting_minutes_without_generating_them(tmp_path, monkeypatch):
+    calls = []
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        return {'ok': True, 'result': {
+            'status': 'ready', 'title': 'Synthetic meeting', 'summary': 'Summary written in the originating app.',
+            'decisions': ['Keep the original conclusion.'],
+            'action_items': [{'text': 'Test the prototype.', 'owner': 'Example attendee', 'due': '2040-01-03',
+                              'quote': 'I will test the prototype.'}],
+        }}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        uri = 'hoard://talos/digest/meeting-synthetic'
+        saved = client.post('/api/family-sources/import-original', json={'uri': uri}).json()
+        assert saved['kind'] == 'attributed' and saved['author'] == 'talos'
+        assert 'I will test the prototype.' in saved['text']
+        assert 'Keep the original conclusion.' in saved['text']
+        assert saved['text'].endswith(uri)
+    assert calls == [('talos', 'minutes_get', {'minutes_id': 'synthetic', 'generate': False})]
 
 
 def test_files_the_literal_quote_with_a_link_back(tmp_path, monkeypatch):

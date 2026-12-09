@@ -242,7 +242,8 @@ export function FamilySources({ api, onImported }: {
       onImported?.(source);
     } catch (error) {
       const messages: Record<string, [string, string]> = {
-        family_document_unsupported: ["Pega la dirección de un enlace de Links o un documento de Kafka.", "Paste a Links address or a Kafka document address."],
+        family_document_unsupported: ["Pega la dirección de un enlace de Links, un documento de Kafka o un acta de Talos.", "Paste a Links address, a Kafka document address, or a Talos meeting address."],
+        family_minutes_missing: ["El acta aún no está guardada en Talos.", "The meeting minutes are not saved in Talos yet."],
         family_page_address: ["Indica la página con #page: seguido de su número.", "Use #page: followed by the page number."],
         family_document_empty: ["El original todavía no tiene texto disponible.", "The original has no text available yet."],
         family_document_demo: ["Abre el archivo personal para importar el original.", "Open the personal archive to import the original."],
