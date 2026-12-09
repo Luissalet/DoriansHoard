@@ -1,6 +1,7 @@
 """Use references from the family's central memory as attributed evidence."""
 
 from datetime import date
+import json
 from threading import Lock
 from typing import Literal
 from urllib.parse import quote
@@ -216,6 +217,22 @@ def available_document(address):
     return person_profile(object_id)
 
 
+def file_document(title, text, reference, reason):
+    answer = family.call('kafka', 'doc_add_text', {
+        'title': title[:160],
+        'text': text + '\n\n' + reference,
+        'reason': reason,
+    }, timeout=12)
+    result = answer.get('result')
+    if not answer.get('ok') or not isinstance(result, dict):
+        return {'ok': False}
+    documents = result.get('documents') or []
+    document_id = result.get('duplicate_of') or (documents[0].get('id') if documents else None)
+    if not document_id:
+        return {'ok': False}
+    return {'ok': True, 'uri': 'hoard://kafka/document/' + quote(str(document_id), safe='')}
+
+
 def install(app, store, space_of):
     @app.get('/api/sources/{source_id}/family-links')
     def list_source_links(source_id: str, request: Request):
@@ -311,18 +328,19 @@ def install(app, store, space_of):
             claim = archive.get(db, 'claims', claim_id)
             source = archive.get(db, 'sources', claim['source_id'])
         reference = 'hoard://dorian/claim/' + quote(claim_id, safe='')
-        answer = family.call('kafka', 'doc_add_text', {
-            'title': source['title'][:160],
-            'text': claim['quote'] + '\n\n' + reference,
-        }, timeout=12)
-        result = answer.get('result')
-        if not answer.get('ok') or not isinstance(result, dict):
-            return {'ok': False}
-        documents = result.get('documents') or []
-        document_id = result.get('duplicate_of') or (documents[0].get('id') if documents else None)
-        if not document_id:
-            return {'ok': False}
-        return {'ok': True, 'uri': 'hoard://kafka/document/' + quote(str(document_id), safe='')}
+        return file_document(source['title'], claim['quote'], reference, 'Archive a quote from the personal archive.')
+
+    @app.post('/api/reflection/cards/{card_id}/family-copy')
+    def file_reflection_card(card_id: str, request: Request):
+        if space_of(request) != 'personal':
+            return {'ok': False, 'reason': 'demo'}
+        with store(request).connect() as db:
+            row = db.execute('SELECT payload FROM cards WHERE id=?', (card_id,)).fetchone()
+            if not row:
+                raise DomainError('not_found', 404)
+            card = json.loads(row['payload'])
+        reference = 'hoard://dorian/card/' + quote(card_id, safe='')
+        return file_document(card['title'], card['text'], reference, 'Archive a reflection card.')
 
     @app.post('/api/claims/{claim_id}/family-highlight')
     def highlight_claim_quote(claim_id: str, request: Request):

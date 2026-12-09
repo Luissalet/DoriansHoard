@@ -41,7 +41,7 @@ import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 import { itemPages, linkedItem, LinkedItem } from "./open-uri";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
-import { FamilySources, FileFamilyQuote, PublishSourceReference, RelatedSources, SourceFollowUps } from "./FamilySources";
+import { FamilySources, FileFamilyItem, PublishSourceReference, RelatedSources, SourceFollowUps } from "./FamilySources";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -1132,10 +1132,10 @@ function ClaimDetail({
           {t("Llevar al reflejo", "Add to the reflection")}
         </button>
       )}
-      <FileFamilyQuote key={claim.id} api={api} claimId={claim.id} />
+      <FileFamilyItem key={claim.id} api={api} id={claim.id} kind="quote" />
       {["attributed", "assistant"].includes(source.kind)
         && /^hoard:\/\/links\/(link|document)\//.test(source.text.trimEnd().split("\n").at(-1)?.trim() ?? "")
-        && <FileFamilyQuote key={claim.id + "-highlight"} api={api} claimId={claim.id} highlight />}
+        && <FileFamilyItem key={claim.id + "-highlight"} api={api} id={claim.id} kind="highlight" />}
       <dl>
         <dt>{t("Fuente", "Source")}</dt>
         <dd><a href={`#/source/${encodeURIComponent(source.id)}`}>{source.title}</a></dd>

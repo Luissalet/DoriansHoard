@@ -1,4 +1,5 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
+import { FileFamilyItem } from "./FamilySources";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useRef, useState } from "react";
 import {
@@ -1345,10 +1346,13 @@ function Memories({
               </a>
             )}
             {c.state === "confirmed" && (
-              <button type="button" className="secondary small" disabled={busy} onClick={() => discuss(c)}>
-                <MessageCircle size={16} />
-                {t("Conversar sobre esta ficha", "Discuss this memory")}
-              </button>
+              <>
+                <button type="button" className="secondary small" disabled={busy} onClick={() => discuss(c)}>
+                  <MessageCircle size={16} />
+                  {t("Conversar sobre esta ficha", "Discuss this memory")}
+                </button>
+                <FileFamilyItem api={api} id={c.id} kind="card" />
+              </>
             )}
             {!!c.supporting_claims?.length && (
               <a className="text-button" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>

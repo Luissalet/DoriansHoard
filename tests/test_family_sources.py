@@ -161,7 +161,33 @@ def test_files_the_literal_quote_with_a_link_back(tmp_path, monkeypatch):
             assert filed == {'ok': True, 'uri': 'hoard://kafka/document/synthetic-doc'}
     assert sent == [('kafka', 'doc_add_text', {
         'title': 'Synthetic field notes', 'text': 'A literal passage.\n\nhoard://dorian/claim/' + claim['id'],
+        'reason': 'Archive a quote from the personal archive.',
     })] * 2
+
+
+def test_files_a_reflection_card_with_a_link_back(tmp_path, monkeypatch):
+    sent = []
+
+    def call(app, tool, args, **options):
+        sent.append((app, tool, args))
+        return {'ok': True, 'result': {'documents': [{'id': 'synthetic-memory-doc'}]}}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        text = 'An invented observation about a star clock.'
+        card = client.post('/api/reflection/cards', json={
+            'title': 'Synthetic memory', 'text': text, 'attribution': 'attributed',
+            'author': 'Fictional diarist',
+        }).json()
+        client.post('/api/reflection/cards/' + card['id'] + '/review', json={'state': 'confirmed'})
+        response = client.post('/api/reflection/cards/' + card['id'] + '/family-copy', json={})
+        assert response.json() == {'ok': True, 'uri': 'hoard://kafka/document/synthetic-memory-doc'}
+    assert sent == [('kafka', 'doc_add_text', {
+        'title': 'Synthetic memory', 'text': text + '\n\nhoard://dorian/card/' + card['id'],
+        'reason': 'Archive a reflection card.',
+    })]
 
 
 def test_search_and_file_family_evidence(tmp_path, monkeypatch):
