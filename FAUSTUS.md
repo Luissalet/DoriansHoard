@@ -40,6 +40,8 @@ El selector de proyectos consulta `atlas_projects` en el ámbito activo y conser
 
 Un receptor puede llamar a `read_comparison_input` con la clave del envío y una referencia exacta para recuperar su contenido en Dorian. La herramienta usa el permiso existente de lectura de evidencias. La interfaz usa la misma lectura en **Ver variantes enviadas**.
 
+El panel de la ficha distingue el juicio recibido, la comparación de estilo y la evaluación, y lleva al recibo tras cada envío o consulta.
+
 **Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las salidas de cada caso.
 
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.

@@ -94,6 +94,8 @@ After choosing two replies and an Atlas project, **Compare style in Hyde** sends
 
 On a saved delivery, **View sent variants** shows local replies at the submitted revision and links to their turns.
 
+Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt.
+
 In **Evaluate procedures in Pygmalion**, enter the two procedure references, cases and success criterion. When the evaluation returns, the panel shows which variant passes each case and lets you open its outputs.
 
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.

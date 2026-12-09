@@ -87,6 +87,49 @@ test("shares related family items and saved links between a reflection card and 
   expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
 });
 
+test("puts comparison receipts first and focuses the result after checking it on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = {
+    id: "synthetic-comparisons", kind: "memory", title: "Ficha de comparaciones inventadas",
+    text: "Una cita inventada.", state: "confirmed", attribution: "attributed",
+  };
+  const ref = (uri: string) => ({ uri, revision: "synthetic-revision" });
+  const style = {
+    status: "done", request_id: "style-fixture", result: ref("hoard://atlas/file/style-fixture"),
+  };
+  let styleReceipt: { status: string; request_id: string; result?: { uri: string; revision: string } } = {
+    status: "pending", request_id: style.request_id,
+  };
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic-history", profile: { name: "Synthetic profile", consent: true }, cards: [card], conversations: [],
+  } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: ref("hoard://dorian/card/" + card.id), replies: [],
+    examples: [{ source: ref("hoard://dorian/source/synthetic-source"), excerpt: card.text }],
+    deliveries: [
+      { operation: "compare_style_pair", receipt: styleReceipt },
+      { operation: "evaluate_procedure_pair", receipt: {
+        status: "done", request_id: "evaluation-fixture", result: ref("hoard://galton/run/fictional-evaluation"),
+      } },
+    ],
+  } }));
+  await page.route("**/comparisons/style-fixture/resume", (route) => {
+    styleReceipt = style;
+    return route.fulfill({ json: style });
+  });
+  await page.goto("/#/card/" + card.id);
+  const panel = page.locator(".card-comparisons");
+  await panel.getByText("Comparar respuestas", { exact: true }).click();
+  await expect(panel.getByRole("heading").first()).toHaveText("Comparaciones guardadas");
+  await expect(panel.getByRole("button", { name: "Abrir evaluación" })).toBeVisible();
+  await panel.getByRole("button", { name: "Consultar resultado" }).click();
+  const receipt = panel.locator('[data-request-id="style-fixture"]');
+  await expect(receipt).toBeFocused();
+  await expect(receipt.getByRole("heading", { name: "Comparación de estilo" })).toBeVisible();
+  await expect(receipt.getByRole("button", { name: "Abrir juicio de estilo" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("opens cited memories from a conversation and returns to the exact turn on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {

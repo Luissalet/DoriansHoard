@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API, useText } from "./shared";
 import { openFamilyItem } from "./Family";
 
@@ -18,6 +18,21 @@ type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
 
+const deliveryLabels: Record<string, { heading: [string, string]; open: [string, string] }> = {
+  attach_style_comparison: {
+    heading: ["Juicio recibido", "Received judgment"],
+    open: ["Abrir juicio adjunto", "Open attached judgment"],
+  },
+  compare_style_pair: {
+    heading: ["Comparación de estilo", "Style comparison"],
+    open: ["Abrir juicio de estilo", "Open style judgment"],
+  },
+  evaluate_procedure_pair: {
+    heading: ["Evaluación de procedimientos", "Procedure evaluation"],
+    open: ["Abrir evaluación", "Open evaluation"],
+  },
+};
+
 export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const t = useText();
   const path = "/reflection/cards/" + encodeURIComponent(cardId);
@@ -30,9 +45,22 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
+  const [focusReceipt, setFocusReceipt] = useState<string>();
+  const historyRef = useRef<HTMLUListElement>(null);
   const left = material?.replies.find((reply) => reply.id === leftId);
   const right = material?.replies.find((reply) => reply.id === rightId);
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
+
+  useEffect(() => {
+    if (!focusReceipt || !historyRef.current) return;
+    const row = Array.from(historyRef.current.children).find((item) =>
+      item.getAttribute("data-request-id") === focusReceipt,
+    );
+    if (row instanceof HTMLElement) {
+      row.focus();
+      setFocusReceipt(undefined);
+    }
+  }, [material, focusReceipt]);
 
   async function load() {
     setLoading(true);
@@ -50,8 +78,9 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
     setSending(true);
     setSendError(false);
     try {
-      await api(endpoint, data);
+      const receipt = await api<Receipt>(endpoint, data);
       await load();
+      setFocusReceipt(receipt.request_id);
     } catch {
       setSendError(true);
     } finally {
@@ -73,6 +102,22 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
       )}
       {material && (
         <>
+          {sending && <p role="status">{t("Enviando comparación…", "Sending comparison…")}</p>}
+          {sendError && <p role="alert">{t("No se pudo preparar el envío.", "Could not prepare the delivery.")}</p>}
+          {material.deliveries.length > 0 && (
+            <section>
+              <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
+              <ul ref={historyRef} className="family-source-results comparison-history">
+                {material.deliveries.map(({ operation, receipt, variants }) => (
+                  <li key={operation + receipt.request_id} tabIndex={-1} data-request-id={receipt.request_id}>
+                    <ComparisonResult api={api} operation={operation} receipt={receipt} sending={sending}
+                      retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
+                    {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <h4>{t("Ejemplos de estilo de la ficha", "Style examples from this card")}</h4>
           {material.examples.map((example, index) => <blockquote key={index}>{example.excerpt}</blockquote>)}
           <h4>{t("Respuestas con la misma fuente", "Replies citing the same source")}</h4>
@@ -109,22 +154,6 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
             sending={sending || !projectReady}
             send={(payload) => deliver(path + "/procedure-comparison", { project, ...payload })}
           />
-          {sending && <p role="status">{t("Enviando comparación…", "Sending comparison…")}</p>}
-          {sendError && <p role="alert">{t("No se pudo preparar el envío.", "Could not prepare the delivery.")}</p>}
-          {material.deliveries.length > 0 && (
-            <section>
-              <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
-              <ul className="family-source-results">
-                {material.deliveries.map(({ operation, receipt, variants }) => (
-                  <li key={operation + receipt.request_id}>
-                    <ComparisonResult api={api} receipt={receipt} sending={sending}
-                      retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
-                    {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </>
       )}
     </details>
@@ -352,14 +381,18 @@ function ProcedureForm({ source, sending, send }: {
   );
 }
 
-function ComparisonResult({ api, receipt, sending, retry }: {
-  api: API; receipt: Receipt; sending: boolean; retry: () => void;
+function ComparisonResult({ api, operation, receipt, sending, retry }: {
+  api: API; operation: string; receipt: Receipt; sending: boolean; retry: () => void;
 }) {
   const t = useText();
+  const labels = deliveryLabels[operation];
+  const heading = labels ? t(...labels.heading) : t("Comparación", "Comparison");
+  const openLabel = labels ? t(...labels.open) : t("Abrir resultado", "Open result");
   if (receipt.status !== "done") {
     const pending = receipt.status === "pending";
     return (
       <>
+        <h5>{heading}</h5>
         <p role="status">{pending
           ? t("El destino está preparando la comparación.", "The destination is preparing the comparison.")
           : t("El destino no completó la comparación.", "The destination did not complete the comparison.")}</p>
@@ -377,8 +410,9 @@ function ComparisonResult({ api, receipt, sending, retry }: {
   const chosen = receipt.details?.chosen;
   return (
     <>
+      <h5>{heading}</h5>
       {chosen && <p>{choices[chosen]} · {receipt.details?.reason}</p>}
-      <OpenComparisonRef api={api} destination={destination} label={t("Abrir comparación", "Open comparison")} />
+      <OpenComparisonRef api={api} destination={destination} label={openLabel} />
       <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
         {destination.locator && ` · ${destination.locator}`}
       </p>

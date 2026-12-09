@@ -84,6 +84,10 @@
 .card-comparisons select {
   max-width: 100%;
 }
+.comparison-history > li:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
 
 .agent-inbox .filters {
   flex-wrap: wrap;
