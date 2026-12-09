@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
 import { API, Locale, useText, Status, kindLabels } from "./shared";
 import { ModelSettings, Provider } from "./ModelSettings";
@@ -109,6 +110,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     [mode, setMode] = useState("conversation"),
     [conversationId, setConversationId] = useState<string>();
   const [packet, setPacket] = useState<Packet | null>(null);
+  const [preferredCard, setPreferredCard] = useState<Pick<Card, "id" | "title"> | null>(null);
   const reload = async () => {
     const state = await api<State>("/reflection");
     setData(state);
@@ -139,7 +141,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
           "reflection-question",
           null,
           { question: "", mode: "conversation" },
-          { question, mode },
+          { question, mode, preferred_card_id: preferredCard?.id },
           conversationId
             ? { for_object: { kind: "conversation", object_id: conversationId } }
             : {},
@@ -164,8 +166,24 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     if (!target || !targetSection) return;
     setSection(targetSection);
     setPacket(null);
-    if (target.kind === "conversation") setConversationId(target.id);
+    if (target.kind === "conversation") {
+      setConversationId(target.id);
+      setPreferredCard(null);
+    }
   }, [target, targetSection]);
+  useEffect(() => {
+    if (section === "conversation" && preferredCard) {
+      document.getElementById("reflection-question")?.focus();
+    }
+  }, [section, preferredCard]);
+
+  function discuss(card: Card) {
+    changeSection("conversation");
+    setConversationId(undefined);
+    setPreferredCard({ id: card.id, title: card.title });
+    setMode("archive");
+    setQuestion(t("¿Qué recuerdo recoge esta ficha?", "What memory does this card capture?"));
+  }
   const arrival = useFamilyArrival(
     target && data && found && section === targetSection ? target : null,
     targetCard ? "reflection-card-" + targetCard.id
@@ -374,12 +392,29 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                               mode,
                               provider_id: providerId,
                               conversation_id: conversationId,
+                              preferred_card_id: preferredCard?.id,
                               language: lang,
                             }),
                           ),
                         );
                       }}
                     >
+                      {preferredCard && (
+                        <div className="button-row">
+                          <span>{t("Ficha elegida", "Selected memory")}: {preferredCard.title}</span>
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-label={t("Quitar ficha elegida", "Remove selected memory")}
+                            onClick={() => {
+                              setPreferredCard(null);
+                              setPacket(null);
+                            }}
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                      )}
                       <label htmlFor="reflection-question">
                         {t(
                           "Tu situación o pregunta",
@@ -503,6 +538,9 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                             "What the model will receive",
                           )}
                         </h3>
+                        {preferredCard && !packet.payload.evidence.some((item) => item.id === preferredCard.id) && (
+                          <p role="status">{t("La ficha elegida no está incluida en esta vista previa.", "The selected memory is absent from this preview.")}</p>
+                        )}
                         <p>
                           <strong>{packet.provider.name}</strong> ·{" "}
                           {packet.provider.model} ·{" "}
@@ -576,6 +614,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                     setConversationId(undefined);
                     setPacket(null);
                     setQuestion("");
+                    setPreferredCard(null);
                   }}
                 >
                   <Plus size={15} />
@@ -599,6 +638,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                       onClick={() => {
                         clearTarget();
                         setConversationId(c.id);
+                        setPreferredCard(null);
                         setPacket(null);
                       }}
                     >
@@ -650,6 +690,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
           {section === "memories" && (
             <Memories
               cards={data.cards}
+              discuss={discuss}
               targetCardId={targetCard?.id}
               api={api}
               busy={busy}
@@ -809,6 +850,7 @@ function Portrait({
 
 function Memories({
   cards,
+  discuss,
   targetCardId,
   api,
   busy,
@@ -816,6 +858,7 @@ function Memories({
   reload,
 }: {
   cards: Card[];
+  discuss: (card: Card) => void;
   targetCardId?: string;
   api: API;
   busy: boolean;
@@ -1260,6 +1303,12 @@ function Memories({
             </div>
             <p className="reflection-answer"><FamilyText text={c.text} /></p>
             <CopyFamilyAddress kind="card" id={c.id} />
+            {c.state === "confirmed" && (
+              <button type="button" className="secondary small" disabled={busy} onClick={() => discuss(c)}>
+                <MessageCircle size={16} />
+                {t("Conversar sobre esta ficha", "Discuss this memory")}
+              </button>
+            )}
             {!!c.supporting_claims?.length && (
               <a className="text-button" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>
                 {t("Ver afirmación de origen", "View supporting claim")}

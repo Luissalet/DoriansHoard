@@ -20,7 +20,7 @@ Self Hoard makes those ingredients inspectable. A memory keeps its source; an in
 1. **Preserve the words.** Add sources and memory cards with literal excerpts and attribution. Use **Add to the reflection** on a confirmed claim to open its linked memory card for review. Owner statements, family recollections and AI interpretations remain distinguishable.
 2. **Review the person being represented.** Confirm memories, criteria and expression examples. Catchphrases, humor, rhythm and described gestures can specify relationship, language, period, frequency, when to use them and when to avoid them.
    In **My archive**, **Review pending claims** opens the first item and advances after confirmation or correction. **Next pending claim** lets you skip a claim for now.
-3. **Ask a situated question.** "Would they enjoy this?", "Which option would they choose?", "How would they analyse it?" or "Tell me an anecdote."
+3. **Ask a situated question.** "Would they enjoy this?", "Which option would they choose?", "How would they analyse it?" or "Tell me an anecdote." **Discuss this memory** opens a new conversation and prioritizes the selected memory in its preview.
 4. **Inspect the exact model input.** Evidence, instructions, destination and configured limits are previewed before sending. Local inference is the default.
 5. **Read an attributed simulation.** The app requires evidence citations for responses returned as documented memories, predictions, simulated analyses or simulated advice. Predictions and simulated analyses must express uncertainty. Withdrawing evidence invalidates the context and dialogue that depend on it.
 

@@ -55,6 +55,17 @@ def test_conversation_reopens_saved_model_usage(memory, provider):
     assert turns[0]['usage'] == usage
 
 
+def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):
+    ranked = memory.add_card(CardInput(title='Qué diría', text='Qué diría en esta situación.'))
+    memory.review_card(ranked['id'], CardReview(state='confirmed'))
+    chosen = memory.add_card(CardInput(title='Synthetic lighthouse', text='A remembered afternoon.'))
+    memory.review_card(chosen['id'], CardReview(state='confirmed'))
+    assert preview(memory, provider[1])['payload']['evidence'][0]['id'] == ranked['id']
+    assert preview(memory, provider[1], preferred_card_id=chosen['id'])['payload']['evidence'][0]['id'] == chosen['id']
+    memory.review_card(chosen['id'], CardReview(state='proposed'))
+    assert [item['id'] for item in preview(memory, provider[1], preferred_card_id=chosen['id'])['payload']['evidence']] == [ranked['id']]
+
+
 def test_expression_needs_literal_source_and_retains_attribution(memory,provider):
     with pytest.raises(ValidationError):
         CardInput(kind='voice',title='x',text='Original',expression=ExpressionPattern(exact_examples=['Invented']))

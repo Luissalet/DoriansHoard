@@ -89,6 +89,7 @@ class ChatPreviewInput(StrictModel):
     mode: Literal['conversation', 'anecdote', 'advice', 'archive', 'prediction', 'analysis'] = 'conversation'
     provider_id: str
     conversation_id: str | None = None
+    preferred_card_id: str | None = None
     language: Literal['es', 'en'] = 'es'
     max_context_chars: int = Field(default=14000, ge=2000, le=48000)
 
@@ -349,7 +350,7 @@ class Reflection(Store):
         def score(item):
             terms=set(re.findall(r'\w+',normalized(item['title']+' '+item['text'])))
             return len(words & terms)*2 + (3 if item['kind']==preferred else 0) + (1 if item['kind']=='voice' else 0)
-        candidates.sort(key=score,reverse=True)
+        candidates.sort(key=lambda item: (item['id'] == data.preferred_card_id, score(item)), reverse=True)
         evidence=[]; used=0
         for item in candidates:
             length=len(pack(item))

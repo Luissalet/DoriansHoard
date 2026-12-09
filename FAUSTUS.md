@@ -8,6 +8,8 @@ Las herramientas MCP consultan información y presentan aportaciones. La revisi�
 
 **Llevar al reflejo** convierte una cita de una afirmación confirmada en una ficha pendiente de revisión con la misma fuente, atribución y autor. La ficha enlaza con la afirmación que la respalda. Una vez revisada, se consulta con `read_reflection`.
 
+Desde una ficha revisada se puede abrir una conversación con dicha ficha como evidencia preferida. La solicitud de vista previa acepta su identificador en `preferred_card_id` y muestra las evidencias que entran en el contexto.
+
 Usa las direcciones declaradas en `x-family.open` para volver desde una cita al elemento de Dorian. El manifiesto recoge las rutas de fuentes, afirmaciones, revisiones, sujetos, retrato, fichas, conversaciones y laboratorio. La migración figura como metadato de la memoria central.
 
 La pantalla Conexiones IA busca en la memoria central del ámbito personal y archiva los resultados elegidos como fuentes atribuidas. Una fuente incorporada queda disponible mediante `read_evidence` con los mismos permisos que las demás fuentes. Una aportación de otra aplicación puede conservar su dirección en `source_reference` al llamar a `submit_update`.

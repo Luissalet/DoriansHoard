@@ -20,7 +20,7 @@ Self Hoard hace inspeccionables esos ingredientes. Un recuerdo conserva su fuent
 1. **Conservar las palabras.** Añade fuentes y fichas de recuerdo con extractos literales y atribución. Usa **Llevar al reflejo** en una afirmación confirmada para abrir su ficha vinculada y revisarla. Las afirmaciones del propietario, los recuerdos familiares y las interpretaciones de una IA siguen siendo distinguibles.
 2. **Revisar a la persona representada.** Confirma recuerdos, criterios y ejemplos de expresión. Las muletillas, el humor, el ritmo y los gestos descritos pueden indicar relación, idioma, época, frecuencia, cuándo usarlos y cuándo evitarlos.
    En **Mi archivo**, **Revisar pendientes** abre la primera afirmación y avanza al confirmar o corregir. **Siguiente pendiente** permite dejar una afirmación para más adelante.
-3. **Hacer una pregunta situada.** «¿Le gustaría esto?», «¿Qué opción elegiría?», «¿Cómo lo analizaría?» o «Cuéntame una anécdota».
+3. **Hacer una pregunta situada.** «¿Le gustaría esto?», «¿Qué opción elegiría?», «¿Cómo lo analizaría?» o «Cuéntame una anécdota». **Conversar sobre esta ficha** abre una conversación nueva y da prioridad a esa ficha en la vista previa.
 4. **Inspeccionar la entrada exacta del modelo.** Antes de enviar se previsualizan la evidencia, las instrucciones, el destino y los límites configurados. La inferencia local es la opción por defecto.
 5. **Leer una simulación atribuida.** La app exige citas de la evidencia cuando la respuesta devuelta es un recuerdo documentado, una predicción, un análisis simulado o un consejo simulado. Las predicciones y los análisis simulados deben expresar incertidumbre. Retirar una evidencia invalida el contexto y el diálogo que dependen de ella.
 
