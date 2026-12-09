@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { API, useText } from "./shared";
 import { openFamilyItem } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
+import { deliveryLabels } from "./comparison-labels";
 
 type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
@@ -22,21 +23,6 @@ type Delivery = {
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
-
-const deliveryLabels: Record<string, { heading: [string, string]; open: [string, string] }> = {
-  attach_style_comparison: {
-    heading: ["Juicio recibido", "Received judgment"],
-    open: ["Abrir juicio adjunto", "Open attached judgment"],
-  },
-  compare_style_pair: {
-    heading: ["Comparación de estilo", "Style comparison"],
-    open: ["Abrir juicio de estilo", "Open style judgment"],
-  },
-  evaluate_procedure_pair: {
-    heading: ["Evaluación de procedimientos", "Procedure evaluation"],
-    open: ["Abrir evaluación", "Open evaluation"],
-  },
-};
 
 export function CardComparisons({ api, cardId, initialReplyId }: { api: API; cardId: string; initialReplyId?: string }) {
   const t = useText();

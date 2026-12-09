@@ -98,6 +98,8 @@ En un envío guardado, **Ver variantes enviadas** muestra en orden las dos revis
 
 Los resultados y pendientes aparecen antes del formulario, con acciones distintas para abrir un juicio recibido, una comparación de estilo o una evaluación. Al enviar o consultar, el foco va a su recibo.
 
+**Reflejo → Comparaciones** reúne los envíos de todas las fichas. Permite buscar por ficha o tipo y filtrar por estado. Los pendientes y fallidos aparecen antes de los completados.
+
 En un recuerdo confirmado citado en la conversación, **Comparar esta respuesta** abre su ficha con el turno actual seleccionado como respuesta A. Puedes elegir B entre las respuestas que citan la misma fuente o usar **Volver al turno** para regresar a la conversación.
 
 **Reutilizar configuración** recupera el proyecto y las variantes del envío en un borrador editable. En una evaluación también recupera todos sus casos y criterios.

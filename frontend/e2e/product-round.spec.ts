@@ -87,6 +87,36 @@ test("shares related family items and saved links between a reflection card and 
   expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
 });
 
+test("finds pending and completed comparisons across cards on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const left = { id: "synthetic-pending-card", title: "Lámpara de prueba", kind: "memory", state: "confirmed",
+    attribution: "attributed", text: "Una lámpara ficticia." };
+  const right = { ...left, id: "synthetic-completed-card", title: "Faro de prueba" };
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [left, right], conversations: [],
+  } }));
+  await page.route("**/api/reflection/comparisons", (route) => route.fulfill({ json: { deliveries: [
+    { id: "pending-style", card_id: left.id, card_title: left.title, operation: "compare_style_pair",
+      receipt: { status: "pending" } },
+    { id: "finished-evaluation", card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair",
+      receipt: { status: "done" } },
+  ] } }));
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Secciones del reflejo" })
+    .getByRole("button", { name: "Comparaciones", exact: true }).click();
+  const overview = page.getByRole("region", { name: "Comparaciones guardadas" });
+  await expect(overview.getByRole("heading")).toHaveText([left.title, right.title]);
+  const query = overview.getByRole("searchbox", { name: "Buscar por ficha o tipo" });
+  await query.fill("lampara");
+  await expect(overview.getByRole("heading")).toHaveText([left.title]);
+  await overview.getByRole("combobox", { name: "Estado" }).selectOption("done");
+  await expect(overview.getByRole("status")).toHaveText("No hay comparaciones con estos filtros.");
+  await query.clear();
+  await expect(overview.getByRole("heading")).toHaveText([right.title]);
+  await overview.getByRole("link", { name: "Abrir ficha" }).click();
+  await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
+});
+
 test("puts comparison receipts first and focuses the result after checking it on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {

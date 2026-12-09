@@ -87,6 +87,11 @@ def make_server(url: str, token: str):
         """Read the choice, reason and exact file reference of a completed style delivery on a card."""
         return await call('read_style_judgment', {'card_id': card_id, 'request_id': request_id})
 
+    @server.tool(annotations=read)
+    async def list_comparison_deliveries() -> dict:
+        """List saved comparison receipts across cards, with pending and failed deliveries first."""
+        return await call('list_comparison_deliveries', {})
+
     @server.tool(annotations=write)
     async def attach_style_comparison(v: int, request_id: str, flow_id: str, origin: dict,
                                       scope: dict, project: dict, payload: dict) -> dict:

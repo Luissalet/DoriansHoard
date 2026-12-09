@@ -98,6 +98,8 @@ On a saved delivery, **View sent variants** shows both submitted revisions and a
 
 Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt.
 
+**Reflection → Comparisons** collects deliveries from all cards. Search by card or comparison type and filter by status. Pending and failed deliveries appear before completed ones.
+
 From a confirmed memory cited in a conversation, **Compare this reply** opens the card with the current reply selected as A. Choose B from the replies that cite the same source, or use **Back to the turn** to return to the conversation.
 
 **Reuse settings** restores the delivery's project and variants in an editable draft. For an evaluation, it also restores all cases and criteria.

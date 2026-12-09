@@ -145,6 +145,35 @@ def outgoing_delivery(row):
     }
 
 
+def comparison_id(card_id, operation, origin, request_id):
+    return card_id + '.' + revision([operation, origin, request_id])
+
+
+def list_comparison_deliveries(archive):
+    with archive.connect() as db:
+        rows = db.execute("""
+            SELECT d.*, json_extract(c.payload, '$.title') AS title
+            FROM (
+                SELECT card_id, operation, origin, request_id, receipt, rowid AS sequence FROM card_comparisons
+                UNION ALL
+                SELECT card_id, operation, '', request_id, receipt, rowid FROM outgoing_comparisons
+            ) d JOIN cards c ON c.id=d.card_id
+            ORDER BY CASE json_extract(d.receipt, '$.status') WHEN 'pending' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,
+                     c.created_at DESC, d.sequence DESC, d.operation, d.request_id
+        """).fetchall()
+    deliveries = []
+    for row in rows:
+        receipt = json.loads(row['receipt'])
+        deliveries.append({
+            'id': comparison_id(row['card_id'], row['operation'], row['origin'], row['request_id']),
+            'card_id': row['card_id'],
+            'card_title': row['title'],
+            'operation': row['operation'],
+            'receipt': {key: receipt[key] for key in ('request_id', 'status', 'result', 'retryable') if key in receipt},
+        })
+    return {'deliveries': deliveries}
+
+
 def material(archive, card_id):
     with archive.connect() as db:
         row = card_row(db, card_id)

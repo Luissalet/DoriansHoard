@@ -1,6 +1,7 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FileFamilyItem, RelatedSources } from "./FamilySources";
 import { CardComparisons } from "./CardComparisons";
+import { ComparisonHistory } from "./ComparisonHistory";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,7 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { API, Locale, useText, Status, kindLabels } from "./shared";
+import { API, Locale, searchText, useText, Status, kindLabels } from "./shared";
 import { ModelSettings, Provider } from "./ModelSettings";
 import { changedFields, editorSnapshot, onRefresh, rebaseForm, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
@@ -65,7 +66,6 @@ type Turn = {
   };
 };
 type Conversation = { id: string; title: string; turns: Turn[] };
-const searchText = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 type State = { revision: string; profile: Persona; cards: Card[]; conversations: Conversation[] };
 type Packet = {
   id: string;
@@ -263,6 +263,7 @@ export function Reflection({
             ["conversation", "Conversar", "Talk"],
             ["portrait", "Retrato", "Portrait"],
             ["memories", "Recuerdos y expresión", "Memories and expression"],
+            ["comparisons", "Comparaciones", "Comparisons"],
             ["model", "Modelo", "Model"],
           ] as const
         ).map(([id, es, en]) => (
@@ -784,6 +785,7 @@ export function Reflection({
           {section === "model" && (
             <ModelSettings api={api} busy={busy} act={act} changed={reload} />
           )}
+          {section === "comparisons" && <ComparisonHistory api={api} />}
         </>
       )}
     </div>

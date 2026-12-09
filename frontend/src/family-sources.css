@@ -103,6 +103,12 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+.comparison-overview {
+  overflow-wrap: anywhere;
+}
+.comparison-overview .family-source-search select {
+  width: 100%;
+}
 
 .agent-inbox .filters {
   flex-wrap: wrap;

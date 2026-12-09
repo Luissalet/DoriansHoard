@@ -7,7 +7,8 @@ from .providers import ProviderInput
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
     AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, ProcedureInput, StyleInput,
-    attach, attach_style_result, comparison_file, comparison_files, comparison_projects, delivery_get, material,
+    attach, attach_style_result, comparison_file, comparison_files, comparison_projects, delivery_get,
+    list_comparison_deliveries, material,
     read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
 )
 
@@ -56,6 +57,10 @@ def install(app, store, space_of, providers, vaults):
     @app.get('/api/reflection/cards/{card_id}/comparison-material')
     def comparison_material(card_id: str, request: Request):
         return material(store(request), card_id)
+
+    @app.get('/api/reflection/comparisons')
+    def comparisons(request: Request):
+        return list_comparison_deliveries(store(request))
 
     @app.get('/api/reflection/cards/{card_id}/comparison-projects')
     def projects_for_comparison(card_id: str, request: Request):

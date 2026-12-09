@@ -43,6 +43,8 @@ export type API = <T = any>(
   data?: unknown,
   method?: string,
 ) => Promise<T>;
+
+export const searchText = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 export const kindLabels: Record<string, [string, string]> = {
   owner_statement: ["Declaración propia", "Own statement"],
   attributed: ["Texto atribuido", "Attributed text"],
