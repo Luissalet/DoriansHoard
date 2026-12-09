@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { API, Source, useText } from "./shared";
 import { refreshOpenViews } from "./copilot-context";
+import { FamilySources } from "./FamilySources";
 
 type Grant = {
   id: string;
@@ -179,6 +180,7 @@ export function Agents({
         </div>
         <Cable size={30} />
       </div>
+      <FamilySources api={api} />
       {loadError && (
         <p role="alert">
           {t(

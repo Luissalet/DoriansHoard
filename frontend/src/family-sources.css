@@ -1,0 +1,55 @@
+.family-sources {
+  border-block: 1px solid var(--line);
+  margin: 0 0 24px;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.family-sources summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 10px 0;
+}
+
+.family-source-search,
+.family-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.family-source-search {
+  margin: 8px 0 12px;
+}
+
+.family-source-search label {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.family-source-search input {
+  display: block;
+  width: 100%;
+}
+
+.family-source-results {
+  list-style: none;
+  padding: 0;
+  margin-block: 16px 0;
+}
+
+.family-source-results > li {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+
+.family-source-results h3,
+.family-source-results p {
+  margin: 4px 0 8px;
+}
+
+.family-source-actions {
+  align-items: center;
+  margin-top: 8px;
+}

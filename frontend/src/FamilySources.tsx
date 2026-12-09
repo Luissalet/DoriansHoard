@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { ExternalLink, Search } from "lucide-react";
+import { refreshOpenViews } from "./copilot-context";
+import { API, Source, useText } from "./shared";
+import "./family-sources.css";
+
+type Reference = {
+  uri: string;
+  app: string;
+  title: string;
+  locator: string | null;
+  snippet: string;
+};
+type Results = { items: Reference[]; error?: string; cached?: boolean };
+type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
+
+export function FamilySources({ api }: { api: API }) {
+  const t = useText();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Results | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  async function search() {
+    setSearching(true);
+    setResults(null);
+    try {
+      setResults(await api<Results>("/family-sources/search", { query: query.trim() }));
+    } catch {
+      setResults({ items: [], error: "failed" });
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const state = searching
+    ? t("Buscando en la memoria central…", "Searching central memory…")
+    : results?.error === "demo"
+      ? t("Abre el archivo personal para consultar la memoria central.", "Open the personal archive to search central memory.")
+      : results?.error === "unavailable"
+        ? t("La memoria central no está disponible.", "Central memory is unavailable.")
+        : results?.error
+          ? t("La memoria central no ha podido contestar.", "Central memory could not answer.")
+          : results?.items.length === 0
+            ? t("No se han encontrado fuentes.", "No sources found.")
+            : "";
+
+  return (
+    <details className="family-sources">
+      <summary>{t("Buscar fuentes en la familia", "Find sources across the family")}</summary>
+      <form className="family-source-search" onSubmit={(event) => {
+        event.preventDefault();
+        void search();
+      }}>
+        <label>
+          {t("Palabras o dirección de familia", "Words or family address")}
+          <input value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <button type="submit" className="primary" disabled={searching || !query.trim()}>
+          <Search size={16} />
+          {results?.error && results.error !== "demo" ? t("Reintentar", "Retry") : t("Buscar", "Search")}
+        </button>
+      </form>
+      {state && <p role="status">{state}</p>}
+      {results?.cached && <p role="status">{t("Resultados de la última consulta.", "Results from the last search.")}</p>}
+      {!!results?.items.length && (
+        <ul className="family-source-results">
+          {results.items.map((item) => <li key={item.uri}><FamilySource api={api} item={item} /></li>)}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+function FamilySource({ api, item }: { api: API; item: Reference }) {
+  const t = useText();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [sourceId, setSourceId] = useState<string>();
+  const reference = { uri: item.uri, title: item.title, locator: item.locator, snippet: item.snippet };
+
+  async function run(operation: () => Promise<void>, error: string) {
+    setPending(true);
+    setMessage("");
+    try {
+      await operation();
+    } catch {
+      setMessage(error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const open = () => run(async () => {
+    const result = await api<OpenResult>("/family/open", { uri: item.uri, locator: item.locator, start: true });
+    if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
+    if (!result.opened && result.url) {
+      window.location.assign(result.url);
+      return;
+    }
+    setMessage(result.exact
+      ? t("Abierto en su aplicación.", "Opened in its app.")
+      : t("Abierto en la portada de su aplicación.", "Opened on its app’s home page."));
+  }, t("No se ha podido abrir el original.", "Could not open the original."));
+
+  const save = () => run(async () => {
+    const source = await api<Source>("/family-sources", reference);
+    await refreshOpenViews();
+    setSourceId(source.id);
+  }, t("No se ha podido guardar la fuente.", "Could not save the source."));
+
+  return (
+    <article>
+      <span className="muted">{item.app}</span>
+      <h3>{item.title || t("Fuente de la familia", "Family source")}</h3>
+      {item.snippet && <p>{item.snippet}</p>}
+      <div className="family-source-actions">
+        <button type="button" className="secondary small" onClick={open} disabled={pending}>
+          <ExternalLink size={15} />{t("Abrir original", "Open original")}
+        </button>
+        {sourceId ? (
+          <a className="text-button" href={`#/source/${encodeURIComponent(sourceId)}`}>
+            {t("Abrir fuente guardada", "Open saved source")}
+          </a>
+        ) : (
+          <button type="button" className="secondary small" onClick={save} disabled={pending}>
+            {t("Guardar en el archivo", "Save to archive")}
+          </button>
+        )}
+      </div>
+      {(pending || message) && <p role="status">{pending ? t("En curso…", "Working…") : message}</p>}
+    </article>
+  );
+}

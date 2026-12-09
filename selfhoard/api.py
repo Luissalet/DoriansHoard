@@ -13,6 +13,7 @@ from .agents import AgentHub, GrantInput, SwitchInput, UpdateReview
 from .decisions import Decisions, DecisionVault
 from .providers import ProviderManager
 from .reflection_api import install as install_reflection
+from .family_sources import install as install_family_sources
 from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_backend
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
@@ -64,6 +65,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         return request.headers.get('X-Hoard-Space', 'personal')
 
     install_reflection(app,store,space_of,providers,vaults)
+    install_family_sources(app, store, space_of)
 
     def mutate_memory(request, operation):
         result=operation(store(request))
