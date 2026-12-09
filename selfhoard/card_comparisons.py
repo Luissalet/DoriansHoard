@@ -53,6 +53,16 @@ class ComparisonInputQuery(DeliveryQuery):
     ref: Ref
 
 
+class ComparisonFileSearch(StrictModel):
+    project_uri: str
+    query: str = ''
+    offset: int = 0
+
+
+class ComparisonFileSelection(StrictModel):
+    uri: str
+
+
 class StyleInput(StrictModel):
     project: Ref
     left_id: str
@@ -254,6 +264,43 @@ def comparison_projects(archive, card_id, sphere):
     return {'projects': projects}
 
 
+def comparison_files(data):
+    project = fam_open.parse(data.project_uri)
+    if not project or (project['app'], project['kind']) != ('atlas', 'project') or not project['id']:
+        raise DomainError('comparison_project_unavailable', 422)
+    answer = family.call('atlas', 'atlas_files_search', {
+        'project_id': project['id'], 'query': data.query.strip(), 'availability': 'present',
+        'limit': 12, 'offset': data.offset,
+    }, timeout=8)
+    result = answer.get('result')
+    if not answer.get('ok') or not isinstance(result, dict) or not isinstance(result.get('files'), list):
+        raise DomainError('comparison_files_unavailable', 502)
+    files = result['files']
+    return {'files': [
+        {'uri': file['uri'], 'title': file['title']}
+        for file in files if isinstance(file, dict) and file.get('uri') and file.get('title')
+    ], 'next_offset': data.offset + len(files) if files and result.get('has_more') else None}
+
+
+def atlas_file(uri):
+    address = fam_open.parse(uri)
+    if not address or (address['app'], address['kind']) != ('atlas', 'file') or not address['id']:
+        raise DomainError('comparison_asset_unavailable', 422)
+    answer = family.call('atlas', 'atlas_file_resolve', {'file_id': address['id']}, timeout=8)
+    result = answer.get('result')
+    file = result.get('file') if isinstance(result, dict) else None
+    if not answer.get('ok') or not isinstance(file, dict) or file.get('uri') != uri or not file.get('exists'):
+        raise DomainError('comparison_asset_unavailable', 422)
+    return file
+
+
+def comparison_file(data):
+    file = atlas_file(data.uri)
+    if not file.get('revision'):
+        raise DomainError('comparison_revision_unavailable', 409)
+    return {'uri': file['uri'], 'revision': file['revision']}
+
+
 def failure(request_id, code, retryable=False):
     return {'status': 'failed', 'request_id': request_id, 'code': code, 'retryable': retryable}
 
@@ -332,11 +379,7 @@ def atlas_comparison_asset(ref, details):
         else:
             if asset.file == ref:
                 return asset
-    answer = family.call('atlas', 'atlas_file_resolve', {'file_id': address['id']}, timeout=8)
-    result = answer.get('result')
-    file = result.get('file') if isinstance(result, dict) else None
-    if not answer.get('ok') or not isinstance(file, dict) or file.get('uri') != ref.uri or not file.get('exists'):
-        raise DomainError('comparison_asset_unavailable', 422)
+    file = atlas_file(ref.uri)
     if file.get('revision') != ref.revision or not ref.revision.startswith('sha256:') or file.get('size') is None:
         raise DomainError('comparison_revision_unavailable', 409)
     return Asset(file=ref, mime='application/json', sha256=ref.revision.removeprefix('sha256:'), size_bytes=file['size'])

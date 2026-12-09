@@ -261,6 +261,31 @@ def test_comparison_projects_use_catalogue_or_remembered_revisions_without_local
     assert calls == [('atlas', 'atlas_projects', {'sphere': 'personal'})]
 
 
+def test_comparison_catalogue_resolves_the_selected_file_revision(tmp_path, monkeypatch):
+    uri = 'hoard://atlas/file/fictional-procedure'
+
+    def call(app, tool, args, timeout):
+        assert app == 'atlas'
+        if tool == 'atlas_files_search':
+            assert args == {'project_id': 'example', 'query': 'procedure', 'availability': 'present', 'limit': 12, 'offset': 0}
+            return {'ok': True, 'result': {'files': [
+                {'uri': uri, 'title': 'Fictional procedure', 'revision': 'stale-revision'},
+            ], 'has_more': True}}
+        assert tool == 'atlas_file_resolve' and args == {'file_id': 'fictional-procedure'}
+        return {'ok': True, 'result': {'file': {'uri': uri, 'exists': True, 'revision': 'current-revision'}}}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        search = client.post('/api/reflection/comparison-files', json={
+            'project_uri': 'hoard://atlas/project/example', 'query': ' procedure ',
+        })
+        assert search.json() == {'files': [{'uri': uri, 'title': 'Fictional procedure'}], 'next_offset': 1}
+        selected = client.post('/api/reflection/comparison-file', json={'uri': uri})
+        assert selected.json() == {'uri': uri, 'revision': 'current-revision'}
+
+
 def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monkeypatch):
     item = card(memory)
     calls = []

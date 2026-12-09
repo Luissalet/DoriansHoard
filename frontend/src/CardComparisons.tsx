@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API, useText } from "./shared";
 import { openFamilyItem } from "./Family";
+import { ComparisonFiles } from "./ComparisonFiles";
 
 type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
@@ -207,6 +208,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
           )}
           <ProcedureForm
             key={restoredProcedure?.version ?? 0}
+            api={api} project={project.uri}
             draft={restoredProcedure?.draft}
             source={material.examples[0].source}
             sending={sending || !projectReady}
@@ -334,15 +336,20 @@ function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: s
   );
 }
 
-function RefFields({ label, value, change, locator = false }: {
+function RefFields({ label, value, change, locator = false, catalogue }: {
   label: string; value: Ref; change: (value: Ref) => void; locator?: boolean;
+  catalogue?: { api: API; project: string };
 }) {
   const t = useText();
   return (
     <fieldset className="form-two">
       <legend>{label}</legend>
+      {catalogue && (
+        <ComparisonFiles key={catalogue.project} api={catalogue.api} project={catalogue.project} value={value.uri}
+          choose={(ref) => change(ref.uri === value.uri ? { ...ref, locator: value.locator } : ref)} />
+      )}
       <label>{t("Dirección", "Address")}
-        <input required value={value.uri} onChange={(event) => change({ ...value, uri: event.target.value })} />
+        <input name="uri" required value={value.uri} onChange={(event) => change({ ...value, uri: event.target.value })} />
       </label>
       <label>{t("Revisión", "Revision")}
         <input required value={value.revision} onChange={(event) => change({ ...value, revision: event.target.value })} />
@@ -385,8 +392,9 @@ function nextKey(prefix: string, entries: { key: string }[]) {
   return prefix + number;
 }
 
-function ProcedureForm({ source, sending, send, draft }: {
-  source: Ref; sending: boolean; send: (payload: ProcedureFormData) => Promise<void>; draft?: ProcedureFormData;
+function ProcedureForm({ api, project, source, sending, send, draft }: {
+  api: API; project: string; source: Ref; sending: boolean;
+  send: (payload: ProcedureFormData) => Promise<void>; draft?: ProcedureFormData;
 }) {
   const t = useText();
   const [left, setLeft] = useState(draft?.variants.left ?? emptyRef);
@@ -396,11 +404,12 @@ function ProcedureForm({ source, sending, send, draft }: {
     ...check, value: typeof expected === "string" && criterionValue(expected) === expected ? expected : JSON.stringify(expected),
   })) ?? [{ key: "result", field: "", op: "eq", value: "" }]);
   const panel = useRef<HTMLDetailsElement>(null);
+  const catalogue = /^hoard:\/\/atlas\/project\/.+/.test(project) ? { api, project } : undefined;
 
   useEffect(() => {
     if (draft && panel.current) {
       panel.current.open = true;
-      panel.current.querySelector("input")?.focus();
+      panel.current.querySelector<HTMLInputElement>('input[name="uri"]')?.focus();
     }
   }, [draft]);
 
@@ -422,15 +431,15 @@ function ProcedureForm({ source, sending, send, draft }: {
           success: checks.map(({ value, ...check }) => ({ ...check, expected: criterionValue(value) })),
         });
       }}>
-        <RefFields label={t("Procedimiento A", "Procedure A")} value={left} change={setLeft} locator />
-        <RefFields label={t("Procedimiento B", "Procedure B")} value={right} change={setRight} locator />
+        <RefFields label={t("Procedimiento A", "Procedure A")} value={left} change={setLeft} locator catalogue={catalogue} />
+        <RefFields label={t("Procedimiento B", "Procedure B")} value={right} change={setRight} locator catalogue={catalogue} />
         {cases.map((item, index) => (
           <fieldset className="comparison-case" key={item.key}>
             <legend>{t("Caso", "Case")} {index + 1}</legend>
             <RefFields label={t("Entrada", "Input")} value={item.input}
-              change={(input) => updateCase(index, { input })} locator />
+              change={(input) => updateCase(index, { input })} locator catalogue={catalogue} />
             <RefFields label={t("Resultado esperado", "Expected output")} value={item.expected}
-              change={(expected) => updateCase(index, { expected })} locator />
+              change={(expected) => updateCase(index, { expected })} locator catalogue={catalogue} />
             {cases.length > 1 && <button type="button" className="text-button" onClick={() =>
               setCases((items) => items.filter((entry) => entry.key !== item.key))
             }>{t("Quitar caso", "Remove case")}</button>}

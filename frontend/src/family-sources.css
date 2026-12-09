@@ -85,6 +85,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.comparison-file-picker {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.comparison-file-picker li button {
+  text-align: start;
+}
 .card-comparisons select {
   max-width: 100%;
 }
