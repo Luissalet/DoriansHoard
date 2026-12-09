@@ -92,6 +92,10 @@
 .comparison-file-picker li button {
   text-align: start;
 }
+.comparison-judgment {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .card-comparisons select {
   max-width: 100%;
 }

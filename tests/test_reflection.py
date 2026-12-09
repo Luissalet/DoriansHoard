@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
     AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, attach_style_result, comparison_projects,
-    family, material, read_comparison_input, resume, send_procedures, send_style,
+    family, material, read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
@@ -194,14 +194,20 @@ def test_attach_returned_style_judgment_once_to_the_originating_card(memory, pro
         project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
         left_id=first['id'], right_id=second['id'], prompt='An invented comparison.',
     ), 'personal')
+    expected = {'ref': document, 'chosen': 'tie', 'reason': 'Both use the invented wording.'}
+    assert read_style_judgment(memory, chosen['id'], sent['request_id']) == expected
+    assert len(material(memory, chosen['id'])['deliveries']) == 1
     attached = attach_style_result(memory, chosen['id'], sent['request_id'])
     assert attached['details']['chosen'] == 'tie'
     assert attached['outputs'] == [document]
     assert attached['result']['uri'] == 'hoard://dorian/card/' + chosen['id']
     assert attach_style_result(memory, chosen['id'], sent['request_id']) == attached
+    assert read_style_judgment(memory, chosen['id'], sent['request_id']) == expected
     assert len(material(memory, chosen['id'])['deliveries']) == 2
     assert material(memory, sibling['id'])['deliveries'] == []
-    assert calls == [('hyde', 'compare_style_pair'), ('atlas', 'atlas_file_resolve'), ('atlas', 'atlas_file_preview')]
+    assert calls == [('hyde', 'compare_style_pair')] + [
+        ('atlas', 'atlas_file_resolve'), ('atlas', 'atlas_file_preview'),
+    ] * 2
 
 
 def test_comparison_input_resolves_the_exact_submitted_reply_and_source(memory, provider, monkeypatch):

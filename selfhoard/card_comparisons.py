@@ -34,11 +34,14 @@ class Envelope(StrictModel):
     project: Ref
 
 
-class Attachment(StrictModel):
-    card: Ref
-    comparison: Asset
+class Judgment(StrictModel):
     chosen: Literal['left', 'right', 'tie']
     reason: str
+
+
+class Attachment(Judgment):
+    card: Ref
+    comparison: Asset
 
 
 class AttachRequest(Envelope):
@@ -51,6 +54,10 @@ class DeliveryQuery(StrictModel):
 
 class ComparisonInputQuery(DeliveryQuery):
     ref: Ref
+
+
+class StyleJudgmentQuery(DeliveryQuery):
+    card_id: str
 
 
 class ComparisonFileSearch(StrictModel):
@@ -406,42 +413,60 @@ def atlas_judgment(asset):
     return record
 
 
+def saved_style_result(db, card_id, request_id):
+    row = db.execute("""
+        SELECT envelope, receipt FROM outgoing_comparisons
+        WHERE card_id=? AND request_id=? AND operation='compare_style_pair'
+    """, (card_id, request_id)).fetchone()
+    if not row:
+        raise DomainError('not_found', 404)
+    receipt = json.loads(row['receipt'])
+    if receipt['status'] != 'done':
+        raise DomainError('comparison_judgment_unavailable', 422)
+    try:
+        ref = Ref.model_validate(receipt.get('result'))
+    except ValidationError:
+        raise DomainError('comparison_asset_unavailable', 422) from None
+    details = receipt.get('details')
+    return ref, details if isinstance(details, dict) else {}, json.loads(row['envelope'])
+
+
+def style_choice(data, sent_variants):
+    try:
+        if data.get('variants'):
+            variants = Pair.model_validate(data['variants']).model_dump(exclude_none=True)
+            if variants != sent_variants:
+                raise DomainError('comparison_pair_mismatch', 409)
+        return Judgment(chosen=data.get('chosen'), reason=data.get('reason')).model_dump()
+    except ValidationError:
+        raise DomainError('comparison_judgment_unavailable', 422) from None
+
+
+def read_style_judgment(archive, card_id, request_id):
+    with archive.connect() as db:
+        ref, details, envelope = saved_style_result(db, card_id, request_id)
+        existing = attachment_for(db, card_id, ref.model_dump(exclude_none=True))
+    if existing:
+        details = existing['details']
+    if not details.get('chosen') or not isinstance(details.get('reason'), str):
+        details = atlas_judgment(atlas_comparison_asset(ref, details))
+    return {'ref': ref.model_dump(exclude_none=True), **style_choice(details, envelope['payload']['variants'])}
+
+
 def attach_style_result(archive, card_id, request_id):
     with archive.connect() as db:
-        row = db.execute("""
-            SELECT envelope, receipt FROM outgoing_comparisons
-            WHERE card_id=? AND request_id=? AND operation='compare_style_pair'
-        """, (card_id, request_id)).fetchone()
-        if not row:
-            raise DomainError('not_found', 404)
-        receipt = json.loads(row['receipt'])
-        if receipt['status'] != 'done':
-            raise DomainError('comparison_judgment_unavailable', 422)
-        try:
-            ref = Ref.model_validate(receipt.get('result'))
-        except ValidationError:
-            raise DomainError('comparison_asset_unavailable', 422) from None
+        ref, details, envelope = saved_style_result(db, card_id, request_id)
         existing = attachment_for(db, card_id, ref.model_dump(exclude_none=True))
         if existing:
             return existing
-    envelope = json.loads(row['envelope'])
-    details = receipt.get('details')
-    details = details if isinstance(details, dict) else {}
     asset = atlas_comparison_asset(ref, details)
-    judgment = details if details.get('chosen') and details.get('reason') else atlas_judgment(asset)
-    try:
-        if judgment.get('variants'):
-            variants = Pair.model_validate(judgment['variants']).model_dump(exclude_none=True)
-            if variants != envelope['payload']['variants']:
-                raise DomainError('comparison_pair_mismatch', 409)
-        request = AttachRequest(
-            v=1, request_id=revision(['attach-style', card_id, ref.model_dump(exclude_none=True)]),
-            flow_id=envelope['flow_id'], origin=ref, scope=envelope['scope'], project=envelope['project'],
-            payload=Attachment(card=envelope['origin'], comparison=asset, chosen=judgment.get('chosen'),
-                               reason=judgment.get('reason')),
-        )
-    except ValidationError:
-        raise DomainError('comparison_judgment_unavailable', 422) from None
+    judgment = details if details.get('chosen') and isinstance(details.get('reason'), str) else atlas_judgment(asset)
+    choice = style_choice(judgment, envelope['payload']['variants'])
+    request = AttachRequest(
+        v=1, request_id=revision(['attach-style', card_id, ref.model_dump(exclude_none=True)]),
+        flow_id=envelope['flow_id'], origin=ref, scope=envelope['scope'], project=envelope['project'],
+        payload=Attachment(card=envelope['origin'], comparison=asset, **choice),
+    )
     attached = attach(archive, request, reuse_asset=True)
     if attached['status'] == 'failed':
         raise DomainError(attached['code'], 409)

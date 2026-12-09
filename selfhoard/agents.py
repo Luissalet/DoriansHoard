@@ -13,7 +13,10 @@ from pydantic import Field, ValidationError, field_validator
 from .models import StrictModel
 from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
-from .card_comparisons import AttachRequest, ComparisonInputQuery, DeliveryQuery, attach, delivery_get, read_comparison_input
+from .card_comparisons import (
+    AttachRequest, ComparisonInputQuery, DeliveryQuery, StyleJudgmentQuery,
+    attach, delivery_get, read_comparison_input, read_style_judgment,
+)
 
 Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read']
 
@@ -73,6 +76,7 @@ TOOLS = {
     'read_reflection': ('reflection.read', ContextInput),
     'read_evidence': ('evidence.read', IdInput),
     'read_comparison_input': ('evidence.read', ComparisonInputQuery),
+    'read_style_judgment': ('evidence.read', StyleJudgmentQuery),
     'get_changes': ('context.read', RevisionInput),
     'submit_update': ('updates.write', UpdateInput),
     'attach_style_comparison': ('updates.write', AttachRequest),
@@ -234,6 +238,8 @@ class AgentHub(Store):
             return delivery_get(store, data.request_id)
         if action == 'read_comparison_input':
             return read_comparison_input(store, data)
+        if action == 'read_style_judgment':
+            return read_style_judgment(store, data.card_id, data.request_id)
         if action == 'connection_status':
             return {'agent': grant['name'], 'space': space, 'scopes': json.loads(grant['scopes']),
                     'expires_at': grant['expires_at'], 'review_required': True,

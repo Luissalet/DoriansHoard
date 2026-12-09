@@ -90,7 +90,7 @@ The same panel opens style comparisons received for that card. Each entry keeps 
 
 After choosing two replies and an Atlas project, **Compare style in Hyde** sends the card examples and the two replies in the chosen order. The panel retains the delivery and lets you check or open its result.
 
-**Attach judgment to card** saves the result's choice and reason on the card that sent it. The attachment keeps its Atlas address, revision and locator and is reused if attached again.
+**Read judgment here** retrieves the choice and reason from the saved Atlas revision when the receipt only includes a file reference. **Attach judgment to card** saves the result's choice and reason on the card that sent it. The attachment keeps its Atlas address, revision and locator and is reused if attached again.
 
 **Find projects in Atlas** lets you choose by name and fills the address. It uses the revision from the catalogue or an earlier delivery from the card when available. You can enter the address and revision manually.
 

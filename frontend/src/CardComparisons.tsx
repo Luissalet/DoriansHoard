@@ -6,12 +6,13 @@ import { ComparisonFiles } from "./ComparisonFiles";
 type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
 type CaseResult = { key: string; left_pass: boolean; right_pass: boolean; left_output: Ref; right_output: Ref };
+type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
 type Receipt = {
   request_id: string;
   status: "done" | "pending" | "failed";
   result?: Ref;
   retryable?: boolean;
-  details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string; cases?: CaseResult[] };
+  details?: Partial<Judgment> & { comparison?: { file: Ref }; cases?: CaseResult[] };
 };
 type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
@@ -151,7 +152,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
               <ul ref={historyRef} className="family-source-results comparison-history">
                 {material.deliveries.map(({ operation, receipt, variants, attached, configuration }) => (
                   <li key={operation + receipt.request_id} tabIndex={-1} data-request-id={receipt.request_id}>
-                    <ComparisonResult api={api} operation={operation} receipt={receipt} sending={sending}
+                    <ComparisonResult api={api} path={path} operation={operation} receipt={receipt} sending={sending}
                       retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
                       attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : (
@@ -480,8 +481,8 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
   );
 }
 
-function ComparisonResult({ api, operation, receipt, sending, retry }: {
-  api: API; operation: string; receipt: Receipt; sending: boolean; retry: () => void;
+function ComparisonResult({ api, path, operation, receipt, sending, retry }: {
+  api: API; path: string; operation: string; receipt: Receipt; sending: boolean; retry: () => void;
 }) {
   const t = useText();
   const labels = deliveryLabels[operation];
@@ -505,12 +506,16 @@ function ComparisonResult({ api, operation, receipt, sending, retry }: {
   }
   const destination = receipt.details?.comparison?.file ?? receipt.result;
   if (!destination) return null;
-  const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };
   const chosen = receipt.details?.chosen;
+  const reason = receipt.details?.reason;
+  const canRead = operation === "compare_style_pair" && (!chosen || typeof reason !== "string")
+    && destination.uri.startsWith("hoard://atlas/file/");
   return (
     <>
       <h5>{heading}</h5>
-      {chosen && <p>{choices[chosen]} · {receipt.details?.reason}</p>}
+      {canRead ? (
+        <StyleJudgment key={destination.revision} api={api} path={path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/judgment"} />
+      ) : chosen && <JudgmentSummary chosen={chosen} reason={reason ?? ""} />}
       <OpenComparisonRef api={api} destination={destination} label={openLabel} />
       <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
         {destination.locator && ` · ${destination.locator}`}
@@ -531,6 +536,44 @@ function ComparisonResult({ api, operation, receipt, sending, retry }: {
         </ul>
       )}
     </>
+  );
+}
+
+function JudgmentSummary({ chosen, reason }: Judgment) {
+  const t = useText();
+  const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };
+  return <p className="comparison-judgment"><strong>{choices[chosen]}</strong>{reason && <> · {reason}</>}</p>;
+}
+
+function StyleJudgment({ api, path }: { api: API; path: string }) {
+  const t = useText();
+  const [judgment, setJudgment] = useState<Judgment>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      setJudgment(await api<Judgment>(path));
+    } catch (problem) {
+      setError(problem instanceof Error && problem.message === "comparison_revision_unavailable"
+        ? t("La revisión del archivo del juicio ya no está disponible.", "This revision of the judgment file is no longer available.")
+        : t("No se pudo leer el juicio. Puedes abrir el archivo original.", "Could not read the judgment. You can open the original file."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div aria-live="polite">
+      {judgment ? <JudgmentSummary {...judgment} /> : (
+        <button type="button" className="secondary small" disabled={loading} onClick={() => void load()}>
+          {loading ? t("Leyendo el juicio…", "Reading judgment…") : t("Ver juicio aquí", "Read judgment here")}
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }
 
