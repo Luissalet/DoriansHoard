@@ -20,6 +20,7 @@ CASES = [
     ('hoard://dorian/claim/c%20x', '/#/claim/c%20x'),
     ('hoard://dorian/source/s_1#chars:0-120', '/#/source/s_1'),
     ('hoard://dorian/source-reference/fixture', '/#/source/fixture'),
+    ('hoard://dorian/comparison/synthetic-card.receipt', '/#/comparison/synthetic-card.receipt'),
 ]
 for kind in ('review', 'subject', 'persona', 'person', 'card', 'conversation', 'turn',
              'trial', 'decision-example', 'decision-trial'):
