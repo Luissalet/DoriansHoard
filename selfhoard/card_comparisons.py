@@ -54,7 +54,32 @@ class StyleInput(StrictModel):
     prompt: str
 
 
-DESTINATIONS = {'compare_style_pair': 'hyde'}
+class Pair(StrictModel):
+    left: Ref
+    right: Ref
+
+
+class ProcedureCase(StrictModel):
+    key: str
+    input: Ref
+    expected: Ref
+
+
+class ProcedureCheck(StrictModel):
+    key: str
+    field: str
+    op: Literal['eq', 'contains', 'gte']
+    expected: str | int | float | bool | None
+
+
+class ProcedureInput(StrictModel):
+    project: Ref
+    cases: list[ProcedureCase]
+    variants: Pair
+    success: list[ProcedureCheck]
+
+
+DESTINATIONS = {'compare_style_pair': 'hyde', 'evaluate_procedure_pair': 'pygmalion'}
 
 
 def canonical(value):
@@ -196,6 +221,15 @@ def send_style(archive, card_id, data, sphere):
         'variants': {'left': replies[data.left_id], 'right': replies[data.right_id]},
     }
     return send(archive, card_id, prepared['card'], data.project, sphere, 'compare_style_pair', payload)
+
+
+def send_procedures(archive, card_id, data, sphere):
+    with archive.connect() as db:
+        origin = card_ref(card_row(db, card_id))
+    payload = data.model_dump(exclude={'project'}, exclude_none=True)
+    for check, values in zip(data.success, payload['success']):
+        values['expected'] = check.expected
+    return send(archive, card_id, origin, data.project, sphere, 'evaluate_procedure_pair', payload)
 
 
 def send(archive, card_id, origin, project, sphere, operation, payload):

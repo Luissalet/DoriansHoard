@@ -66,6 +66,25 @@
   margin: 12px 0 6px;
 }
 
+.comparison-procedure-form,
+.comparison-case {
+  display: grid;
+  gap: 12px;
+}
+.comparison-case {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.comparison-procedure-form > button {
+  justify-self: start;
+}
+.card-comparisons .form-two > div {
+  min-width: 0;
+}
+.card-comparisons select {
+  max-width: 100%;
+}
+
 .agent-inbox .filters {
   flex-wrap: wrap;
 }

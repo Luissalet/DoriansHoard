@@ -4,12 +4,13 @@ import { openFamilyItem } from "./Family";
 
 type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
+type CaseResult = { key: string; left_pass: boolean; right_pass: boolean; left_output: Ref; right_output: Ref };
 type Receipt = {
   request_id: string;
   status: "done" | "pending" | "failed";
   result?: Ref;
   retryable?: boolean;
-  details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string };
+  details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string; cases?: CaseResult[] };
 };
 type Delivery = { operation: string; receipt: Receipt };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
@@ -28,6 +29,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const [sendError, setSendError] = useState(false);
   const left = material?.replies.find((reply) => reply.id === leftId);
   const right = material?.replies.find((reply) => reply.id === rightId);
+  const projectReady = Boolean(project.uri.trim() && project.revision.trim());
 
   async function load() {
     setLoading(true);
@@ -55,7 +57,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   }
 
   return (
-    <details className="family-sources" onToggle={(event) => {
+    <details className="family-sources card-comparisons" onToggle={(event) => {
       if (event.currentTarget.open && !loading) void load();
     }}>
       <summary>{t("Comparar respuestas", "Compare replies")}</summary>
@@ -82,6 +84,9 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
                 selected={right} excluded={leftId} choose={setRightId} />
             </div>
           )}
+          <div className="family-source-search">
+            <RefFields label={t("Proyecto Atlas", "Atlas project")} value={project} change={setProject} />
+          </div>
           {left && right && (
             <form className="family-source-search" onSubmit={(event) => {
               event.preventDefault();
@@ -89,16 +94,20 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
                 project, left_id: left.id, right_id: right.id, prompt: prompt.trim() || left.question,
               });
             }}>
-              <RefFields label={t("Proyecto Atlas", "Atlas project")} value={project} change={setProject} />
               <label>
                 {t("Pregunta de comparación", "Comparison prompt")}
                 <input value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
               </label>
-              <button type="submit" className="secondary small" disabled={sending}>
+              <button type="submit" className="secondary small" disabled={sending || !projectReady}>
                 {t("Comparar estilo en Hyde", "Compare style in Hyde")}
               </button>
             </form>
           )}
+          <ProcedureForm
+            source={material.examples[0].source}
+            sending={sending || !projectReady}
+            send={(payload) => deliver(path + "/procedure-comparison", { project, ...payload })}
+          />
           {sending && <p role="status">{t("Enviando comparación…", "Sending comparison…")}</p>}
           {sendError && <p role="alert">{t("No se pudo preparar el envío.", "Could not prepare the delivery.")}</p>}
           {material.deliveries.length > 0 && (
@@ -120,7 +129,9 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   );
 }
 
-function RefFields({ label, value, change }: { label: string; value: Ref; change: (value: Ref) => void }) {
+function RefFields({ label, value, change, locator = false }: {
+  label: string; value: Ref; change: (value: Ref) => void; locator?: boolean;
+}) {
   const t = useText();
   return (
     <fieldset className="form-two">
@@ -131,7 +142,101 @@ function RefFields({ label, value, change }: { label: string; value: Ref; change
       <label>{t("Revisión", "Revision")}
         <input required value={value.revision} onChange={(event) => change({ ...value, revision: event.target.value })} />
       </label>
+      {locator && (
+        <label>{t("Localizador (opcional)", "Locator (optional)")}
+          <input value={value.locator ?? ""} onChange={(event) => change({
+            ...value, locator: event.target.value || undefined,
+          })} />
+        </label>
+      )}
     </fieldset>
+  );
+}
+
+type ProcedureCase = { key: string; input: Ref; expected: Ref };
+type CheckValue = string | number | boolean | null;
+type ProcedureFormData = {
+  variants: { left: Ref; right: Ref };
+  cases: ProcedureCase[];
+  success: { key: string; field: string; op: string; expected: CheckValue }[];
+};
+const emptyRef: Ref = { uri: "", revision: "" };
+
+function criterionValue(text: string): CheckValue {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null || typeof parsed !== "object") return parsed as CheckValue;
+  } catch {
+    return text;
+  }
+  return text;
+}
+
+function ProcedureForm({ source, sending, send }: {
+  source: Ref; sending: boolean; send: (payload: ProcedureFormData) => Promise<void>;
+}) {
+  const t = useText();
+  const [left, setLeft] = useState(emptyRef);
+  const [right, setRight] = useState(emptyRef);
+  const [cases, setCases] = useState<ProcedureCase[]>([{ key: "case-1", input: source, expected: emptyRef }]);
+  const [nextCase, setNextCase] = useState(2);
+  const [field, setField] = useState("");
+  const [operator, setOperator] = useState("eq");
+  const [value, setValue] = useState("");
+
+  function updateCase(index: number, patch: Partial<ProcedureCase>) {
+    setCases((items) => items.map((item, position) => position === index ? { ...item, ...patch } : item));
+  }
+
+  return (
+    <details className="family-sources">
+      <summary>{t("Evaluar procedimientos en Pygmalion", "Evaluate procedures in Pygmalion")}</summary>
+      <form className="comparison-procedure-form" onSubmit={(event) => {
+        event.preventDefault();
+        void send({
+          variants: { left, right }, cases,
+          success: [{ key: "result", field, op: operator, expected: criterionValue(value) }],
+        });
+      }}>
+        <RefFields label={t("Procedimiento A", "Procedure A")} value={left} change={setLeft} locator />
+        <RefFields label={t("Procedimiento B", "Procedure B")} value={right} change={setRight} locator />
+        {cases.map((item, index) => (
+          <fieldset className="comparison-case" key={item.key}>
+            <legend>{t("Caso", "Case")} {index + 1}</legend>
+            <RefFields label={t("Entrada", "Input")} value={item.input}
+              change={(input) => updateCase(index, { input })} locator />
+            <RefFields label={t("Resultado esperado", "Expected output")} value={item.expected}
+              change={(expected) => updateCase(index, { expected })} locator />
+            {cases.length > 1 && <button type="button" className="text-button" onClick={() =>
+              setCases((items) => items.filter((entry) => entry.key !== item.key))
+            }>{t("Quitar caso", "Remove case")}</button>}
+          </fieldset>
+        ))}
+        <button type="button" className="text-button" onClick={() => {
+          setCases((items) => [...items, { key: "case-" + nextCase, input: emptyRef, expected: emptyRef }]);
+          setNextCase(nextCase + 1);
+        }}>{t("Añadir caso", "Add case")}</button>
+        <fieldset className="form-two">
+          <legend>{t("Criterio de éxito", "Success criterion")}</legend>
+          <label>{t("Campo JSON", "JSON field")}
+            <input required value={field} placeholder="/status" onChange={(event) => setField(event.target.value)} />
+          </label>
+          <label>{t("Operación", "Operator")}
+            <select value={operator} onChange={(event) => setOperator(event.target.value)}>
+              <option value="eq">{t("Igual a", "Equals")}</option>
+              <option value="contains">{t("Contiene", "Contains")}</option>
+              <option value="gte">{t("Mayor o igual que", "Greater than or equal to")}</option>
+            </select>
+          </label>
+          <label>{t("Valor esperado", "Expected value")}
+            <input value={value} onChange={(event) => setValue(event.target.value)} />
+          </label>
+        </fieldset>
+        <button type="submit" className="secondary small" disabled={sending}>
+          {t("Enviar evaluación", "Send evaluation")}
+        </button>
+      </form>
+    </details>
   );
 }
 
@@ -139,8 +244,6 @@ function ComparisonResult({ api, receipt, sending, retry }: {
   api: API; receipt: Receipt; sending: boolean; retry: () => void;
 }) {
   const t = useText();
-  const [opening, setOpening] = useState(false);
-  const [error, setError] = useState(false);
   if (receipt.status !== "done") {
     const pending = receipt.status === "pending";
     return (
@@ -163,6 +266,35 @@ function ComparisonResult({ api, receipt, sending, retry }: {
   return (
     <>
       {chosen && <p>{choices[chosen]} · {receipt.details?.reason}</p>}
+      <OpenComparisonRef api={api} destination={destination} label={t("Abrir comparación", "Open comparison")} />
+      <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
+        {destination.locator && ` · ${destination.locator}`}
+      </p>
+      {!!receipt.details?.cases?.length && (
+        <ul className="family-source-results">
+          {receipt.details.cases.map((item) => (
+            <li key={item.key}>
+              <p>{item.key} · A {item.left_pass ? t("cumple", "passes") : t("no cumple", "fails")}
+                {" · "}B {item.right_pass ? t("cumple", "passes") : t("no cumple", "fails")}
+              </p>
+              <div className="family-source-actions">
+                <OpenComparisonRef api={api} destination={item.left_output} label={t("Abrir salida A", "Open output A")} />
+                <OpenComparisonRef api={api} destination={item.right_output} label={t("Abrir salida B", "Open output B")} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function OpenComparisonRef({ api, destination, label }: { api: API; destination: Ref; label: string }) {
+  const t = useText();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState(false);
+  return (
+    <>
       <button type="button" className="secondary small" disabled={opening} onClick={async () => {
         setOpening(true);
         setError(false);
@@ -173,11 +305,8 @@ function ComparisonResult({ api, receipt, sending, retry }: {
         } finally {
           setOpening(false);
         }
-      }}>{opening ? t("Abriendo…", "Opening…") : t("Abrir comparación", "Open comparison")}</button>
-      <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
-        {destination.locator && ` · ${destination.locator}`}
-      </p>
-      {error && <p role="alert">{t("No se pudo abrir la comparación.", "Could not open the comparison.")}</p>}
+      }}>{opening ? t("Abriendo…", "Opening…") : label}</button>
+      {error && <p role="alert">{t("No se pudo abrir el elemento.", "Could not open the item.")}</p>}
     </>
   );
 }

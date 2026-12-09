@@ -5,7 +5,9 @@ from .models import StrictModel
 from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, SendInput
 from .providers import ProviderInput
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
-from .card_comparisons import AttachRequest, StyleInput, attach, delivery_get, material, resume, send_style
+from .card_comparisons import (
+    AttachRequest, ProcedureInput, StyleInput, attach, delivery_get, material, resume, send_procedures, send_style,
+)
 
 
 class NetworkPolicy(StrictModel):
@@ -64,6 +66,10 @@ def install(app, store, space_of, providers, vaults):
     @app.post('/api/reflection/cards/{card_id}/style-comparison')
     def send_style_comparison(card_id: str, data: StyleInput, request: Request):
         return send_style(store(request), card_id, data, space_of(request))
+
+    @app.post('/api/reflection/cards/{card_id}/procedure-comparison')
+    def send_procedure_comparison(card_id: str, data: ProcedureInput, request: Request):
+        return send_procedures(store(request), card_id, data, space_of(request))
 
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/resume')
     def resume_comparison(card_id: str, request_id: str, request: Request):

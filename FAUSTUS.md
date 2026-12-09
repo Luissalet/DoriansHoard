@@ -36,6 +36,8 @@ El MCP permite recibir una comparación con `attach_style_comparison` y recupera
 
 Desde la ficha se puede enviar a Hyde `compare_style_pair` con dos respuestas guardadas y sus ejemplos literales. Dorian guarda la entrega y consulta al receptor con la misma clave al recuperar el resultado.
 
+**Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las salidas de cada caso.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.
