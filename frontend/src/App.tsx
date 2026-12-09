@@ -40,7 +40,7 @@ import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 import { itemPages, linkedItem, LinkedItem } from "./open-uri";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
-import { RelatedSources, ReviewDeadline } from "./FamilySources";
+import { PublishSourceReference, RelatedSources, ReviewDeadline } from "./FamilySources";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -797,7 +797,10 @@ function Workspace({
                           busy={busy}
                           act={act}
                           refresh={refresh}
-                          removed={() => navigate("sources")}
+                          removed={(message) => {
+                            navigate("sources");
+                            if (message) setNotice(message);
+                          }}
                         />
                       )}
                     </div>
@@ -1279,7 +1282,7 @@ function SourceDetail({
   act,
   refresh,
   removed,
-}: Actions & { source: Source; archive: Archive; removed: () => void }) {
+}: Actions & { source: Source; archive: Archive; removed: (message?: string) => void }) {
   const t = useText(),
     [quote, setQuote] = useState(""),
     [interpret, setInterpret] = useState(""),
@@ -1310,6 +1313,9 @@ function SourceDetail({
       <p className="muted">
         {source.author} · {t(...kindLabels[source.kind])}
       </p>
+      {["attributed", "assistant"].includes(source.kind) && (
+        <PublishSourceReference key={source.id} source={source} api={api} />
+      )}
       <pre className="source-original" data-hoard-links="on"><FamilyText text={source.text} /></pre>
       <form
         onSubmit={(e) => {
@@ -1452,9 +1458,16 @@ function SourceDetail({
                 disabled={busy}
                 onClick={() =>
                   act(async () => {
-                    await api("/sources/" + source.id, undefined, "DELETE");
+                    const result = await api<{ family_reference?: { ok: boolean; queued?: boolean } }>(
+                      "/sources/" + source.id, undefined, "DELETE",
+                    );
                     await refresh();
-                    removed();
+                    const reference = result.family_reference;
+                    removed(reference?.queued
+                      ? t("Retirada de la referencia en cola.", "Reference withdrawal queued.")
+                      : reference?.ok === false
+                        ? t("No se ha podido retirar la referencia de la memoria.", "Could not withdraw the reference from memory.")
+                        : undefined);
                   })
                 }
               >

@@ -90,3 +90,39 @@ def test_schedule_a_followup_in_the_family(tmp_path, monkeypatch):
     assert {row[2]['external_key'] for row in calls} == {'review-' + source['id']}
     assert {row[2]['source_ref'] for row in calls} == {'hoard://dorian/source/' + source['id']}
     assert 'Synthetic note' not in repr(calls)
+
+
+def test_publish_and_withdraw_only_the_family_reference(tmp_path, monkeypatch):
+    calls = []
+
+    def remember(item, **options):
+        calls.append(('publish', item))
+        return {'ok': True}
+
+    def restore(uri, **options):
+        calls.append(('restore', uri))
+        return {'ok': True}
+
+    def silence(uri, **options):
+        calls.append(('withdraw', uri))
+        return {'ok': False, 'queued': True}
+
+    monkeypatch.setattr(fam_know, 'remember', remember)
+    monkeypatch.setattr(fam_know, 'restore', restore)
+    monkeypatch.setattr(fam_know, 'silence', silence)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        source = client.post('/api/family-sources', json={
+            'uri': ORIGIN, 'title': 'Synthetic title', 'snippet': 'Synthetic excerpt',
+        }).json()
+        path = '/api/sources/' + source['id']
+        assert client.get(path + '/family-reference').json() == {'available': True, 'published': False}
+        assert client.post(path + '/family-reference', json={}).json()['ok']
+        assert client.get(path + '/family-reference').json()['published']
+        assert client.delete(path).json()['family_reference'] == {'ok': False, 'queued': True}
+    uri = 'hoard://dorian/source-reference/' + source['id']
+    assert calls == [('publish', {
+        'uri': uri, 'kind': 'source-reference', 'title': 'Dorian · Family source reference',
+        'source': ORIGIN, 'scope': {'sphere': 'personal'},
+    }), ('restore', uri), ('withdraw', uri)]

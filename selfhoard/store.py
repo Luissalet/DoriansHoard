@@ -57,6 +57,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS events (
                   id TEXT PRIMARY KEY, claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
                   action TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS published_source_references (source_id TEXT PRIMARY KEY);
                 CREATE INDEX IF NOT EXISTS claim_source ON claims(source_id);
                 CREATE INDEX IF NOT EXISTS dependency_parent ON dependencies(parent);
                 PRAGMA user_version=1;

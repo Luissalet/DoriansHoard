@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { refreshOpenViews } from "./copilot-context";
 import { API, Source, useText } from "./shared";
@@ -15,6 +15,53 @@ type Reference = {
 };
 type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
 type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
+
+export function PublishSourceReference({ api, source }: { api: API; source: Source }) {
+  const t = useText();
+  const path = "/sources/" + encodeURIComponent(source.id) + "/family-reference";
+  const [state, setState] = useState<{ available: boolean; published: boolean }>();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api<{ available: boolean; published: boolean }>(path)
+      .then((value) => { if (active) setState(value); })
+      .catch(() => { if (active) setMessage(t("No se ha podido consultar la referencia.", "Could not check the reference.")); });
+    return () => { active = false; };
+  }, [path]);
+
+  if (!state?.available) return message ? <p role="status">{message}</p> : null;
+
+  async function setPublished(published: boolean) {
+    setPending(true);
+    setMessage("");
+    try {
+      const result = await api<{ ok: boolean; queued?: boolean }>(path, published ? {} : undefined, published ? "POST" : "DELETE");
+      if (!result.ok && !result.queued) throw Error("publication_failed");
+      setState({ available: true, published });
+      setMessage(result.queued
+        ? t("Cambio en cola para la memoria central.", "Change queued for central memory.")
+        : published
+          ? t("Referencia publicada.", "Reference published.")
+          : t("Referencia retirada.", "Reference withdrawn."));
+    } catch {
+      setMessage(t("La memoria central no ha podido guardar el cambio.", "Central memory could not save the change."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="family-source-actions">
+      <button type="button" className="secondary small" disabled={pending} onClick={() => setPublished(!state.published)}>
+        {state.published ? t("Retirar referencia de la memoria", "Withdraw reference from memory")
+          : t("Publicar referencia en la memoria", "Publish reference to memory")}
+      </button>
+      {(pending || message) && <span role="status">{pending ? t("En curso…", "Working…") : message}</span>}
+    </div>
+  );
+}
 
 export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
   const t = useText();

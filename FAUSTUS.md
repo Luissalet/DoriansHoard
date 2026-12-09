@@ -12,4 +12,6 @@ La pantalla Conexiones IA busca en la memoria central del ámbito personal y arc
 
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
+El propietario puede publicar una referencia de familia en la memoria central. El tipo `source-reference` enlaza con la copia del archivo y conserva la dirección de origen. El título de la referencia es genérico y el texto de la fuente permanece en Dorian. La opción de retirada y el borrado de la fuente usan la cola de escritura de la memoria central si el servicio está parado.
+
 La interfaz del archivo permite programar la revisión de una fuente mediante el servicio de plazos de la familia. El plazo enlaza con la fuente por dirección y se actualiza con una clave estable de origen.

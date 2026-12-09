@@ -1,6 +1,7 @@
 """Use references from the family's central memory as attributed evidence."""
 
 from datetime import date
+from threading import Lock
 from urllib.parse import quote
 
 from fastapi import Request
@@ -8,6 +9,9 @@ from fastapi import Request
 from .hoard_link import fam_know, fam_open, fam_related, family
 from .models import SourceInput, StrictModel
 from .store import DomainError
+
+
+publication_lock = Lock()
 
 
 class FamilyReference(StrictModel):
@@ -49,6 +53,29 @@ def memory_error(response):
     return {'items': [], 'error': 'unavailable' if response.get('kind') in unavailable else 'failed'}
 
 
+def source_origin(source):
+    if source['kind'] not in ('attributed', 'assistant'):
+        return None
+    origin = fam_open.parse(source['text'].rstrip().splitlines()[-1])
+    return origin if origin and origin['id'] and origin['app'] != 'dorian' else None
+
+
+def published_uri(source_id):
+    return 'hoard://dorian/source-reference/' + quote(source_id, safe='')
+
+
+def withdraw_reference(archive, source_id):
+    with publication_lock:
+        with archive.connect() as db:
+            if not db.execute('SELECT 1 FROM published_source_references WHERE source_id=?', (source_id,)).fetchone():
+                return {'ok': True}
+        result = fam_know.silence(published_uri(source_id), timeout_s=5)
+        if result.get('ok') or result.get('queued'):
+            with archive.connect() as db:
+                db.execute('DELETE FROM published_source_references WHERE source_id=?', (source_id,))
+        return {'ok': bool(result.get('ok')), 'queued': bool(result.get('queued'))}
+
+
 def search(query):
     query = query.strip()
     if not query:
@@ -81,8 +108,8 @@ def install(app, store, space_of):
                 source = archive.get(db, 'sources', address['id'])
         except DomainError:
             return fam_related.declined('private')
-        origin = fam_open.parse(source['text'].rstrip().splitlines()[-1])
-        if source['kind'] not in ('attributed', 'assistant') or not origin or origin['app'] == 'dorian':
+        origin = source_origin(source)
+        if not origin:
             return fam_related.declined('private')
         response = fam_know.around(origin['uri'], depth=1, timeout_s=5)
         if not response.get('ok'):
@@ -133,4 +160,42 @@ def install(app, store, space_of):
         if not answer.get('ok') or not isinstance(result, dict) or not result.get('deadline_id'):
             return {'ok': False, 'reason': 'unavailable'}
         return {'ok': True, 'uri': 'hoard://kafka/deadline/' + quote(str(result['deadline_id']), safe='')}
+
+    @app.get('/api/sources/{source_id}/family-reference')
+    def reference_state(source_id: str, request: Request):
+        archive = store(request)
+        with archive.connect() as db:
+            source = archive.get(db, 'sources', source_id)
+            published = db.execute('SELECT 1 FROM published_source_references WHERE source_id=?', (source_id,)).fetchone()
+        return {'available': space_of(request) == 'personal' and source_origin(source) is not None,
+                'published': bool(published)}
+
+    @app.post('/api/sources/{source_id}/family-reference')
+    def publish_reference(source_id: str, request: Request):
+        if space_of(request) != 'personal':
+            return {'ok': False}
+        archive = store(request)
+        with publication_lock:
+            with archive.connect() as db:
+                source = archive.get(db, 'sources', source_id)
+            origin = source_origin(source)
+            if not origin:
+                return {'ok': False}
+            uri = published_uri(source_id)
+            result = fam_know.remember({
+                'uri': uri,
+                'kind': 'source-reference',
+                'title': 'Dorian · Family source reference',
+                'source': origin['uri'],
+                'scope': {'sphere': 'personal'},
+            }, timeout_s=5)
+            if result.get('ok') or result.get('queued'):
+                with archive.connect() as db:
+                    db.execute('INSERT OR IGNORE INTO published_source_references VALUES (?)', (source_id,))
+                result = fam_know.restore(uri, timeout_s=5)
+        return {'ok': bool(result.get('ok')), 'queued': bool(result.get('queued'))}
+
+    @app.delete('/api/sources/{source_id}/family-reference')
+    def remove_reference(source_id: str, request: Request):
+        return withdraw_reference(store(request), source_id)
 

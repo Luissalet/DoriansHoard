@@ -70,6 +70,8 @@ Desde **Conexiones IA** puedes guardar una aportación en el archivo como fuente
 
 En una fuente con procedencia de familia, **Relacionado en la familia** consulta los vínculos del original por su dirección. El texto privado de las fuentes permanece en el archivo.
 
+**Publicar referencia en la memoria** indexa la dirección de una fuente de familia con un título genérico y un enlace de vuelta a su copia guardada. Puedes retirar la referencia desde el detalle. Al borrar la fuente también se retira su referencia.
+
 **Programar una revisión** en una fuente guardada crea un plazo en Kafka con enlace de vuelta a la fuente. Al volver a programarla se actualiza el mismo plazo.
 
 En **Conexiones IA**, elige los permisos y la caducidad al crear una credencial para el archivo personal o el de demostración. Puedes consultar la caducidad, pausar las conexiones del archivo activo, revisar aportaciones y revocar credenciales. Importa en el cliente la configuración MCP local por stdio que entrega la app y mantén la credencial en privado. El adaptador usa `SELFHOARD_URL` (por defecto, `http://127.0.0.1:8741`) y `SELFHOARD_TOKEN`, o un fichero JSON indicado con `--credential-file`. Consulta primero `connection_status`. Usa `read_context` y `get_changes` para sondear el contexto revisado, `read_evidence` para consultar fuentes permitidas y `read_reflection` para ver el retrato y las fichas con el permiso independiente `reflection.read`. `submit_update` y `list_my_updates` gestionan las aportaciones atribuidas. `list_scenarios`, `start_trial`, `read_trial` y `list_trials` sirven para la demostración manual. Véase [configuración MCP, herramientas y límites de confianza](docs/MCP.md).

@@ -13,7 +13,7 @@ from .agents import AgentHub, GrantInput, SwitchInput, UpdateReview
 from .decisions import Decisions, DecisionVault
 from .providers import ProviderManager
 from .reflection_api import install as install_reflection
-from .family_sources import install as install_family_sources
+from .family_sources import install as install_family_sources, withdraw_reference
 from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_backend
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
@@ -221,7 +221,10 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
 
     @app.delete('/api/sources/{source_id}')
     def remove_source(source_id: str, request: Request):
-        return mutate_memory(request,lambda memory: memory.delete_source(source_id))
+        removed = mutate_memory(request, lambda memory: memory.delete_source(source_id))
+        if space_of(request) == 'personal':
+            removed['family_reference'] = withdraw_reference(store(request), source_id)
+        return removed
 
     @app.post('/api/search')
     def search(data: QueryInput, request: Request):
