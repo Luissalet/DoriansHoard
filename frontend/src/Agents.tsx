@@ -10,7 +10,8 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { API, useText } from "./shared";
+import { API, Source, useText } from "./shared";
+import { refreshOpenViews } from "./copilot-context";
 
 type Grant = {
   id: string;
@@ -98,6 +99,7 @@ export function Agents({
     [filter, setFilter] = useState("pending"),
     [deleting, setDeleting] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [filed, setFiled] = useState<Record<string, string>>({});
   const refresh = async () => {
     setHub(await api<Hub>("/agents"));
     setLoadError(false);
@@ -126,6 +128,17 @@ export function Agents({
     act(async () => {
       await fn();
       await refresh();
+    });
+  const fileReport = (update: Update) =>
+    act(async () => {
+      const source = await api<Source>("/sources", {
+        title: update.title,
+        text: update.text + "\n\n" + update.source_reference,
+        kind: "assistant",
+        author: update.agent_name,
+      });
+      await refreshOpenViews();
+      setFiled((sources) => ({ ...sources, [update.id]: source.id }));
     });
   const saveFile = (data: object, filename: string) => {
     const url = URL.createObjectURL(
@@ -319,6 +332,19 @@ export function Agents({
                             {u.state === "accepted"
                               ? t("Retirar del contexto", "Remove from context")
                               : t("Rechazar", "Reject")}
+                          </button>
+                        )}
+                        {filed[u.id] ? (
+                          <a href={`#/source/${encodeURIComponent(filed[u.id])}`}>
+                            {t("Abrir fuente guardada", "Open saved source")}
+                          </a>
+                        ) : (
+                          <button
+                            className="secondary small"
+                            disabled={busy}
+                            onClick={() => fileReport(u)}
+                          >
+                            {t("Guardar en el archivo", "Save to archive")}
                           </button>
                         )}
                         <button

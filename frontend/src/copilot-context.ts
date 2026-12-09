@@ -163,13 +163,13 @@ export function context() {
 const handlers = new Set<() => unknown>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+export async function refreshOpenViews() {
+  await Promise.allSettled([...handlers].map(async (fn) => fn()));
+}
+
 function scheduleRefresh() {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    for (const fn of [...handlers]) {
-      try { void Promise.resolve(fn()).catch(() => {}); } catch { /* a refresh must never break the page */ }
-    }
-  }, 250);
+  timer = setTimeout(() => void refreshOpenViews(), 250);
 }
 
 // Each part of the app registers what "reload what is on screen" means for it (without remounting or clearing forms).
