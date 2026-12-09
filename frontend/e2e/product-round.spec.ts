@@ -117,6 +117,45 @@ test("finds pending and completed comparisons across cards on a phone", async ({
   await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
 });
 
+test("checks and retries comparison deliveries from the overview and opens their result", async ({ page }) => {
+  const pending = { id: "synthetic-pending-card.style", card_id: "synthetic-pending-card", card_title: "Ficha pendiente",
+    operation: "compare_style_pair", receipt: { status: "pending", request_id: "style-pending" } };
+  const retryable = { id: "synthetic-other-card.failed", card_id: "synthetic-other-card", card_title: "Ficha para reintentar",
+    operation: "evaluate_procedure_pair", receipt: { status: "failed", request_id: "evaluation-failed", retryable: true } };
+  const result = { uri: "hoard://atlas/file/fictional-judgment", revision: "synthetic-r1", locator: "section:judgment" };
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [], conversations: [],
+  } }));
+  await page.route("**/api/reflection/comparisons", (route) => route.fulfill({ json: {
+    deliveries: [pending, retryable],
+  } }));
+  await page.route("**/comparisons/style-pending/resume", (route) => route.fulfill({ json: {
+    status: "done", request_id: "style-pending", result,
+  } }));
+  await page.route("**/comparisons/evaluation-failed/resume", (route) => route.fulfill({ json: {
+    status: "pending", request_id: "evaluation-failed",
+  } }));
+  const opened: unknown[] = [];
+  await page.route("**/api/family/open", (route) => {
+    opened.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true, opened: true } });
+  });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Secciones del reflejo" })
+    .getByRole("button", { name: "Comparaciones", exact: true }).click();
+  const overview = page.getByRole("region", { name: "Comparaciones guardadas" });
+  const first = overview.getByRole("listitem").filter({ hasText: pending.card_title });
+  const second = overview.getByRole("listitem").filter({ hasText: retryable.card_title });
+  await first.getByRole("button", { name: "Consultar resultado" }).click();
+  await expect(first).toContainText("Completada");
+  await expect(second).toContainText("Fallida");
+  await first.getByRole("button", { name: "Abrir juicio de estilo" }).click();
+  await expect.poll(() => opened).toEqual([{ uri: result.uri, locator: result.locator, start: true }]);
+  await second.getByRole("button", { name: "Reintentar envío" }).click();
+  await expect(second.getByRole("button", { name: "Consultar resultado" })).toBeVisible();
+  await expect(first).toContainText("Completada");
+});
+
 test("opens and copies the exact family address of a comparison receipt", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = { id: "synthetic-address-card", title: "Ficha para dos recibos", kind: "memory", state: "disputed",

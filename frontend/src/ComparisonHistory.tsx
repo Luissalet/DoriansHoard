@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
+import { comparisonResumePath, OpenComparisonRef, type Receipt, type Ref } from "./CardComparisons";
 import { deliveryLabels } from "./comparison-labels";
 import { API, searchText, useText } from "./shared";
 
-type DeliveryStatus = "pending" | "failed" | "done";
+type DeliveryStatus = Receipt["status"];
 type Delivery = {
   id: string;
   card_id: string;
   card_title: string;
   operation: string;
-  receipt: { status: DeliveryStatus };
+  receipt: Receipt;
+  destination?: Ref | null;
 };
 
 const states: Record<DeliveryStatus, [string, string]> = {
@@ -16,6 +18,7 @@ const states: Record<DeliveryStatus, [string, string]> = {
   failed: ["Fallida", "Failed"],
   done: ["Completada", "Completed"],
 };
+const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 2 };
 
 export function ComparisonHistory({ api }: { api: API }) {
   const t = useText();
@@ -24,6 +27,7 @@ export function ComparisonHistory({ api }: { api: API }) {
   const [status, setStatus] = useState("");
   const [reload, setReload] = useState(0);
   const [loadError, setLoadError] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -40,7 +44,15 @@ export function ComparisonHistory({ api }: { api: API }) {
   const matches = (deliveries ?? []).map((item) => ({
     ...item, title: t(...(deliveryLabels[item.operation]?.heading ?? ["Comparación", "Comparison"])),
   })).filter((item) => (!status || item.receipt.status === status)
-    && searchText(item.card_title + " " + item.title).includes(needle));
+    && searchText(item.card_title + " " + item.title).includes(needle))
+    .sort((left, right) => priority[left.receipt.status] - priority[right.receipt.status]);
+
+  function updateReceipt(item: Delivery, receipt: Receipt) {
+    setDeliveries((current) => current?.map((row) => row.id === item.id ? {
+      ...row, receipt, destination: receipt.details?.comparison?.file ?? receipt.result,
+    } : row));
+    setNotice(t("Estado actualizado", "Status updated") + " · " + item.card_title + " · " + t(...states[receipt.status]));
+  }
 
   return (
     <section className="comparison-overview" aria-label={t("Comparaciones guardadas", "Saved comparisons")}>
@@ -68,23 +80,59 @@ export function ComparisonHistory({ api }: { api: API }) {
               </select>
             </label>
           </div>
+          {notice && <p className="family-sr-only" role="status">{notice}</p>}
           {matches.length === 0 && <p role="status">{t("No hay comparaciones con estos filtros.", "No comparisons match these filters.")}</p>}
           {matches.length > 0 && (
             <ul className="family-source-results">
-              {matches.map((item) => (
-                <li key={item.id}>
-                  <h3>{item.card_title}</h3>
-                  <p>{item.title} · {t(...states[item.receipt.status])}</p>
-                  <div className="family-source-actions">
-                    <a className="text-button" href={"#/comparison/" + encodeURIComponent(item.id)}>{t("Abrir recibo", "Open receipt")}</a>
-                    <a className="text-button" href={"#/card/" + encodeURIComponent(item.card_id)}>{t("Abrir ficha", "Open card")}</a>
-                  </div>
-                </li>
-              ))}
+              {matches.map((item) => <ComparisonHistoryRow key={item.id} api={api} item={item} update={updateReceipt} />)}
             </ul>
           )}
         </>
       )}
     </section>
+  );
+}
+
+function ComparisonHistoryRow({ api, item, update }: {
+  api: API; item: Delivery & { title: string }; update: (item: Delivery, receipt: Receipt) => void;
+}) {
+  const t = useText();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const { receipt, destination } = item;
+  const pending = receipt.status === "pending";
+  const canRetry = receipt.status === "failed" && receipt.retryable;
+  const resultLabel: [string, string] = deliveryLabels[item.operation]?.open ?? ["Abrir resultado", "Open result"];
+
+  async function check() {
+    setBusy(true);
+    setError(false);
+    try {
+      const current = await api<Receipt>(comparisonResumePath(item.card_id, receipt.request_id), {});
+      update(item, current);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li>
+      <h3>{item.card_title}</h3>
+      <p>{item.title} · {t(...states[receipt.status])}</p>
+      <div className="family-source-actions">
+        {(pending || canRetry) && (
+          <button type="button" className="secondary small" disabled={busy} onClick={() => void check()}>
+            {busy ? t("Consultando…", "Checking…")
+              : pending ? t("Consultar resultado", "Check result") : t("Reintentar envío", "Retry delivery")}
+          </button>
+        )}
+        {receipt.status === "done" && destination && <OpenComparisonRef api={api} destination={destination} label={t(...resultLabel)} />}
+        <a className="text-button" href={"#/comparison/" + encodeURIComponent(item.id)}>{t("Abrir recibo", "Open receipt")}</a>
+        <a className="text-button" href={"#/card/" + encodeURIComponent(item.card_id)}>{t("Abrir ficha", "Open card")}</a>
+      </div>
+      {error && <p role="alert">{t("No se pudo actualizar este envío.", "Could not update this delivery.")}</p>}
+    </li>
   );
 }

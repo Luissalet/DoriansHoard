@@ -166,12 +166,16 @@ def list_comparison_deliveries(archive):
     for row in rows:
         receipt = json.loads(row['receipt'])
         delivery_id = comparison_id(row['card_id'], row['operation'], row['origin'], row['request_id'])
+        destination = receipt.get('result')
+        if row['operation'] == 'attach_style_comparison':
+            destination = receipt['details']['comparison']['file']
         deliveries.append({
             'id': delivery_id,
             'ref': reference('comparison', delivery_id, revision(receipt)),
             'card_id': row['card_id'],
             'card_title': row['title'],
             'operation': row['operation'],
+            'destination': destination,
             'receipt': {key: receipt[key] for key in ('request_id', 'status', 'result', 'retryable') if key in receipt},
         })
     return {'deliveries': deliveries}

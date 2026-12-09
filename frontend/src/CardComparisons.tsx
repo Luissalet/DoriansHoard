@@ -5,11 +5,11 @@ import { ComparisonFiles } from "./ComparisonFiles";
 import { deliveryLabels } from "./comparison-labels";
 import { LinkedItem } from "./open-uri";
 
-type Ref = { uri: string; revision: string; locator?: string };
+export type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
 type CaseResult = { key: string; left_pass: boolean; right_pass: boolean; left_output: Ref; right_output: Ref };
 type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
-type Receipt = {
+export type Receipt = {
   request_id: string;
   status: "done" | "pending" | "failed";
   result?: Ref;
@@ -24,6 +24,10 @@ type Delivery = {
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
+
+export function comparisonResumePath(cardId: string, requestId: string) {
+  return "/reflection/cards/" + encodeURIComponent(cardId) + "/comparisons/" + encodeURIComponent(requestId) + "/resume";
+}
 
 export function CardComparisons({ api, cardId, initialReplyId, target, historyOnly }: {
   api: API; cardId: string; initialReplyId?: string; target: LinkedItem | null; historyOnly: boolean;
@@ -164,7 +168,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt} sending={sending}
-                      retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
+                      retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
                       attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : !historyOnly && (
                         <button type="button" className="secondary small" disabled={sending} onClick={() =>
@@ -591,7 +595,7 @@ function StyleJudgment({ api, path }: { api: API; path: string }) {
   );
 }
 
-function OpenComparisonRef({ api, destination, label }: { api: API; destination: Ref; label: string }) {
+export function OpenComparisonRef({ api, destination, label }: { api: API; destination: Ref; label: string }) {
   const t = useText();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState(false);

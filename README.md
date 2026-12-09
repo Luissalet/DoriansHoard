@@ -98,7 +98,7 @@ On a saved delivery, **View sent variants** shows both submitted revisions and a
 
 Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt.
 
-**Reflection → Comparisons** collects deliveries from all cards. Search by card or comparison type and filter by status. Pending and failed deliveries appear before completed ones. **Open receipt** goes directly to that entry on its card. From the entry, **Copy address** gives you a family address that opens the same receipt.
+**Reflection → Comparisons** collects deliveries from all cards. Search by card or comparison type and filter by status. Pending and failed deliveries appear before completed ones. From the list you can check a pending delivery, retry a recoverable failure or open the finished result. **Open receipt** goes directly to that entry on its card. From the entry, **Copy address** gives you a family address that opens the same receipt.
 
 From a confirmed memory cited in a conversation, **Compare this reply** opens the card with the current reply selected as A. Choose B from the replies that cite the same source, or use **Back to the turn** to return to the conversation.
 
