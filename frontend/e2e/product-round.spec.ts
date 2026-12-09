@@ -13,7 +13,7 @@ test("turns an attributed claim into a linked reflection card", async ({ page })
     source_id: source.id, quote: source.text, text: source.text, kind: "attributed", subject: "other",
   } })).json();
   await page.request.post("/api/claims/" + claim.id + "/review", { headers: owner, data: { state: "confirmed" } });
-  await page.goto("/#/claim/" + claim.id);
+  await page.goto("/?fixture=reflection#/claim/" + claim.id);
   const makeCard = page.getByRole("button", { name: "Llevar al reflejo" });
   await makeCard.click();
   const card = page.getByRole("article").filter({
@@ -29,4 +29,33 @@ test("turns an attributed claim into a linked reflection card", async ({ page })
   await card.getByRole("link", { name: "Ver afirmación de origen" }).click();
   await makeCard.click();
   await expect(page.locator("#reflection-card-" + record.id)).toBeFocused();
+});
+
+test("reviews the pending queue without returning to the list on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.request.get("/api/session");
+  const first = "First invented review item.";
+  const second = "Second invented review item.";
+  const source = await (await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic review queue", text: first + "\n" + second,
+  } })).json();
+  for (const quote of [first, second]) {
+    await page.request.post("/api/claims", { headers: owner, data: {
+      source_id: source.id, quote, text: quote,
+    } });
+  }
+  await page.reload();
+  await page.getByRole("button", { name: /^Mi archivo/ }).click();
+  await page.getByRole("button", { name: "Revisar pendientes" }).click();
+  const detail = page.locator("#evidence-panel");
+  await expect(detail).toBeFocused();
+  await expect(detail.locator("blockquote")).toHaveText(second);
+  await detail.getByRole("button", { name: "Siguiente pendiente" }).click();
+  await expect(detail.locator("blockquote")).toHaveText(first);
+  await detail.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(detail.locator("blockquote")).toHaveText(second);
+  await detail.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No quedan afirmaciones por revisar" })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

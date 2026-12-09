@@ -93,7 +93,7 @@ type Props = {
   api: API;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
-  refreshArchive: () => Promise<void>;
+  refreshArchive: () => Promise<unknown>;
   target: LinkedItem | null;
   clearTarget: () => void;
 };

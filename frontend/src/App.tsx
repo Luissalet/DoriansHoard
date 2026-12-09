@@ -86,7 +86,9 @@ function Workspace({
       null,
     );
   const detailRef = useRef<HTMLElement>(null);
+  const emptyPendingRef = useRef<HTMLHeadingElement>(null);
   const [linked, setLinked] = useState<LinkedItem | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const api: API = async (path, data, method) => {
     let response: Response;
     try {
@@ -115,8 +117,10 @@ function Workspace({
     return response.json();
   };
   const refresh = async () => {
-    setArchive(await api<Archive>("/archive"));
+    const updated = await api<Archive>("/archive");
+    setArchive(updated);
     setResult(null);
+    return updated;
   };
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -134,6 +138,7 @@ function Workspace({
     let live = true;
     setReady(false);
     setLinked(null);
+    setReviewing(false);
     setSelected(null);
     setSourceId(null);
     setResult(null);
@@ -172,6 +177,7 @@ function Workspace({
   );
   const navigate = (p: Page) => {
     setLinked(null);
+    setReviewing(false);
     setPage(p);
     setAdding(false);
     setSelected(null);
@@ -191,6 +197,7 @@ function Workspace({
         : undefined;
       setPage(itemPages[target.kind]);
       setLinked(target);
+      setReviewing(false);
       setAdding(false);
       setFilter("all");
       setQuery("");
@@ -266,10 +273,24 @@ function Workspace({
         });
     }, 20);
   };
+  const reviewPending = (claims: Claim[], after: string | null = null) => {
+    const index = claims.findIndex((entry) => entry.id === after);
+    const next = claims.slice(index + 1).find((entry) => entry.state === "proposed")
+      ?? claims.slice(0, Math.max(0, index)).find((entry) => entry.state === "proposed");
+    if (next) {
+      setReviewing(true);
+      pick(next.id);
+      return;
+    }
+    setReviewing(false);
+    setSelected(null);
+    requestAnimationFrame(() => emptyPendingRef.current?.focus());
+  };
   const returnToClaim = () => {
     const id = selected;
     setLinked(null);
     setSelected(null);
+    setReviewing(false);
     requestAnimationFrame(() => {
       const row = document.getElementById("claim-" + id);
       row?.focus({ preventScroll: true });
@@ -482,6 +503,18 @@ function Workspace({
                       <strong>{interpretations}</strong>
                       {t("interpretaciones", "interpretations")}
                     </span>
+                    {pending > 0 && !reviewing && (
+                      <button className="secondary small" onClick={() => {
+                        setLinked(null);
+                        setNotice("");
+                        setResult(null);
+                        setQuery("");
+                        setFilter("proposed");
+                        reviewPending(archive.claims);
+                      }}>
+                        {t("Revisar pendientes", "Review pending claims")}
+                      </button>
+                    )}
                   </div>
                   <form
                     className="searchbox"
@@ -490,6 +523,7 @@ function Workspace({
                       act(async () => {
                         setResult(await api("/search", { query }));
                         setSelected(null);
+                        setReviewing(false);
                       });
                     }}
                   >
@@ -547,6 +581,7 @@ function Workspace({
                               onClick={() => {
                                 setFilter(id);
                                 setResult(null);
+                                setReviewing(false);
                               }}
                             >
                               {label}
@@ -555,7 +590,17 @@ function Workspace({
                         </div>
                         <span className="muted">{list.length}</span>
                       </div>
-                      {list.length === 0 ? (
+                      {!list.length && filter === "proposed" && !result ? (
+                        <div className="empty">
+                          <Check size={30} />
+                          <h2 tabIndex={-1} ref={emptyPendingRef}>
+                            {t("No quedan afirmaciones por revisar", "No claims left to review")}
+                          </h2>
+                          <button className="secondary" onClick={() => setFilter("all")}>
+                            {t("Ver todas", "View all claims")}
+                          </button>
+                        </div>
+                      ) : list.length === 0 ? (
                         <div className="empty">
                           <BookOpen size={38} strokeWidth={1.25} />
                           <h2>
@@ -674,6 +719,12 @@ function Workspace({
                           <PanelLeftClose size={16} />
                           {t("Volver a la afirmación", "Back to the claim")}
                         </button>
+                        {reviewing && pending > 1 && (
+                          <button className="text-button" disabled={busy} onClick={() => reviewPending(archive.claims, claim.id)}>
+                            {t("Siguiente pendiente", "Next pending claim")}
+                            <ArrowRight size={16} />
+                          </button>
+                        )}
                         <ClaimDetail
                           claim={claim}
                           reviewId={review ? review.id : undefined}
@@ -682,7 +733,10 @@ function Workspace({
                           api={api}
                           busy={busy}
                           act={act}
-                          refresh={refresh}
+                          refresh={async () => {
+                            const updated = await refresh();
+                            if (reviewing) reviewPending(updated.claims, claim.id);
+                          }}
                           openReflectionCard={(id) => {
                             navigate("reflection");
                             setLinked({ kind: "card", id, local: true });
@@ -1000,7 +1054,7 @@ type Actions = {
   api: API;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
 };
 function ClaimDetail({
   claim,

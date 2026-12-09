@@ -19,6 +19,7 @@ Self Hoard makes those ingredients inspectable. A memory keeps its source; an in
 **From evidence to answer**
 1. **Preserve the words.** Add sources and memory cards with literal excerpts and attribution. Use **Add to the reflection** on a confirmed claim to open its linked memory card for review. Owner statements, family recollections and AI interpretations remain distinguishable.
 2. **Review the person being represented.** Confirm memories, criteria and expression examples. Catchphrases, humor, rhythm and described gestures can specify relationship, language, period, frequency, when to use them and when to avoid them.
+   In **My archive**, **Review pending claims** opens the first item and advances after confirmation or correction. **Next pending claim** lets you skip a claim for now.
 3. **Ask a situated question.** "Would they enjoy this?", "Which option would they choose?", "How would they analyse it?" or "Tell me an anecdote."
 4. **Inspect the exact model input.** Evidence, instructions, destination and configured limits are previewed before sending. Local inference is the default.
 5. **Read an attributed simulation.** The app requires evidence citations for responses returned as documented memories, predictions, simulated analyses or simulated advice. Predictions and simulated analyses must express uncertainty. Withdrawing evidence invalidates the context and dialogue that depend on it.
@@ -89,8 +90,6 @@ In **AI connections**, choose the scopes and expiry when you create a credential
 - `create_app` installs the copilot before the static catch-all and `faustus-plugin.json` declares `x-family.copilot`. The relay (`/api/copilot/proxy`) follows the same `X-Hoard-Request` rule as every other write, and the content security policy has no `'unsafe-inline'`.
 
 **Open by URI.** The manifest's `x-family.open` maps addresses such as `hoard://dorian/source/<id>` to the item in the archive. Claims, sources, reviews, subjects, the owner, the portrait, cards, conversations and laboratory items have routes. A family address focuses and highlights the item when it exists and offers a return to the list when it is missing. **Copy address** is available on item details, and family addresses in sources and reflection text can open their original app.
-
-Dorian adopts no other family piece, on purpose. It mounts no "Related across the family": that panel sends the title of the item on screen to the central memory, and nothing of this archive is sent anywhere to find related items. It mounts no "Family links" either: resolving and labelling a link needs a family token and a relay on the server, which Dorian does not have (it authenticates with per-client credential files), and the label asks the central memory about the linked item. The app has no `/api/family/*` route; `tests/test_open_uri.py` fails if one appears.
 
 **Skills.** The manifest requests `personal-context-consult` and `pretask-interview` from the family library. Manage assignment in the Hub’s **Skills** tab. When the local skill collection is populated, the MCP bridge exposes `skills_list`, `skill_read`, `skills_library`, `skills_assign` and skill prompts. `DORIAN_DATA_DIR` points this bridge to an alternate data directory for skills. Set `HOARD_SKILLS=0` to disable the skills integration.
 
