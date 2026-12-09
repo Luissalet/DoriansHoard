@@ -5,6 +5,7 @@ import json
 from typing import Literal
 from urllib.parse import quote, unquote
 
+from .hoard_link import family
 from .models import StrictModel
 from .store import DomainError
 
@@ -46,6 +47,16 @@ class DeliveryQuery(StrictModel):
     request_id: str
 
 
+class StyleInput(StrictModel):
+    project: Ref
+    left_id: str
+    right_id: str
+    prompt: str
+
+
+DESTINATIONS = {'compare_style_pair': 'hyde'}
+
+
 def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
@@ -81,6 +92,12 @@ def material(archive, card_id):
                 SELECT operation, receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         ]
+        deliveries.extend(
+            {'operation': entry['operation'], 'receipt': json.loads(entry['receipt'])}
+            for entry in db.execute("""
+                SELECT operation, receipt FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
+            """, (card_id,))
+        )
         turns = db.execute("""
             SELECT t.id, t.response, p.payload
             FROM packet_sources s JOIN packets p ON p.id=s.packet_id
@@ -166,3 +183,79 @@ def delivery_get(archive, request_id):
             WHERE operation='attach_style_comparison' AND request_id=? ORDER BY rowid DESC LIMIT 1
         """, (request_id,)).fetchone()
     return json.loads(row['receipt']) if row else {'status': 'missing', 'request_id': request_id}
+
+
+def send_style(archive, card_id, data, sphere):
+    prepared = material(archive, card_id)
+    replies = {item['id']: item['ref'] for item in prepared['replies']}
+    if data.left_id == data.right_id or not {data.left_id, data.right_id} <= replies.keys():
+        raise DomainError('comparison_replies_missing', 422)
+    payload = {
+        'prompt': data.prompt,
+        'examples': prepared['examples'],
+        'variants': {'left': replies[data.left_id], 'right': replies[data.right_id]},
+    }
+    return send(archive, card_id, prepared['card'], data.project, sphere, 'compare_style_pair', payload)
+
+
+def send(archive, card_id, origin, project, sphere, operation, payload):
+    scope = {'sphere': sphere, 'project': unquote(project.uri.rsplit('/', 1)[-1])}
+    envelope = {'v': 1, 'origin': origin, 'scope': scope,
+                'project': project.model_dump(exclude_none=True), 'payload': payload}
+    request_id = revision([operation, envelope])
+    envelope.update(request_id=request_id, flow_id=request_id)
+    pending = {'status': 'pending', 'request_id': request_id}
+    with archive.connect() as db:
+        created = db.execute("""
+            INSERT OR IGNORE INTO outgoing_comparisons(card_id, operation, request_id, envelope, receipt)
+            VALUES (?, ?, ?, ?, ?)
+        """, (card_id, operation, request_id, canonical(envelope), canonical(pending))).rowcount
+    return resume(archive, card_id, request_id, first=bool(created))
+
+
+def resume(archive, card_id, request_id, first=False):
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT operation, envelope, receipt FROM outgoing_comparisons WHERE card_id=? AND request_id=?
+        """, (card_id, request_id)).fetchone()
+        if not row:
+            raise DomainError('not_found', 404)
+        saved = json.loads(row['receipt'])
+        if saved['status'] == 'done' or (saved['status'] == 'failed' and not saved.get('retryable')):
+            return saved
+    operation = row['operation']
+    destination = DESTINATIONS[operation]
+    reply = None
+    if not first:
+        answer = family.call(destination, 'family_delivery_get', {'request_id': request_id}, timeout=8)
+        reply = destination_receipt(answer, request_id)
+        if reply and reply['status'] == 'failed' and reply.get('retryable'):
+            reply = None
+    if reply is None:
+        answer = family.call(destination, operation, json.loads(row['envelope']), timeout=12)
+        reply = destination_receipt(answer, request_id)
+    if reply is None:
+        reply = failure(request_id, 'destination_unavailable', retryable=True)
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT receipt FROM outgoing_comparisons WHERE card_id=? AND request_id=?
+        """, (card_id, request_id)).fetchone()
+        if not row:
+            raise DomainError('not_found', 404)
+        current = json.loads(row['receipt'])
+        if current['status'] == 'done':
+            return current
+        db.execute('UPDATE outgoing_comparisons SET receipt=? WHERE request_id=?', (canonical(reply), request_id))
+    return reply
+
+
+def destination_receipt(answer, request_id):
+    result = answer.get('result')
+    if not answer.get('ok') or not isinstance(result, dict) or result.get('request_id') != request_id:
+        return None
+    status = result.get('status')
+    if status == 'done' and isinstance(result.get('result'), dict) and result['result'].get('uri'):
+        return result
+    if status in ('pending', 'failed'):
+        return result
+    return None

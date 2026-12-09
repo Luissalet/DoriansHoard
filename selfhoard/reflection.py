@@ -147,6 +147,8 @@ class Reflection(Store):
               CREATE TABLE IF NOT EXISTS card_comparisons(card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
                 operation TEXT NOT NULL, origin TEXT NOT NULL, request_id TEXT NOT NULL,
                 fingerprint TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(operation, origin, request_id));
+              CREATE TABLE IF NOT EXISTS outgoing_comparisons(card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+                operation TEXT NOT NULL, request_id TEXT PRIMARY KEY, envelope TEXT NOT NULL, receipt TEXT NOT NULL);
               CREATE TABLE IF NOT EXISTS card_claims(card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
                 claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE, PRIMARY KEY(card_id,claim_id));
               CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, audience TEXT NOT NULL, created_at TEXT NOT NULL);

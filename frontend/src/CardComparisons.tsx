@@ -8,6 +8,7 @@ type Receipt = {
   request_id: string;
   status: "done" | "pending" | "failed";
   result?: Ref;
+  retryable?: boolean;
   details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string };
 };
 type Delivery = { operation: string; receipt: Receipt };
@@ -21,6 +22,10 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const [loadError, setLoadError] = useState(false);
   const [leftId, setLeftId] = useState("");
   const [rightId, setRightId] = useState("");
+  const [project, setProject] = useState<Ref>({ uri: "", revision: "" });
+  const [prompt, setPrompt] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
   const left = material?.replies.find((reply) => reply.id === leftId);
   const right = material?.replies.find((reply) => reply.id === rightId);
 
@@ -33,6 +38,19 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
       setLoadError(true);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function deliver(endpoint: string, data: unknown) {
+    setSending(true);
+    setSendError(false);
+    try {
+      await api(endpoint, data);
+      await load();
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
     }
   }
 
@@ -64,12 +82,34 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
                 selected={right} excluded={leftId} choose={setRightId} />
             </div>
           )}
+          {left && right && (
+            <form className="family-source-search" onSubmit={(event) => {
+              event.preventDefault();
+              void deliver(path + "/style-comparison", {
+                project, left_id: left.id, right_id: right.id, prompt: prompt.trim() || left.question,
+              });
+            }}>
+              <RefFields label={t("Proyecto Atlas", "Atlas project")} value={project} change={setProject} />
+              <label>
+                {t("Pregunta de comparación", "Comparison prompt")}
+                <input value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
+              </label>
+              <button type="submit" className="secondary small" disabled={sending}>
+                {t("Comparar estilo en Hyde", "Compare style in Hyde")}
+              </button>
+            </form>
+          )}
+          {sending && <p role="status">{t("Enviando comparación…", "Sending comparison…")}</p>}
+          {sendError && <p role="alert">{t("No se pudo preparar el envío.", "Could not prepare the delivery.")}</p>}
           {material.deliveries.length > 0 && (
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul className="family-source-results">
-                {material.deliveries.map(({ receipt }) => (
-                  <li key={receipt.request_id}><ComparisonResult api={api} receipt={receipt} /></li>
+                {material.deliveries.map(({ operation, receipt }) => (
+                  <li key={operation + receipt.request_id}>
+                    <ComparisonResult api={api} receipt={receipt} sending={sending}
+                      retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
+                  </li>
                 ))}
               </ul>
             </section>
@@ -80,10 +120,42 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   );
 }
 
-function ComparisonResult({ api, receipt }: { api: API; receipt: Receipt }) {
+function RefFields({ label, value, change }: { label: string; value: Ref; change: (value: Ref) => void }) {
+  const t = useText();
+  return (
+    <fieldset className="form-two">
+      <legend>{label}</legend>
+      <label>{t("Dirección", "Address")}
+        <input required value={value.uri} onChange={(event) => change({ ...value, uri: event.target.value })} />
+      </label>
+      <label>{t("Revisión", "Revision")}
+        <input required value={value.revision} onChange={(event) => change({ ...value, revision: event.target.value })} />
+      </label>
+    </fieldset>
+  );
+}
+
+function ComparisonResult({ api, receipt, sending, retry }: {
+  api: API; receipt: Receipt; sending: boolean; retry: () => void;
+}) {
   const t = useText();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState(false);
+  if (receipt.status !== "done") {
+    const pending = receipt.status === "pending";
+    return (
+      <>
+        <p role="status">{pending
+          ? t("El destino está preparando la comparación.", "The destination is preparing the comparison.")
+          : t("El destino no completó la comparación.", "The destination did not complete the comparison.")}</p>
+        {(pending || receipt.retryable) && (
+          <button type="button" className="secondary small" disabled={sending} onClick={retry}>
+            {pending ? t("Consultar resultado", "Check result") : t("Reintentar envío", "Retry delivery")}
+          </button>
+        )}
+      </>
+    );
+  }
   const destination = receipt.details?.comparison?.file ?? receipt.result;
   if (!destination) return null;
   const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };

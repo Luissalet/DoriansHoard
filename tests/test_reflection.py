@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
-from selfhoard.card_comparisons import material
+from selfhoard.card_comparisons import Ref, StyleInput, family, material, resume, send_style
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
@@ -123,6 +123,40 @@ def test_received_comparison_links_only_the_chosen_card_and_recovers_its_receipt
         assert client.post(endpoint, json=request).json()['code'] == 'request_mismatch'
         assert client.get(url).json()['deliveries'] == [{'operation': 'attach_style_comparison', 'receipt': receipt}]
         assert client.get(f"/api/reflection/cards/{second['id']}/comparison-material").json()['deliveries'] == []
+
+
+def test_style_comparison_preserves_order_and_recovers_the_pending_receipt(memory, provider, monkeypatch):
+    item = card(memory)
+    first = complete(memory, preview(memory, provider[1]))
+    second = complete(memory, preview(memory, provider[1]))
+    calls = []
+    artifact = {'uri': 'hoard://atlas/file/synthetic-judgment', 'revision': 'fictional-r2', 'locator': 'page:2'}
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        if tool == 'compare_style_pair':
+            return {'ok': True, 'result': {'status': 'pending', 'request_id': args['request_id'], 'job_id': 'synthetic'}}
+        return {'ok': True, 'result': {'status': 'done', 'request_id': args['request_id'], 'result': artifact,
+                                       'outputs': [artifact], 'details': {'chosen': 'tie'}}}
+
+    monkeypatch.setattr(family, 'call', call)
+    data = StyleInput(
+        project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        left_id=second['id'], right_id=first['id'], prompt='Compare the invented examples.',
+    )
+    pending = send_style(memory, item['id'], data, 'personal')
+    assert pending['status'] == 'pending'
+    assert calls[0][:2] == ('hyde', 'compare_style_pair')
+    envelope = calls[0][2]
+    assert envelope['v'] == 1 and envelope['scope'] == {'sphere': 'personal', 'project': 'example'}
+    assert envelope['origin']['uri'].endswith('/' + item['id'])
+    assert envelope['payload']['variants']['left']['uri'] == 'hoard://dorian/turn/' + second['id']
+    assert envelope['payload']['variants']['right']['uri'] == 'hoard://dorian/turn/' + first['id']
+    assert envelope['payload']['examples'][0]['excerpt'] == item['text']
+    receipt = resume(memory, item['id'], pending['request_id'])
+    assert receipt['result'] == artifact
+    assert send_style(memory, item['id'], data, 'personal') == receipt
+    assert calls[1:] == [('hyde', 'family_delivery_get', {'request_id': pending['request_id']})]
 
 
 def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):

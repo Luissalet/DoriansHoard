@@ -34,6 +34,8 @@ Las citas de recuerdos en un turno enlazan con la ficha que aporta la evidencia.
 
 El MCP permite recibir una comparación con `attach_style_comparison` y recuperar su recibo con `family_delivery_get` mediante el permiso existente de aportaciones. El juicio y el enlace de Atlas aparecen solo en la ficha indicada. El recibo conserva la revisión y el localizador del archivo.
 
+Desde la ficha se puede enviar a Hyde `compare_style_pair` con dos respuestas guardadas y sus ejemplos literales. Dorian guarda la entrega y consulta al receptor con la misma clave al recuperar el resultado.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.
