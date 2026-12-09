@@ -296,10 +296,19 @@
   margin: 5px 0 0;
   overflow-wrap: anywhere;
 }
-.reflection-filter {
-  width: 260px;
-  max-width: 100%;
+.reflection-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
   margin: 28px 0;
+}
+.reflection-filters .searchbox {
+  flex: 2 1 260px;
+}
+.reflection-filter {
+  flex: 1 1 200px;
+  max-width: 100%;
 }
 .reflection-memory {
   padding: 26px 0;

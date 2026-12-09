@@ -1,12 +1,13 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FileFamilyItem } from "./FamilySources";
 import { LinkedItem } from "./open-uri";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
   MessageCircle,
   Plus,
+  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -729,6 +730,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
               cards={data.cards}
               discuss={discuss}
               targetCardId={targetCard?.id}
+              clearTarget={clearTarget}
               api={api}
               busy={busy}
               act={act}
@@ -889,6 +891,7 @@ function Memories({
   cards,
   discuss,
   targetCardId,
+  clearTarget,
   api,
   busy,
   act,
@@ -897,6 +900,7 @@ function Memories({
   cards: Card[];
   discuss: (card: Card) => void;
   targetCardId?: string;
+  clearTarget: () => void;
   api: API;
   busy: boolean;
   act: Props["act"];
@@ -924,10 +928,21 @@ function Memories({
       title: string;
       question: string;
     } | null>(null),
-    [filter, setFilter] = useState("all");
+    [filter, setFilter] = useState("all"),
+    [query, setQuery] = useState("");
   useEffect(() => {
     if (targetCardId) setFilter("all");
   }, [targetCardId]);
+  const visibleCards = useMemo(() => {
+    const needle = searchText(query.trim());
+    return cards.filter((card) => {
+      if (card.id === targetCardId) return true;
+      if (filter !== "all" && card.kind !== filter) return false;
+      return !needle || [card.title, card.text, card.author, card.domain].some((value) =>
+        searchText(value ?? "").includes(needle),
+      );
+    });
+  }, [cards, filter, query, targetCardId]);
   useEditorContext(() => {
     if (!adding) return null;
     const draft: Record<string, unknown> = { kind, title, text, author, attribution, period, domain };
@@ -1298,19 +1313,33 @@ function Memories({
           </fieldset>
         </form>
       )}
-      <label className="reflection-filter">
-        {t("Mostrar", "Show")}
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">
-            {t("Todos los recuerdos", "All memories")}
-          </option>
-          {Object.entries(kinds).map(([id, label]) => (
-            <option key={id} value={id}>
-              {t(...label)}
+      <div className="reflection-filters">
+        <label className="searchbox">
+          <Search size={20} aria-hidden="true" />
+          <input type="search" value={query} onChange={(event) => {
+            setQuery(event.target.value);
+            clearTarget();
+          }}
+            aria-label={t("Buscar recuerdos", "Search memories")}
+            placeholder={t("Título, texto, autor o tema", "Title, text, author or topic")} />
+        </label>
+        <div className="reflection-filter">
+          <label htmlFor="reflection-card-kind">{t("Tipo de ficha", "Card type")}</label>
+          <select id="reflection-card-kind" value={filter} onChange={(event) => {
+            setFilter(event.target.value);
+            clearTarget();
+          }}>
+            <option value="all">
+              {t("Todos los recuerdos", "All memories")}
             </option>
-          ))}
-        </select>
-      </label>
+            {Object.entries(kinds).map(([id, label]) => (
+              <option key={id} value={id}>
+                {t(...label)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       {!cards.length && (
         <div className="reflection-empty">
           <h3>
@@ -1324,9 +1353,10 @@ function Memories({
           </p>
         </div>
       )}
-      {cards
-        .filter((c) => filter === "all" || c.kind === filter || c.id === targetCardId)
-        .map((c) => (
+      {cards.length > 0 && !visibleCards.length && (
+        <p className="reflection-note" role="status">{t("No hay fichas que coincidan.", "No matching cards.")}</p>
+      )}
+      {visibleCards.map((c) => (
           <article className="reflection-memory" key={c.id} id={"reflection-card-" + c.id} tabIndex={-1}>
             <div className="reflection-title">
               <div>

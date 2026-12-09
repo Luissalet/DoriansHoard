@@ -54,6 +54,40 @@ test("turns a source quote into a reflection card without creating a claim", asy
   expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
 });
 
+test("filters reflection cards by content and type and still opens an addressed card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.request.get("/api/session");
+  const entries: { id: string; source_id: string }[] = [];
+  for (const data of [
+    { title: "Álbum de prueba", kind: "memory", text: "Una brújula inventada.", author: "Cartógrafa ficticia", domain: "Navegación" },
+    { title: "Decisión inventada", kind: "criterion", text: "Se usó una brújula de papel." },
+  ]) {
+    const response = await page.request.post("/api/reflection/cards", { headers: owner, data });
+    expect(response.ok()).toBe(true);
+    entries.push(await response.json());
+  }
+  await page.goto("/");
+  await page.getByRole("button", { name: "Recuerdos y expresión", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Buscar recuerdos" });
+  const memory = page.locator("#reflection-card-" + entries[0].id);
+  const criterion = page.locator("#reflection-card-" + entries[1].id);
+  for (const term of ["album de prueba", "cartografa ficticia", "navegacion", "brujula"]) {
+    await search.fill(term);
+    await expect(memory).toBeVisible();
+  }
+  await page.getByRole("combobox", { name: "Tipo de ficha", exact: true }).selectOption("criterion");
+  await expect(memory).toHaveCount(0);
+  await expect(criterion).toBeVisible();
+  await search.fill("sin coincidencias");
+  await expect(page.getByText("No hay fichas que coincidan.")).toBeVisible();
+  await page.goto("/#/card/" + entries[0].id);
+  await expect(memory).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  for (const entry of entries) {
+    expect((await page.request.delete("/api/sources/" + entry.source_id, { headers: owner })).ok()).toBe(true);
+  }
+});
+
 test("opens an exact claim from its source and returns to the original", async ({ page }) => {
   await page.request.get("/api/session");
   const source = await (await page.request.post("/api/sources", { headers: owner, data: {

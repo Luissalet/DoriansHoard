@@ -78,6 +78,8 @@ With a verbatim quote in the Sources form, **Create reflection card** opens a me
 
 On a confirmed reflection card, **File card in Kafka** saves the text with a link back to the card. Open the resulting document from the reflection.
 
+In **Memories and expression**, search by title, text, author or topic and combine the query with the card type filter.
+
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.
