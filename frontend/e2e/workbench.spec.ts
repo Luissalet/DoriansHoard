@@ -19,7 +19,7 @@ test("files an MCP report as a source and opens it directly", async ({ page }) =
       resolve("..", "scripts/mcp_call.py"),
     ], {
       input: JSON.stringify({ tool, arguments: args }),
-      env: { ...process.env, ...config.env, PYTHONIOENCODING: "utf-8" },
+      env: { ...process.env, ...config.env, PYTHONIOENCODING: "utf-8", HOARD_SKILLS: "0" },
       encoding: "utf8",
       windowsHide: true,
     }));
@@ -43,7 +43,7 @@ test("files an MCP report as a source and opens it directly", async ({ page }) =
   await expect(saved).toBeVisible();
   const id = decodeURIComponent((await saved.getAttribute("href"))!.split("/").at(-1)!);
   await saved.click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible();
   const evidence = callMcp("read_evidence", { id });
   expect(evidence.source).toMatchObject({
     title,
