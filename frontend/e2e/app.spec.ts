@@ -215,14 +215,29 @@ test("history displays the saved policy rather than current draft", async ({
   await page.getByRole("slider", { name: /Curiosity/ }).press("Home");
   await page.getByRole("slider", { name: /Curiosity/ }).press("ArrowRight");
   await page.getByRole("button", { name: "Start blind comparison" }).click();
+  let releaseAnswer!: () => void;
+  const answerGate = new Promise<void>((resolve) => { releaseAnswer = resolve; });
+  await page.route("**/api/lab/trials/*/answer", async (route) => {
+    await answerGate;
+    await route.continue();
+  }, { times: 1 });
+  const savedAnswer = page.waitForResponse((response) =>
+    response.request().method() === "POST" && response.url().endsWith("/answer"),
+  );
   await page
     .getByRole("button", { name: "Walk in the garden", exact: true })
     .click();
-  await page
-    .locator(".trial-row")
-    .filter({ hasText: "Something new to learn" })
-    .first()
-    .click();
+  try {
+    await page
+      .locator(".trial-row")
+      .filter({ hasText: "Something new to learn" })
+      .first()
+      .click();
+  } finally {
+    releaseAnswer();
+  }
+  expect((await savedAnswer).ok()).toBe(true);
+  await expect(page.getByRole("combobox", { name: "Show trials" })).toBeEnabled();
   await expect(
     page.getByRole("combobox", { name: "Scenario", exact: true }),
   ).toHaveValue("learning");

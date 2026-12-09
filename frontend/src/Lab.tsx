@@ -156,11 +156,14 @@ function ManualLab({
   const prediction = trial?.payload?.prediction;
   const filteredHistory = history.filter(item => historyFilter === 'all' || item.answered === (historyFilter === 'answered'));
   const pageOffset = Math.min(historyOffset, Math.max(0, Math.floor((filteredHistory.length - 1) / 8) * 8));
-  const selectAnswer = (choice: string) =>
-    act(async () => {
-      setTrial(await api("/lab/trials/" + trial!.id + "/answer", { choice }));
+  const selectAnswer = (choice: string) => {
+    const trialId = trial!.id;
+    return act(async () => {
+      const answered = await api<Trial>("/lab/trials/" + trialId + "/answer", { choice });
+      setTrial((selected) => selected?.id === trialId ? answered : selected);
       setHistory(await api("/lab/trials"));
     });
+  };
   const name = (id?: string) =>
     options.find((o) => o.id === id)?.label[lang] ??
     (id === "abstain"
