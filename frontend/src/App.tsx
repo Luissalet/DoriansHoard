@@ -1129,7 +1129,7 @@ function ClaimDetail({
         && <FileFamilyQuote key={claim.id + "-highlight"} api={api} claimId={claim.id} highlight />}
       <dl>
         <dt>{t("Fuente", "Source")}</dt>
-        <dd>{source.title}</dd>
+        <dd><a href={`#/source/${encodeURIComponent(source.id)}`}>{source.title}</a></dd>
         <dt>{t("Atribución", "Attribution")}</dt>
         <dd>
           {source.author} · {t(...kindLabels[claim.kind])}
@@ -1404,10 +1404,11 @@ function SourceDetail({
       turns?: number;
       preference_models?: number;
     } | null>(null),
-    [saved, setSaved] = useState(false);
+    [savedClaimId, setSavedClaimId] = useState<string>();
   const originalRef = useRef<HTMLPreElement>(null);
   const quoteRef = useRef<HTMLTextAreaElement>(null);
   const [selectedQuote, setSelectedQuote] = useState("");
+  const sourceClaims = archive.claims.filter((claim) => claim.source_id === source.id);
 
   useEffect(() => {
     function readSelection() {
@@ -1444,11 +1445,26 @@ function SourceDetail({
         <PublishSourceReference key={source.id} source={source} api={api} />
       )}
       <pre ref={originalRef} className="source-original" data-hoard-links="on"><FamilyText text={source.text} /></pre>
+      <details className="family-sources">
+        <summary>{t("Afirmaciones de esta fuente", "Claims from this source")} ({sourceClaims.length})</summary>
+        {sourceClaims.length ? (
+          <ul className="family-source-results">
+            {sourceClaims.map((claim) => (
+              <li key={claim.id}>
+                <Status state={claim.state} />{" "}
+                <a href={`#/claim/${encodeURIComponent(claim.id)}`}>
+                  {claim.text.length > 140 ? claim.text.slice(0, 140) + "…" : claim.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : <p>{t("Todavía no hay afirmaciones.", "There are no claims yet.")}</p>}
+      </details>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           act(async () => {
-            await api("/claims", {
+            const claim = await api<Claim>("/claims", {
               source_id: source.id,
               text: interpret.trim() || quote,
               quote,
@@ -1459,7 +1475,7 @@ function SourceDetail({
               dependencies: parent ? [parent] : [],
             });
             await refresh();
-            setSaved(true);
+            setSavedClaimId(claim.id);
             setQuote("");
             setInterpret("");
           });
@@ -1469,7 +1485,7 @@ function SourceDetail({
         <button type="button" className="secondary small" disabled={!selectedQuote} onClick={() => {
           setQuote(selectedQuote);
           setSelectedQuote("");
-          setSaved(false);
+          setSavedClaimId(undefined);
           quoteRef.current?.focus();
         }}>
           {t("Usar selección como cita", "Use selection as quote")}
@@ -1483,7 +1499,7 @@ function SourceDetail({
             value={quote}
             onChange={(e) => {
               setQuote(e.target.value);
-              setSaved(false);
+              setSavedClaimId(undefined);
             }}
           />
         </label>
@@ -1543,12 +1559,12 @@ function SourceDetail({
         <button className="primary" disabled={busy}>
           {t("Enviar a revisión", "Send for review")}
         </button>
-        {saved && (
+        {savedClaimId && (
           <p className="success-text" role="status">
-            {t(
-              "Propuesta guardada. Revísala en Mi archivo.",
-              "Proposal saved. Review it in My archive.",
-            )}
+            {t("Propuesta guardada.", "Proposal saved.")}{" "}
+            <a href={`#/claim/${encodeURIComponent(savedClaimId)}`}>
+              {t("Revisar esta afirmación", "Review this claim")}
+            </a>
           </p>
         )}
       </form>

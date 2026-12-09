@@ -72,6 +72,8 @@ Desde **Conexiones IA** puedes guardar una aportación en el archivo como fuente
 
 En **Fuentes**, busca por título, autor o texto para abrir directamente el original guardado. En el detalle, selecciona un fragmento y pulsa **Usar selección como cita** para llevarlo a la propuesta de afirmación.
 
+En **Afirmaciones de esta fuente** puedes consultar el estado de cada afirmación y abrir su revisión. La propuesta recién guardada enlaza con su revisión y cada afirmación permite volver a la fuente.
+
 En **Fuentes**, pega una dirección de familia y pulsa **Importar original** para traer el texto de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People. Una dirección de Kafka sin página selecciona la primera. La fuente guardada se abre con el enlace al original.
 
 En una fuente con procedencia de familia, **Relacionado en la familia** consulta los vínculos del original por su dirección. El texto privado de las fuentes permanece en el archivo.

@@ -29,6 +29,32 @@ test("turns a selection in the original source into a literal claim", async ({ p
   expect(removed.ok()).toBe(true);
 });
 
+test("opens an exact claim from its source and returns to the original", async ({ page }) => {
+  await page.request.get("/api/session");
+  const source = await (await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic evidence ledger", text: "An invented observation about a compass.",
+  } })).json();
+  await page.goto("/#/source/" + source.id);
+  const heading = page.getByText(/^Afirmaciones de esta fuente/);
+  await heading.click();
+  await expect(page.getByText("Todavía no hay afirmaciones.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Cita literal de esta fuente" }).fill(source.text);
+  await page.getByRole("button", { name: "Enviar a revisión" }).click();
+  const claims = page.locator("details").filter({ has: heading });
+  await expect(claims.getByText("Por revisar", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Revisar esta afirmación" }).click();
+  const panel = page.locator("#evidence-panel");
+  await expect(panel).toBeFocused();
+  await expect(panel.locator("blockquote")).toHaveText(source.text);
+  await panel.getByRole("link", { name: source.title, exact: true }).click();
+  await expect(page.locator("#source-detail")).toBeFocused();
+  await heading.click();
+  await claims.getByRole("link", { name: source.text, exact: true }).click();
+  await expect(panel.locator("blockquote")).toHaveText(source.text);
+  const removed = await page.request.delete("/api/sources/" + source.id, { headers: owner });
+  expect(removed.ok()).toBe(true);
+});
+
 test("finds local sources and focuses the selected original on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.request.get("/api/session");

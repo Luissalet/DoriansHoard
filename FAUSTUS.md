@@ -18,6 +18,8 @@ La pantalla Conexiones IA busca en la memoria central del ámbito personal y arc
 
 En Fuentes se puede buscar en el archivo local por título, autor o texto y abrir el original guardado desde los resultados.
 
+El detalle de la fuente lista las afirmaciones que la citan con su estado y su dirección. Desde una afirmación se vuelve a la fuente original.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.
