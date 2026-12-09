@@ -14,7 +14,7 @@ Usa las direcciones declaradas en `x-family.open` para volver desde una cita al 
 
 La pantalla Conexiones IA busca en la memoria central del ámbito personal y archiva los resultados elegidos como fuentes atribuidas. Una fuente incorporada queda disponible mediante `read_evidence` con los mismos permisos que las demás fuentes. Una aportación de otra aplicación puede conservar su dirección en `source_reference` al llamar a `submit_update`.
 
-**Importar original** desde Fuentes lee el texto guardado de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People mediante el Hub. La fuente atribuida conserva la dirección de familia y queda disponible en `read_evidence`. En el detalle de una fuente, **Usar selección como cita** rellena la cita literal al proponer una afirmación.
+**Importar original** desde Fuentes lee el texto guardado de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People mediante el Hub. Se puede importar desde una dirección o desde el resultado de búsqueda, que conserva su localizador. La fuente atribuida queda disponible en `read_evidence`. En el detalle de una fuente, **Usar selección como cita** rellena la cita literal al proponer una afirmación.
 
 En Fuentes se puede buscar en el archivo local por título, autor o texto y abrir el original guardado desde los resultados.
 

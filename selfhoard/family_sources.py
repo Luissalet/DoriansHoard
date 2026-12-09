@@ -44,13 +44,18 @@ def references(rows, locator=None, excluded=()):
         if not parsed or not parsed['id'] or parsed['uri'] in seen:
             continue
         seen.add(parsed['uri'])
-        items.append({
+        item = {
             'uri': parsed['uri'],
             'app': parsed['app'],
             'title': str(row.get('title') or '').strip(),
             'locator': locator or row.get('locator') or parsed['locator'],
             'snippet': row.get('snippet') or '',
-        })
+        }
+        if original_target(parsed):
+            item['original_uri'] = parsed['uri']
+            if item['locator']:
+                item['original_uri'] += '#' + quote(item['locator'], safe=':')
+        items.append(item)
     return items
 
 
@@ -112,6 +117,18 @@ def links_original_id(address):
     return None
 
 
+def original_target(address):
+    app, kind, object_id = address['app'], address['kind'], address['id']
+    if link_id := links_original_id(address):
+        return app, link_id
+    if (app, kind) in (('kafka', 'document'), ('people', 'person')):
+        return app, object_id
+    if (app, kind) == ('talos', 'digest') and object_id.startswith('meeting-'):
+        if meeting_id := object_id.removeprefix('meeting-'):
+            return app, meeting_id
+    return None
+
+
 def meeting_minutes(meeting_id):
     answer = family.call('talos', 'minutes_get', {'minutes_id': meeting_id, 'generate': False}, timeout=8)
     row = answer.get('result')
@@ -158,12 +175,15 @@ def person_profile(person_id):
 
 
 def available_document(address):
-    app, kind = address['app'], address['kind']
-    if link_id := links_original_id(address):
+    target = original_target(address)
+    if not target:
+        raise DomainError('family_document_unsupported', 422)
+    app, object_id = target
+    if app == 'links':
         parts, offset = [], 0
         while offset < 98_000:
             answer = family.call('links', 'read_link', {
-                'id': link_id, 'offset': offset, 'max_chars': 20_000,
+                'id': object_id, 'offset': offset, 'max_chars': 20_000,
             }, timeout=8)
             row = answer.get('result')
             if not answer.get('ok') or not isinstance(row, dict):
@@ -177,13 +197,13 @@ def available_document(address):
         original = ''.join(parts).encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'replace')
         return row.get('title'), original, address['locator'], bool(row.get('has_more'))
 
-    if app == 'kafka' and kind == 'document':
+    if app == 'kafka':
         locator = address['locator'] or 'page:1'
         prefix, _, number = locator.partition(':')
         if prefix not in ('page', 'p') or not number.isdecimal() or not int(number):
             raise DomainError('family_page_address', 422)
         page = int(number)
-        answer = family.call('kafka', 'doc_get', {'doc': address['id'], 'pages': [page]}, timeout=8)
+        answer = family.call('kafka', 'doc_get', {'doc': object_id, 'pages': [page]}, timeout=8)
         row = answer.get('result')
         if not answer.get('ok') or not isinstance(row, dict):
             raise DomainError('family_document_unavailable', 502)
@@ -191,15 +211,9 @@ def available_document(address):
         text = selected.get('text') or ''
         return (row.get('document') or {}).get('title'), text, f'page:{page}', len(text) < (selected.get('chars') or 0)
 
-    if app == 'talos' and kind == 'digest':
-        prefix, _, meeting_id = address['id'].partition('meeting-')
-        if not prefix and meeting_id:
-            return meeting_minutes(meeting_id)
-
-    if app == 'people' and kind == 'person':
-        return person_profile(address['id'])
-
-    raise DomainError('family_document_unsupported', 422)
+    if app == 'talos':
+        return meeting_minutes(object_id)
+    return person_profile(object_id)
 
 
 def install(app, store, space_of):

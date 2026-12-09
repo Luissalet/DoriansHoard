@@ -13,6 +13,7 @@ type Reference = {
   title: string;
   locator: string | null;
   snippet: string;
+  original_uri?: string;
 };
 type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
 export function FileFamilyQuote({ api, claimId, highlight = false }: { api: API; claimId: string; highlight?: boolean }) {
@@ -272,14 +273,14 @@ export function FamilySources({ api, onImported }: {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
   const [searching, setSearching] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<string>();
   const [importError, setImportError] = useState("");
 
-  async function importOriginal() {
-    setImporting(true);
+  async function importOriginal(uri: string) {
+    setImporting(uri);
     setImportError("");
     try {
-      const source = await api<Source & { partial: boolean }>("/family-sources/import-original", { uri: query.trim() });
+      const source = await api<Source & { partial: boolean }>("/family-sources/import-original", { uri });
       await refreshOpenViews();
       onImported?.(source);
     } catch (error) {
@@ -297,7 +298,7 @@ export function FamilySources({ api, onImported }: {
         "No se ha podido leer el original. Vuelve a intentarlo.", "Could not read the original. Try again.",
       ])));
     } finally {
-      setImporting(false);
+      setImporting(undefined);
     }
   }
 
@@ -339,41 +340,50 @@ export function FamilySources({ api, onImported }: {
             setImportError("");
           }} />
         </label>
-        <button type="submit" className="primary" disabled={searching || importing || !query.trim()}>
+        <button type="submit" className="primary" disabled={searching || Boolean(importing) || !query.trim()}>
           <Search size={16} />
           {results?.error && results.error !== "demo" ? t("Reintentar", "Retry") : t("Buscar", "Search")}
         </button>
         {onImported && /^hoard:\/\//i.test(query.trim()) && (
-          <button type="button" className="secondary" disabled={searching || importing} onClick={importOriginal}>
-            {importing ? t("Importando el original…", "Importing original…") : t("Importar original", "Import original")}
+          <button type="button" className="secondary" disabled={searching || Boolean(importing)}
+            onClick={() => importOriginal(query.trim())}>
+            {importing === query.trim() ? t("Importando el original…", "Importing original…") : t("Importar original", "Import original")}
           </button>
         )}
       </form>
       {state && <p role="status">{state}</p>}
       {importError && <p role="alert">{importError}</p>}
-      <SourceResults api={api} results={results} />
+      <SourceResults api={api} results={results} onImport={onImported && importOriginal} importing={importing} />
     </details>
   );
 }
 
-function SourceResults({ api, results }: { api: API; results: Results | null }) {
+type OriginalImport = {
+  onImport?: (uri: string) => Promise<void>;
+  importing?: string;
+};
+
+function SourceResults({ api, results, onImport, importing }: { api: API; results: Results | null } & OriginalImport) {
   const t = useText();
   if (!results?.items?.length) return null;
   return (
     <>
       {results.cached && <p role="status">{t("Resultados de la última consulta.", "Results from the last search.")}</p>}
       <ul className="family-source-results">
-        {results.items.map((item) => <li key={item.uri}><FamilySource api={api} item={item} /></li>)}
+        {results.items.map((item) => <li key={item.uri}>
+          <FamilySource api={api} item={item} onImport={onImport} importing={importing} />
+        </li>)}
       </ul>
     </>
   );
 }
 
-function FamilySource({ api, item }: { api: API; item: Reference }) {
+function FamilySource({ api, item, onImport, importing }: { api: API; item: Reference } & OriginalImport) {
   const t = useText();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [sourceId, setSourceId] = useState<string>();
+  const originalUri = item.original_uri;
   const reference = { uri: item.uri, title: item.title, locator: item.locator, snippet: item.snippet };
 
   async function run(operation: () => Promise<void>, error: string) {
@@ -408,6 +418,12 @@ function FamilySource({ api, item }: { api: API; item: Reference }) {
       <h3>{item.title || t("Fuente de la familia", "Family source")}</h3>
       {item.snippet && <p>{item.snippet}</p>}
       <div className="family-source-actions">
+        {onImport && originalUri && (
+          <button type="button" className="secondary small" disabled={pending || Boolean(importing)}
+            onClick={() => onImport(originalUri)}>
+            {importing === originalUri ? t("Importando el original…", "Importing original…") : t("Importar original", "Import original")}
+          </button>
+        )}
         <button type="button" className="secondary small" onClick={open} disabled={pending}>
           <ExternalLink size={15} />{t("Abrir original", "Open original")}
         </button>

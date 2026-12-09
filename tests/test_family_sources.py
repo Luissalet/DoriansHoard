@@ -200,6 +200,37 @@ def test_search_and_file_family_evidence(tmp_path, monkeypatch):
     assert calls == [('lighthouse', {'sphere': 'personal'}), (ORIGIN, {'sphere': 'personal'})]
 
 
+def test_family_search_results_offer_the_original_at_the_result_page(tmp_path, monkeypatch):
+    uri = 'hoard://kafka/document/synthetic-handbook'
+    calls = []
+
+    def recall(query, **options):
+        return {'ok': True, 'result': {'hits': [
+            {'uri': uri, 'title': 'Synthetic handbook', 'locator': 'page:4'},
+            {'uri': ORIGIN, 'title': 'Synthetic reference'},
+        ]}}
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        return {'ok': True, 'result': {'document': {'title': 'Synthetic handbook'},
+                                      'pages': [{'page': 4, 'text': 'Original fourth page.'}]}}
+
+    monkeypatch.setattr(fam_know, 'recall', recall)
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        document, reference = client.post('/api/family-sources/search', json={'query': 'handbook'}).json()['items']
+        assert document['original_uri'] == uri + '#page:4'
+        assert 'original_uri' not in reference
+        response = client.post('/api/family-sources/import-original', json={'uri': document['original_uri']})
+        assert response.status_code == 200
+        saved = response.json()
+        assert saved['kind'] == 'attributed'
+        assert saved['text'] == 'Original fourth page.\n\n' + uri + '#page:4'
+    assert calls == [('kafka', 'doc_get', {'doc': 'synthetic-handbook', 'pages': [4]})]
+
+
 def test_related_reads_only_the_external_address(tmp_path, monkeypatch):
     calls = []
 

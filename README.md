@@ -74,7 +74,7 @@ In **Sources**, search by title, author or text to open the saved original. In t
 
 In **Claims from this source**, check each claim's status and open its review. A newly saved proposal links to its review, and each claim links back to the source.
 
-In **Sources**, paste a family address and use **Import original** to take the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka addresses without a page select the first page. The saved source opens with a link back to the original.
+In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.
 
