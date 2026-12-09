@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
     AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, attach_style_result, comparison_projects,
-    family, material, read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
+    family, list_comparison_deliveries, material, read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
@@ -124,7 +124,11 @@ def test_received_comparison_links_only_the_chosen_card_and_recovers_its_receipt
         assert client.get('/api/reflection/family-deliveries/synthetic-receipt').json() == receipt
         request['payload']['chosen'] = 'right'
         assert client.post(endpoint, json=request).json()['code'] == 'request_mismatch'
-        assert client.get(url).json()['deliveries'] == [{'operation': 'attach_style_comparison', 'receipt': receipt}]
+        summary = client.get('/api/reflection/comparisons').json()['deliveries'][0]
+        assert summary['ref']['uri'] == 'hoard://dorian/comparison/' + summary['id']
+        assert client.get(url).json()['deliveries'] == [
+            {'id': summary['id'], 'operation': 'attach_style_comparison', 'receipt': receipt},
+        ]
         assert client.get(f"/api/reflection/cards/{second['id']}/comparison-material").json()['deliveries'] == []
 
 
@@ -319,8 +323,9 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     assert calls[0][:2] == ('pygmalion', 'evaluate_procedure_pair')
     assert calls[0][2]['payload'] == payload
     assert receipt['result'] == output and receipt['details']['cases'][0]['right_pass'] is False
+    delivery = list_comparison_deliveries(memory)['deliveries'][0]
     assert material(memory, item['id'])['deliveries'] == [
-        {'operation': 'evaluate_procedure_pair', 'receipt': receipt, 'variants': payload['variants'],
+        {'id': delivery['id'], 'operation': 'evaluate_procedure_pair', 'receipt': receipt, 'variants': payload['variants'],
          'configuration': {'project': data.project.model_dump(exclude_none=True),
                            'cases': payload['cases'], 'success': payload['success']}},
     ]

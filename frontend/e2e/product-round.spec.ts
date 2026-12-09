@@ -117,6 +117,37 @@ test("finds pending and completed comparisons across cards on a phone", async ({
   await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
 });
 
+test("opens and copies the exact family address of a comparison receipt", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = { id: "synthetic-address-card", title: "Ficha para dos recibos", kind: "memory", state: "disputed",
+    attribution: "attributed", text: "Un recuerdo ficticio." };
+  const first = card.id + ".first";
+  const second = card.id + ".second";
+  const uri = "hoard://dorian/comparison/" + second;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (text: string) => { document.documentElement.dataset.copiedAddress = text; },
+    } });
+  });
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [card], conversations: [],
+  } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: { uri: "hoard://dorian/card/" + card.id }, replies: [], examples: [], deliveries: [
+      { id: first, operation: "compare_style_pair", receipt: { status: "pending", request_id: "style-first" } },
+      { id: second, operation: "evaluate_procedure_pair", receipt: { status: "pending", request_id: "evaluation-second" } },
+    ],
+  } }));
+  await page.goto("/#/comparison/" + second);
+  const receipt = page.locator('[data-request-id="evaluation-second"]');
+  await expect(receipt).toBeFocused();
+  await expect(receipt).toHaveAttribute("data-hoard-arrived", "");
+  await receipt.getByRole("button", { name: "Copiar dirección", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-copied-address", uri);
+  await expect(receipt.getByText("Dirección copiada.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("puts comparison receipts first and focuses the result after checking it on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {

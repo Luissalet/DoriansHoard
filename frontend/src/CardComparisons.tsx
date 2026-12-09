@@ -1,8 +1,9 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { API, useText } from "./shared";
-import { openFamilyItem } from "./Family";
+import { CopyFamilyAddress, openFamilyItem, useFamilyArrival } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
 import { deliveryLabels } from "./comparison-labels";
+import { LinkedItem } from "./open-uri";
 
 type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
@@ -18,13 +19,15 @@ type Receipt = {
 type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
 type Delivery = {
-  operation: string; receipt: Receipt; variants?: Variants; attached?: boolean; configuration?: Configuration;
+  id?: string; operation: string; receipt: Receipt; variants?: Variants; attached?: boolean; configuration?: Configuration;
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
 
-export function CardComparisons({ api, cardId, initialReplyId }: { api: API; cardId: string; initialReplyId?: string }) {
+export function CardComparisons({ api, cardId, initialReplyId, target, historyOnly }: {
+  api: API; cardId: string; initialReplyId?: string; target: LinkedItem | null; historyOnly: boolean;
+}) {
   const t = useText();
   const path = "/reflection/cards/" + encodeURIComponent(cardId);
   const [material, setMaterial] = useState<Material>();
@@ -49,6 +52,12 @@ export function CardComparisons({ api, cardId, initialReplyId }: { api: API; car
   const left = material?.replies.find((reply) => reply.id === leftId);
   const right = material?.replies.find((reply) => reply.id === rightId);
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
+  const targetDelivery = target ? material?.deliveries.find((item) => item.id === target.id) : undefined;
+  const arrival = useFamilyArrival(
+    targetDelivery ? target : null,
+    targetDelivery ? "comparison-receipt-" + targetDelivery.id : null,
+    t(...(deliveryLabels[targetDelivery?.operation ?? ""]?.heading ?? ["Recibo de comparación", "Comparison receipt"])),
+  );
 
   useEffect(() => {
     if (!focusReceipt || !historyRef.current) return;
@@ -68,8 +77,8 @@ export function CardComparisons({ api, cardId, initialReplyId }: { api: API; car
   }, [focusStyle]);
 
   useEffect(() => {
-    if (initialReplyId && panel.current) panel.current.open = true;
-  }, [initialReplyId]);
+    if ((initialReplyId || target) && panel.current) panel.current.open = true;
+  }, [initialReplyId, target]);
 
   useEffect(() => {
     if (!focusPair || !material) return;
@@ -133,7 +142,8 @@ export function CardComparisons({ api, cardId, initialReplyId }: { api: API; car
     <details ref={panel} className="family-sources card-comparisons" onToggle={(event) => {
       if (event.currentTarget.open && !loading) void load();
     }}>
-      <summary>{t("Comparar respuestas", "Compare replies")}</summary>
+      <summary>{historyOnly ? t("Comparaciones guardadas", "Saved comparisons") : t("Comparar respuestas", "Compare replies")}</summary>
+      {arrival}
       {loading && <p role="status">{t("Cargando ejemplos y respuestas…", "Loading examples and replies…")}</p>}
       {loadError && (
         <p role="alert">
@@ -145,75 +155,80 @@ export function CardComparisons({ api, cardId, initialReplyId }: { api: API; car
         <>
           {sending && <p role="status">{t("Actualizando comparación…", "Updating comparison…")}</p>}
           {sendError && <p role="alert">{sendError}</p>}
+          {target && !targetDelivery && <p role="status">{t("Este recibo ya no está disponible.", "This receipt is no longer available.")}</p>}
           {material.deliveries.length > 0 && (
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ operation, receipt, variants, attached, configuration }) => (
-                  <li key={operation + receipt.request_id} tabIndex={-1} data-request-id={receipt.request_id}>
+                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration }) => (
+                  <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
+                    tabIndex={-1} data-request-id={receipt.request_id}>
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt} sending={sending}
                       retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
-                      attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : (
+                      attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : !historyOnly && (
                         <button type="button" className="secondary small" disabled={sending} onClick={() =>
                           deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/attach", {}, true)
                         }>{t("Adjuntar juicio a la ficha", "Attach judgment to card")}</button>
                       )
                     )}
                     {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
-                    {variants && configuration && (
+                    {!historyOnly && variants && configuration && (
                       <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>
                         {t("Reutilizar configuración", "Reuse settings")}
                       </button>
                     )}
+                    {id && <CopyFamilyAddress kind="comparison" id={id} />}
                   </li>
                 ))}
               </ul>
             </section>
           )}
-          <h4>{t("Ejemplos de estilo de la ficha", "Style examples from this card")}</h4>
-          {material.examples.map((example, index) => <blockquote key={index}>{example.excerpt}</blockquote>)}
-          <h4 ref={styleHeading} tabIndex={-1}>{t("Respuestas con la misma fuente", "Replies citing the same source")}</h4>
-          {missingReply && <p role="status">{t(
-            "Falta una respuesta de la configuración guardada. Puedes elegir otro turno.",
-            "A reply from the saved settings is unavailable. You can choose another turn.",
-          )}</p>}
-          {material.replies.length < 2 && (
-            <p role="status">{t("Aún faltan respuestas para formar un par.", "More replies are needed to make a pair.")}</p>
-          )}
-          {material.replies.length > 0 && (
-            <div className="form-two">
-              <ReplyPicker label={t("Respuesta A", "Reply A")} replies={material.replies}
-                selected={left} excluded={rightId} choose={(id) => { setMissingReply(false); setLeftId(id); }} />
-              <ReplyPicker label={t("Respuesta B", "Reply B")} replies={material.replies}
-                pickerRef={rightPicker} selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
-            </div>
-          )}
-          <ProjectPicker api={api} path={path} value={project} change={setProject} />
-          {left && right && (
-            <form className="family-source-search" onSubmit={(event) => {
-              event.preventDefault();
-              void deliver(path + "/style-comparison", {
-                project, left_id: left.id, right_id: right.id, prompt: prompt.trim() || left.question,
-              });
-            }}>
-              <label>
-                {t("Pregunta de comparación", "Comparison prompt")}
-                <input ref={promptRef} value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
-              </label>
-              <button type="submit" className="secondary small" disabled={sending || !projectReady}>
-                {t("Comparar estilo en Hyde", "Compare style in Hyde")}
-              </button>
-            </form>
-          )}
-          <ProcedureForm
-            key={restoredProcedure?.version ?? 0}
-            api={api} project={project.uri}
-            draft={restoredProcedure?.draft}
-            source={material.examples[0].source}
-            sending={sending || !projectReady}
-            send={(payload) => deliver(path + "/procedure-comparison", { project, ...payload })}
-          />
+          {!historyOnly && <>
+            <h4>{t("Ejemplos de estilo de la ficha", "Style examples from this card")}</h4>
+            {material.examples.map((example, index) => <blockquote key={index}>{example.excerpt}</blockquote>)}
+            <h4 ref={styleHeading} tabIndex={-1}>{t("Respuestas con la misma fuente", "Replies citing the same source")}</h4>
+            {missingReply && <p role="status">{t(
+              "Falta una respuesta de la configuración guardada. Puedes elegir otro turno.",
+              "A reply from the saved settings is unavailable. You can choose another turn.",
+            )}</p>}
+            {material.replies.length < 2 && (
+              <p role="status">{t("Aún faltan respuestas para formar un par.", "More replies are needed to make a pair.")}</p>
+            )}
+            {material.replies.length > 0 && (
+              <div className="form-two">
+                <ReplyPicker label={t("Respuesta A", "Reply A")} replies={material.replies}
+                  selected={left} excluded={rightId} choose={(id) => { setMissingReply(false); setLeftId(id); }} />
+                <ReplyPicker label={t("Respuesta B", "Reply B")} replies={material.replies}
+                  pickerRef={rightPicker} selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
+              </div>
+            )}
+            <ProjectPicker api={api} path={path} value={project} change={setProject} />
+            {left && right && (
+              <form className="family-source-search" onSubmit={(event) => {
+                event.preventDefault();
+                void deliver(path + "/style-comparison", {
+                  project, left_id: left.id, right_id: right.id, prompt: prompt.trim() || left.question,
+                });
+              }}>
+                <label>
+                  {t("Pregunta de comparación", "Comparison prompt")}
+                  <input ref={promptRef} value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
+                </label>
+                <button type="submit" className="secondary small" disabled={sending || !projectReady}>
+                  {t("Comparar estilo en Hyde", "Compare style in Hyde")}
+                </button>
+              </form>
+            )}
+            <ProcedureForm
+              key={restoredProcedure?.version ?? 0}
+              api={api} project={project.uri}
+              draft={restoredProcedure?.draft}
+              source={material.examples[0].source}
+              sending={sending || !projectReady}
+              send={(payload) => deliver(path + "/procedure-comparison", { project, ...payload })}
+            />
+          </>}
         </>
       )}
     </details>

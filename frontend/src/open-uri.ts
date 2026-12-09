@@ -1,7 +1,7 @@
 // These kinds are declared in the manifest and open inside the current owner workspace.
 export const itemPages = {
   claim: "archive", source: "sources", review: "archive", subject: "archive",
-  persona: "reflection", person: "reflection", card: "reflection", conversation: "reflection", turn: "reflection",
+  persona: "reflection", person: "reflection", card: "reflection", comparison: "reflection", conversation: "reflection", turn: "reflection",
   trial: "lab", "decision-example": "lab", "decision-trial": "lab",
 } as const;
 

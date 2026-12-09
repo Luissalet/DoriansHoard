@@ -44,7 +44,7 @@ Un receptor puede llamar a `read_comparison_input` con la clave del envío y una
 
 El panel de la ficha distingue el juicio recibido, la comparación de estilo y la evaluación, y lleva al recibo tras cada envío o consulta.
 
-**Reflejo → Comparaciones** reúne los recibos de las fichas. `list_comparison_deliveries` devuelve por MCP el listado resumido del mismo archivo, con los pendientes y fallidos primero.
+**Reflejo → Comparaciones** reúne los recibos de las fichas. `list_comparison_deliveries` devuelve por MCP el listado resumido, con los pendientes y fallidos primero. Cada entrada devuelve una referencia `hoard://dorian/comparison/…` que abre la ficha y enfoca el recibo exacto. La misma dirección se puede copiar desde el recibo.
 
 Desde un recuerdo confirmado citado en la conversación, **Comparar esta respuesta** abre la ficha con ese turno como variante A. El envío posterior usa el mismo contrato `compare_style_pair`.
 

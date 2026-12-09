@@ -84,6 +84,7 @@
       {"uri": "hoard://dorian/persona/{id}", "path": "/#/persona/{id}"},
       {"uri": "hoard://dorian/person/{id}", "path": "/#/person/{id}"},
       {"uri": "hoard://dorian/card/{id}", "path": "/#/card/{id}"},
+      {"uri": "hoard://dorian/comparison/{id}", "path": "/#/comparison/{id}"},
       {"uri": "hoard://dorian/conversation/{id}", "path": "/#/conversation/{id}"},
       {"uri": "hoard://dorian/turn/{id}", "path": "/#/turn/{id}"},
       {"uri": "hoard://dorian/trial/{id}", "path": "/#/trial/{id}"},

@@ -180,9 +180,13 @@ export function Reflection({
     setHistoryTurn(null);
   }, [historyTurn]);
   const dialogueTarget = target?.kind === "conversation" || target?.kind === "turn";
-  const targetSection = target?.kind === "card" ? "memories"
+  const comparisonTarget = target?.kind === "comparison" ? target : null;
+  const receiptSeparator = comparisonTarget?.id.lastIndexOf(".") ?? -1;
+  const cardId = target?.kind === "card" ? target.id
+    : receiptSeparator > 0 ? comparisonTarget?.id.slice(0, receiptSeparator) : undefined;
+  const targetSection = target?.kind === "card" || comparisonTarget ? "memories"
     : dialogueTarget ? "conversation" : target ? "portrait" : null;
-  const targetCard = target?.kind === "card" ? data?.cards.find((card) => card.id === target.id) : undefined;
+  const targetCard = cardId ? data?.cards.find((card) => card.id === cardId) : undefined;
   const confirmedCards = useMemo(() => new Set(data?.cards.filter((card) => card.state === "confirmed").map((card) => card.id)), [data?.cards]);
   const targetConversation = dialogueTarget && data?.profile.consent
     ? data.conversations.find((conversation) => target.kind === "turn"
@@ -216,7 +220,7 @@ export function Reflection({
     setQuestion(t("¿Qué recuerdo recoge esta ficha?", "What memory does this card capture?"));
   }
   const arrival = useFamilyArrival(
-    target && data && found && section === targetSection
+    target && !comparisonTarget && data && found && section === targetSection
       && (!targetTurn || selected?.id === targetConversation?.id) ? target : null,
     targetCard ? "reflection-card-" + targetCard.id
       : targetTurn ? "reflection-turn-" + targetTurn.id
@@ -772,6 +776,7 @@ export function Reflection({
               targetCardId={targetCard?.id}
               returnTurnId={targetCard ? target?.fromTurnId : undefined}
               comparisonTurnId={targetCard && target?.compareFromTurn ? target.fromTurnId : undefined}
+              comparisonTarget={comparisonTarget}
               clearTarget={clearTarget}
               api={api}
               busy={busy}
@@ -936,6 +941,7 @@ function Memories({
   targetCardId,
   returnTurnId,
   comparisonTurnId,
+  comparisonTarget,
   clearTarget,
   api,
   busy,
@@ -947,6 +953,7 @@ function Memories({
   targetCardId?: string;
   returnTurnId?: string;
   comparisonTurnId?: string;
+  comparisonTarget: LinkedItem | null;
   clearTarget: () => void;
   api: API;
   busy: boolean;
@@ -1434,8 +1441,11 @@ function Memories({
                   {t("Conversar sobre esta ficha", "Discuss this memory")}
                 </button>
                 <FileFamilyItem api={api} id={c.id} kind="card" />
-                <CardComparisons api={api} cardId={c.id} initialReplyId={c.id === targetCardId ? comparisonTurnId : undefined} />
               </>
+            )}
+            {(c.state === "confirmed" || (c.id === targetCardId && comparisonTarget)) && (
+              <CardComparisons api={api} cardId={c.id} initialReplyId={c.id === targetCardId ? comparisonTurnId : undefined}
+                target={c.id === targetCardId ? comparisonTarget : null} historyOnly={c.state !== "confirmed"} />
             )}
             {!!c.supporting_claims?.length && (
               <a className="text-button" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>

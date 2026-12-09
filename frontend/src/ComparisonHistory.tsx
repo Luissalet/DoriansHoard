@@ -75,7 +75,10 @@ export function ComparisonHistory({ api }: { api: API }) {
                 <li key={item.id}>
                   <h3>{item.card_title}</h3>
                   <p>{item.title} · {t(...states[item.receipt.status])}</p>
-                  <a className="text-button" href={"#/card/" + encodeURIComponent(item.card_id)}>{t("Abrir ficha", "Open card")}</a>
+                  <div className="family-source-actions">
+                    <a className="text-button" href={"#/comparison/" + encodeURIComponent(item.id)}>{t("Abrir recibo", "Open receipt")}</a>
+                    <a className="text-button" href={"#/card/" + encodeURIComponent(item.card_id)}>{t("Abrir ficha", "Open card")}</a>
+                  </div>
                 </li>
               ))}
             </ul>

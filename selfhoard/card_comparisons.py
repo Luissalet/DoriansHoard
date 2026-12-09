@@ -140,6 +140,7 @@ def outgoing_delivery(row):
     payload = envelope['payload']
     keys = ('prompt',) if row['operation'] == 'compare_style_pair' else ('cases', 'success')
     return {
+        'id': comparison_id(row['card_id'], row['operation'], '', row['request_id']),
         'operation': row['operation'], 'receipt': json.loads(row['receipt']), 'variants': payload['variants'],
         'configuration': {'project': envelope['project'], **{key: payload[key] for key in keys}},
     }
@@ -164,8 +165,10 @@ def list_comparison_deliveries(archive):
     deliveries = []
     for row in rows:
         receipt = json.loads(row['receipt'])
+        delivery_id = comparison_id(row['card_id'], row['operation'], row['origin'], row['request_id'])
         deliveries.append({
-            'id': comparison_id(row['card_id'], row['operation'], row['origin'], row['request_id']),
+            'id': delivery_id,
+            'ref': reference('comparison', delivery_id, revision(receipt)),
             'card_id': row['card_id'],
             'card_title': row['title'],
             'operation': row['operation'],
@@ -178,16 +181,21 @@ def material(archive, card_id):
     with archive.connect() as db:
         row = card_row(db, card_id)
         deliveries = [
-            {'operation': entry['operation'], 'receipt': json.loads(entry['receipt'])}
+            {
+                'id': comparison_id(card_id, entry['operation'], entry['origin'], entry['request_id']),
+                'operation': entry['operation'],
+                'receipt': json.loads(entry['receipt']),
+            }
             for entry in db.execute("""
-                SELECT operation, receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC
+                SELECT operation, origin, request_id, receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         ]
         attached = [entry['receipt']['details']['comparison']['file'] for entry in deliveries]
         deliveries.extend(
             outgoing_delivery(entry)
             for entry in db.execute("""
-                SELECT operation, receipt, envelope FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
+                SELECT card_id, operation, request_id, receipt, envelope
+                FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         )
         for delivery in deliveries:
