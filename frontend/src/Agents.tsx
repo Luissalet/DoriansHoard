@@ -13,6 +13,7 @@ import {
 import { API, Source, useText } from "./shared";
 import { refreshOpenViews } from "./copilot-context";
 import { FamilySources } from "./FamilySources";
+import { FamilyText } from "./Family";
 
 type Grant = {
   id: string;
@@ -82,6 +83,8 @@ const scopeCopy: [string, string, string, string, string][] = [
   ],
 ];
 
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 export function Agents({
   api,
   busy,
@@ -101,6 +104,7 @@ export function Agents({
     [deleting, setDeleting] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [filed, setFiled] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState("");
   const refresh = async () => {
     setHub(await api<Hub>("/agents"));
     setLoadError(false);
@@ -166,6 +170,11 @@ export function Agents({
       inference: t("Inferencia de una IA", "AI inference"),
       update: t("Novedad de una IA", "AI update"),
     })[kind] || kind;
+  const matches = fold(query.trim());
+  const reports = hub?.updates.filter((report) =>
+    (filter === "all" || report.state === filter) &&
+    (!matches || fold([report.title, report.text, report.agent_name, report.source_reference].join("\n")).includes(matches)),
+  ) ?? [];
   return (
     <div className="agents-page">
       <div className="section-heading">
@@ -184,15 +193,17 @@ export function Agents({
       {loadError && (
         <p role="alert">
           {t(
-            "No se pudo actualizar la bandeja. Pulsa Actualizar para volver a intentarlo.",
-            "Could not refresh the inbox. Press Refresh to try again.",
+            "No se ha podido actualizar la bandeja.",
+            "Could not refresh the inbox.",
           )}
         </p>
       )}
       {!hub ? (
-        <button onClick={() => act(refresh)}>
-          {t("Cargar controles", "Load controls")}
-        </button>
+        loadError ? (
+          <button onClick={() => act(refresh)} className="secondary">
+            {t("Reintentar", "Retry")}
+          </button>
+        ) : <p role="status">{t("Cargando la bandeja…", "Loading the inbox…")}</p>
       ) : (
         <>
           <section className="agent-access" aria-labelledby="access-heading">
@@ -246,43 +257,45 @@ export function Agents({
                   "Accepting makes a report available to other authorized AI. It keeps its author and category; it does not become your own statement.",
                 )}
               </p>
+              <label className="inbox-search">
+                {t("Buscar en la bandeja", "Search the inbox")}
+                <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </label>
               <div
                 className="filters"
                 aria-label={t("Estado de novedades", "Update status")}
               >
-                {["pending", "accepted", "rejected"].map((state) => (
+                {["pending", "accepted", "rejected", "all"].map((state) => (
                   <button
                     key={state}
                     aria-pressed={filter === state}
                     className={filter === state ? "active" : ""}
                     onClick={() => setFilter(state)}
                   >
-                    {stateLabel(state)}
+                    {state === "all" ? t("Todas", "All") : stateLabel(state)}
                   </button>
                 ))}
               </div>
-              {hub.updates.filter((u) => u.state === filter).length === 0 ? (
+              {reports.length === 0 ? (
                 <div className="agent-empty">
                   <Cable size={28} />
                   <h3>
-                    {filter === "pending"
+                    {matches ? t("Sin aportaciones que coincidan", "No matching reports") : filter === "pending"
                       ? t("Todo al día", "All caught up")
                       : t(
                           "Todavía no hay aportaciones aquí",
                           "No reports here yet",
                         )}
                   </h3>
-                  <p>
+                  {!matches && <p>
                     {t(
                       "Cuando una IA conectada aporte algo sobre ti, aparecerá aquí con su procedencia.",
                       "When a connected AI contributes knowledge about you, it will appear here with its origin.",
                     )}
-                  </p>
+                  </p>}
                 </div>
               ) : (
-                hub.updates
-                  .filter((u) => u.state === filter)
-                  .map((u) => (
+                reports.map((u) => (
                     <article className="agent-update" key={u.id}>
                       <div className="agent-meta">
                         <span>{u.agent_name}</span>
@@ -299,7 +312,7 @@ export function Agents({
                       <p className="agent-original">{u.text}</p>
                       <details>
                         <summary>{t("Ver procedencia", "View origin")}</summary>
-                        <p className="agent-original">{u.source_reference}</p>
+                        <p className="agent-original"><FamilyText text={u.source_reference} /></p>
                       </details>
                       <div className="agent-actions">
                         {u.state === "pending" && (
@@ -337,7 +350,7 @@ export function Agents({
                           </button>
                         )}
                         {filed[u.id] ? (
-                          <a href={`#/source/${encodeURIComponent(filed[u.id])}`}>
+                          <a className="text-button" href={`#/source/${encodeURIComponent(filed[u.id])}`}>
                             {t("Abrir fuente guardada", "Open saved source")}
                           </a>
                         ) : (

@@ -53,3 +53,13 @@
   align-items: center;
   margin-top: 8px;
 }
+
+.inbox-search {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 6px;
+}
+
+.agent-inbox .filters {
+  flex-wrap: wrap;
+}

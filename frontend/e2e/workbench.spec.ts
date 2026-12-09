@@ -55,3 +55,25 @@ test("files an MCP report as a source and opens it directly", async ({ page }) =
   await report.getByRole("button", { name: "Guardar en el archivo" }).click();
   await expect(saved).toHaveAttribute("href", "#/source/" + id);
 });
+
+test("finds reports by provenance on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/agents", async (route) => route.fulfill({ json: {
+    enabled: false, grants: [], audit: [], updates: [{
+      id: "synthetic-report", title: "Synthetic dispatch", text: "A synthetic event.", kind: "update",
+      source_reference: "hoard://fixture/note/arrival", agent_name: "Ágata", state: "accepted",
+      created_at: "2040-01-03T00:00:00Z",
+    }],
+  } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Conexiones IA", exact: true }).click();
+  await page.getByRole("button", { name: "Todas", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Buscar en la bandeja" });
+  await search.fill("agata");
+  await expect(page.getByRole("heading", { name: "Synthetic dispatch" })).toBeVisible();
+  await search.fill("fixture/note");
+  await expect(page.getByRole("heading", { name: "Synthetic dispatch" })).toBeVisible();
+  await search.fill("unknown");
+  await expect(page.getByRole("heading", { name: "Sin aportaciones que coincidan" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
