@@ -81,6 +81,31 @@ def test_imports_saved_meeting_minutes_without_generating_them(tmp_path, monkeyp
     assert calls == [('talos', 'minutes_get', {'minutes_id': 'synthetic', 'generate': False})]
 
 
+def test_sends_the_literal_claim_to_its_original_link_as_a_highlight(tmp_path, monkeypatch):
+    seen = []
+
+    def call(app, tool, args, **options):
+        seen.append((app, tool, args))
+        return {'ok': True, 'result': {'id': 'synthetic-highlight'}}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        source = client.post('/api/family-sources', json={
+            'uri': 'hoard://links/document/article-origin#p-3', 'snippet': 'The exact original quotation.',
+        }).json()
+        claim = client.post('/api/claims', json={
+            'source_id': source['id'], 'quote': 'The exact original quotation.',
+            'text': 'A separate interpretation.', 'kind': 'inference',
+        }).json()
+        result = client.post('/api/claims/' + claim['id'] + '/family-highlight', json={}).json()
+        assert result == {'ok': True, 'uri': 'hoard://links/highlight/synthetic-highlight'}
+    assert seen == [('links', 'add_highlight', {
+        'id': 'origin', 'text': 'The exact original quotation.', 'note': 'hoard://dorian/claim/' + claim['id'],
+    })]
+
+
 def test_files_the_literal_quote_with_a_link_back(tmp_path, monkeypatch):
     sent = []
 

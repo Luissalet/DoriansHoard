@@ -1098,6 +1098,9 @@ function ClaimDetail({
         </button>
       )}
       <FileFamilyQuote key={claim.id} api={api} claimId={claim.id} />
+      {["attributed", "assistant"].includes(source.kind)
+        && /^hoard:\/\/links\/(link|document)\//.test(source.text.trimEnd().split("\n").at(-1)?.trim() ?? "")
+        && <FileFamilyQuote key={claim.id + "-highlight"} api={api} claimId={claim.id} highlight />}
       <dl>
         <dt>{t("Fuente", "Source")}</dt>
         <dd>{source.title}</dd>

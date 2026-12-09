@@ -15,9 +15,9 @@ type Reference = {
   snippet: string;
 };
 type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
-export function FileFamilyQuote({ api, claimId }: { api: API; claimId: string }) {
+export function FileFamilyQuote({ api, claimId, highlight = false }: { api: API; claimId: string; highlight?: boolean }) {
   const t = useText();
-  const [document, setDocument] = useState("");
+  const [destination, setDestination] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -25,24 +25,31 @@ export function FileFamilyQuote({ api, claimId }: { api: API; claimId: string })
     setPending(true);
     setMessage("");
     try {
-      if (document) {
-        await openFamilyItem(api, document);
+      if (destination) {
+        await openFamilyItem(api, destination);
       } else {
+        const action = highlight ? "family-highlight" : "family-copy";
         const result = await api<{ ok: boolean; uri?: string; reason?: string }>(
-          "/claims/" + encodeURIComponent(claimId) + "/family-copy", {},
+          "/claims/" + encodeURIComponent(claimId) + "/" + action, {},
         );
         if (result.reason === "demo") {
-          setMessage(t("Abre el archivo personal para archivar la cita.", "Open the personal archive to file the quote."));
+          setMessage(t("Abre el archivo personal para enviar la cita.", "Open the personal archive to send the quote."));
           return;
         }
         if (!result.ok || !result.uri) throw Error("not_filed");
-        setDocument(result.uri);
-        setMessage(t("Cita archivada.", "Quote filed."));
+        setDestination(result.uri);
+        setMessage(highlight
+          ? t("Subrayado guardado.", "Highlight saved.")
+          : t("Cita archivada.", "Quote filed."));
       }
     } catch {
-      setMessage(document
-        ? t("No se ha podido abrir el documento.", "Could not open the document.")
-        : t("No se ha podido archivar la cita. Vuelve a intentarlo.", "Could not file the quote. Try again."));
+      if (destination) {
+        setMessage(t("No se ha podido abrir el elemento.", "Could not open the item."));
+      } else {
+        setMessage(highlight
+          ? t("No se ha podido subrayar la cita en el original.", "Could not highlight the quote in the original.")
+          : t("No se ha podido archivar la cita. Vuelve a intentarlo.", "Could not file the quote. Try again."));
+      }
     } finally {
       setPending(false);
     }
@@ -51,9 +58,9 @@ export function FileFamilyQuote({ api, claimId }: { api: API; claimId: string })
   return (
     <div className="family-source-actions">
       <button type="button" className="secondary small" disabled={pending} onClick={fileOrOpen}>
-        {pending ? t("En curso…", "Working…") : document
-          ? t("Abrir documento en Kafka", "Open document in Kafka")
-          : t("Archivar cita en Kafka", "File quote in Kafka")}
+        {pending ? t("En curso…", "Working…") : highlight
+          ? destination ? t("Abrir subrayado en Links", "Open highlight in Links") : t("Subrayar en Links", "Highlight in Links")
+          : destination ? t("Abrir documento en Kafka", "Open document in Kafka") : t("Archivar cita en Kafka", "File quote in Kafka")}
       </button>
       {message && <span role="status">{message}</span>}
     </div>

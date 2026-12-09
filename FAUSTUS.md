@@ -25,3 +25,5 @@ El propietario puede publicar una referencia de familia en la memoria central. E
 La interfaz del archivo permite programar la revisión de una fuente mediante el servicio de plazos de la familia. El plazo enlaza con la fuente por dirección y se actualiza con una clave estable de origen.
 
 El detalle de una afirmación puede enviar la cita literal y su dirección al servicio de archivo de Kafka. La copia se abre por su dirección de documento.
+
+Para una afirmación que parte de un enlace de Links, la interfaz permite guardar y abrir el subrayado en el original con la dirección de la afirmación como procedencia.
