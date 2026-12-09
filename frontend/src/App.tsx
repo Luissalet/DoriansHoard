@@ -38,7 +38,8 @@ import { Agents } from "./Agents";
 import { Reflection } from "./Reflection";
 import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
-import { linkedItem } from "./open-uri";
+import { itemPages, linkedItem, LinkedItem } from "./open-uri";
+import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -84,6 +85,7 @@ function Workspace({
       null,
     );
   const detailRef = useRef<HTMLElement>(null);
+  const [linked, setLinked] = useState<LinkedItem | null>(null);
   const api: API = async (path, data, method) => {
     let response: Response;
     try {
@@ -130,6 +132,7 @@ function Workspace({
   useEffect(() => {
     let live = true;
     setReady(false);
+    setLinked(null);
     setSelected(null);
     setSourceId(null);
     setResult(null);
@@ -167,14 +170,13 @@ function Workspace({
     [space, ready],
   );
   const navigate = (p: Page) => {
+    setLinked(null);
     setPage(p);
     setAdding(false);
     setSelected(null);
     setSourceId(null);
     setNotice("");
   };
-  // Open by URI: #/claim/<id> or #/source/<id> selects that item once the archive is in. Only an item of the
-  // archive already loaded for this space is selected; the address is then removed, and nothing is requested for it.
   const archiveRef = useRef(archive);
   archiveRef.current = archive;
   useEffect(() => {
@@ -182,48 +184,41 @@ function Workspace({
     const openLinked = () => {
       const target = linkedItem(window.location.hash);
       if (!target) return;
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search,
-      );
-      const { claims, sources } = archiveRef.current;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      const event = target.kind === "review"
+        ? archiveRef.current.events.find((entry) => entry.id === target.id)
+        : undefined;
+      setPage(itemPages[target.kind]);
+      setLinked(target);
       setAdding(false);
+      setFilter("all");
+      setQuery("");
+      setResult(null);
+      setNotice("");
       setError("");
-      if (target.kind === "claim" && claims.some((c) => c.id === target.id)) {
-        setPage("archive");
-        setFilter("all");
-        setResult(null);
-        setSourceId(null);
-        setSelected(target.id);
-        setNotice("");
-      } else if (
-        target.kind === "source" &&
-        sources.some((s) => s.id === target.id)
-      ) {
-        setPage("sources");
-        setSelected(null);
-        setSourceId(target.id);
-        setNotice("");
-      } else {
-        setPage(target.kind === "claim" ? "archive" : "sources");
-        setSelected(null);
-        setSourceId(null);
-        setNotice(
-          t(
-            "Ese elemento no está en este archivo.",
-            "That item is not in this archive.",
-          ),
-        );
-      }
+      setSourceId(target.kind === "source" ? target.id : null);
+      setSelected(target.kind === "claim" ? target.id : (event?.claim_id ?? null));
     };
     openLinked();
     window.addEventListener("hashchange", openLinked);
     return () => window.removeEventListener("hashchange", openLinked);
   }, [ready]);
   const claim = archive.claims.find((c) => c.id === selected);
-  const source = archive.sources.find(
-    (s) => s.id === (sourceId ?? claim?.source_id),
+  const source = archive.sources.find((s) => s.id === (sourceId ?? claim?.source_id));
+  const ownerArchiveTarget = linked && ["claim", "source", "review", "subject"].includes(linked.kind);
+  const review = linked?.kind === "review" && archive.events.find((event) => event.id === linked.id);
+  const otherSubject = linked?.kind === "subject" && linked.id === "other"
+    && archive.claims.some((entry) => entry.subject === "other");
+  const missing = ownerArchiveTarget && (
+    linked.kind === "source" ? !source : linked.kind === "subject" ? !otherSubject
+    : !claim || !source || (linked.kind === "review" && !review)
+  );
+  const arrival = useFamilyArrival(
+    ownerArchiveTarget && !missing ? linked : null,
+    linked?.kind === "source" ? "source-detail" : review ? "review-" + review.id
+      : otherSubject ? "archive-subject" : "evidence-panel",
+    linked?.kind === "source" ? (source?.title ?? "") : review ? t("Revisión", "Review")
+      : otherSubject ? t("Atribuido a otras personas", "Attributed to others") : (claim?.text.slice(0, 100) ?? ""),
   );
   const confirmed = archive.claims.filter(
     (c) =>
@@ -239,10 +234,10 @@ function Workspace({
     ? result.matches
     : archive.claims.filter(
         (c) =>
-          filter === "all" ||
+          (!otherSubject || c.subject === "other") && (filter === "all" ||
           (filter === "inference"
             ? c.kind === "inference"
-            : c.state === filter),
+            : c.state === filter)),
       );
   const navItems: [Page, typeof ArchiveIcon, string][] = [
     ["reflection", MessageCircle, t("El reflejo", "The reflection")],
@@ -258,6 +253,7 @@ function Workspace({
       ? "auto"
       : "smooth";
   const pick = (id: string) => {
+    if (!otherSubject) setLinked(null);
     setSelected(id);
     setSourceId(null);
     setTimeout(() => {
@@ -271,6 +267,7 @@ function Workspace({
   };
   const returnToClaim = () => {
     const id = selected;
+    setLinked(null);
     setSelected(null);
     requestAnimationFrame(() => {
       const row = document.getElementById("claim-" + id);
@@ -379,6 +376,7 @@ function Workspace({
             <button
               className="primary small"
               onClick={() => {
+                setLinked(null);
                 setPage("sources");
                 setAdding(true);
                 setSourceId(null);
@@ -390,7 +388,10 @@ function Workspace({
             </button>
           </div>
         </header>
-        <main id="main">
+        <main id="main" data-private="">
+          {arrival}
+          {missing && <MissingFamilyItem back={() => navigate(page)} />}
+          {otherSubject && <h2 id="archive-subject" tabIndex={-1}>{t("Atribuido a otras personas", "Attributed to others")}</h2>}
           {space === "demo" && (
             <div className="demo-banner">
               <FlaskConical size={17} />
@@ -674,6 +675,7 @@ function Workspace({
                         </button>
                         <ClaimDetail
                           claim={claim}
+                          reviewId={review ? review.id : undefined}
                           source={source}
                           archive={archive}
                           api={api}
@@ -768,6 +770,7 @@ function Workspace({
                               }
                               key={s.id}
                               onClick={() => {
+                                setLinked(null);
                                 setSourceId(s.id);
                                 setSelected(null);
                               }}
@@ -793,14 +796,14 @@ function Workspace({
                           busy={busy}
                           act={act}
                           refresh={refresh}
-                          removed={() => setSourceId(null)}
+                          removed={() => navigate("sources")}
                         />
                       )}
                     </div>
                   )}
                 </>
               )}
-              {page === "lab" && <Lab key={space} api={api} busy={busy} act={act} />}
+              {page === "lab" && <Lab key={space} api={api} busy={busy} act={act} target={linked} clearTarget={() => setLinked(null)} /> }
               {page === "reflection" && (
                 <Reflection
                   key={space}
@@ -808,6 +811,8 @@ function Workspace({
                   busy={busy}
                   act={act}
                   refreshArchive={refresh}
+                  target={linked}
+                  clearTarget={() => setLinked(null)}
                 />
               )}
               {page === "neuro" && <Neuro />}
@@ -983,13 +988,14 @@ type Actions = {
 };
 function ClaimDetail({
   claim,
+  reviewId,
   source,
   archive,
   api,
   busy,
   act,
   refresh,
-}: Actions & { claim: Claim; source: Source; archive: Archive }) {
+}: Actions & { claim: Claim; reviewId?: string; source: Source; archive: Archive }) {
   const t = useText(),
     [correcting, setCorrecting] = useState(false),
     [reason, setReason] = useState("");
@@ -1005,9 +1011,10 @@ function ClaimDetail({
   return (
     <>
       <Status state={claim.state} />
-      <p className="detail-text">{claim.text}</p>
+      <p className="detail-text"><FamilyText text={claim.text} /></p>
+      <CopyFamilyAddress key={claim.id} kind="claim" id={claim.id} />
       <h3>{t("Cita original", "Original quote")}</h3>
-      <blockquote>{claim.quote}</blockquote>
+      <blockquote><FamilyText text={claim.quote} /></blockquote>
       <dl>
         <dt>{t("Fuente", "Source")}</dt>
         <dd>{source.title}</dd>
@@ -1110,7 +1117,7 @@ function ClaimDetail({
         {archive.events
           .filter((e) => e.claim_id === claim.id)
           .map((e) => (
-            <p key={e.id}>
+            <p key={e.id} id={"review-" + e.id} tabIndex={reviewId === e.id ? -1 : undefined}>
               <span>
                 {e.created_at.slice(0, 10)} ·{" "}
                 {e.action === "dependency_invalidated"
@@ -1123,7 +1130,7 @@ function ClaimDetail({
                         ? t("Rechazada", "Rejected")
                         : e.action}
               </span>
-              {e.reason && <span>{e.reason}</span>}
+              {e.reason && <span><FamilyText text={e.reason} /></span>}
             </p>
           ))}
       </details>
@@ -1296,12 +1303,13 @@ function SourceDetail({
     ),
   );
   return (
-    <section className="source-detail">
-      <h2>{source.title}</h2>
+    <section className="source-detail" id="source-detail" tabIndex={-1} aria-labelledby="source-title">
+      <h2 id="source-title">{source.title}</h2>
+      <CopyFamilyAddress kind="source" id={source.id} />
       <p className="muted">
         {source.author} · {t(...kindLabels[source.kind])}
       </p>
-      <pre className="source-original">{source.text}</pre>
+      <pre className="source-original" data-hoard-links="on"><FamilyText text={source.text} /></pre>
       <form
         onSubmit={(e) => {
           e.preventDefault();

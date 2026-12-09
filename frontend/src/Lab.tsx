@@ -1,3 +1,5 @@
+import { CopyFamilyAddress, MissingFamilyItem, useFamilyArrival } from "./Family";
+import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useState } from "react";
 import {
   Leaf,
@@ -17,10 +19,20 @@ type LabProps = {
   api: API;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
+  target: LinkedItem | null;
+  clearTarget: () => void;
 };
 export function Lab(props: LabProps) {
   const t = useText();
   const [mode, setMode] = useState<"decisions" | "manual">("decisions");
+  const activeMode = props.target ? (props.target.kind === "trial" ? "manual" : "decisions") : mode;
+  useEffect(() => {
+    if (props.target) setMode(props.target.kind === "trial" ? "manual" : "decisions");
+  }, [props.target]);
+  const changeMode = (next: typeof mode) => {
+    props.clearTarget();
+    setMode(next);
+  };
   return (
     <>
       <nav
@@ -28,21 +40,21 @@ export function Lab(props: LabProps) {
         aria-label={t("Modo del laboratorio", "Laboratory mode")}
       >
         <button
-          aria-pressed={mode === "decisions"}
-          onClick={() => setMode("decisions")}
+          aria-pressed={activeMode === "decisions"}
+          onClick={() => changeMode("decisions")}
           disabled={props.busy}
         >
           {t("Tus decisiones", "Your decisions")}
         </button>
         <button
-          aria-pressed={mode === "manual"}
-          onClick={() => setMode("manual")}
+          aria-pressed={activeMode === "manual"}
+          onClick={() => changeMode("manual")}
           disabled={props.busy}
         >
           {t("Demostración manual", "Manual demonstration")}
         </button>
       </nav>
-      {mode === "decisions" ? (
+      {activeMode === "decisions" ? (
         <Decisions {...props} />
       ) : (
         <ManualLab {...props} />
@@ -83,11 +95,9 @@ function ManualLab({
   api,
   busy,
   act,
-}: {
-  api: API;
-  busy: boolean;
-  act: (fn: () => Promise<void>) => Promise<void>;
-}) {
+  target,
+  clearTarget,
+}: LabProps) {
   const t = useText(),
     lang = useContext(Locale),
     [scenarios, setScenarios] = useState<Scenario[]>([]),
@@ -104,12 +114,36 @@ function ManualLab({
     [historyOffset, setHistoryOffset] = useState(0),
     [historyFilter, setHistoryFilter] = useState('all'),
     [clearing, setClearing] = useState(false);
+  const [missingTrial, setMissingTrial] = useState<string>();
   useEffect(() => {
     act(async () => {
       setScenarios(await api("/lab/scenarios"));
       setHistory(await api("/lab/trials"));
     });
   }, []);
+  useEffect(() => {
+    if (target?.kind !== "trial") return;
+    let active = true;
+    setMissingTrial(undefined);
+    void act(async () => {
+      try {
+        const loaded = await api<Trial>("/lab/trials/" + encodeURIComponent(target.id));
+        if (active) setTrial(loaded);
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof Error && error.message === "not_found") {
+          setTrial(null);
+          setMissingTrial(target.id);
+        } else {
+          throw error;
+        }
+      }
+    });
+    return () => { active = false; };
+  }, [target]);
+  const arrival = useFamilyArrival(
+    trial && target?.id === trial.id ? target : null, "manual-trial", trial?.scenario.title[lang] ?? "",
+  );
   const scenario =
     trial?.scenario ?? scenarios.find((s) => s.id === scenarioId);
   const options = scenario?.options ?? [];
@@ -136,6 +170,11 @@ function ManualLab({
         : t("Ninguna opción", "None of these"));
   return (
     <>
+      {arrival}
+      {target && missingTrial === target.id && <MissingFamilyItem back={() => {
+        setTrial(null);
+        clearTarget();
+      }} />}
       <div className="page-heading">
         <h1>
           {t("Pon las decisiones", "Put decisions")}
@@ -162,7 +201,7 @@ function ManualLab({
         </div>
       </div>
       <div className="lab-grid">
-        <section className="arena-section">
+        <section className="arena-section" id="manual-trial" tabIndex={-1}>
           <div className="section-line">
             <h2>
               {scenario?.title[lang] ??
@@ -249,6 +288,7 @@ function ManualLab({
               <span>{t("Agente demo", "Demo agent")}</span>
             </div>
           </div>
+          {trial && <CopyFamilyAddress key={trial.id} kind="trial" id={trial.id} />}
           {!trial ? (
             <div className="arena-bottom">
               <p>
@@ -349,7 +389,7 @@ function ManualLab({
                   "This is the result of a scoring rule, not a measure of personal fidelity.",
                 )}
               </p>
-              <button className="primary" onClick={() => setTrial(null)}>
+              <button className="primary" onClick={() => { clearTarget(); setTrial(null); }}>
                 <RotateCcw size={16} />
                 {t("Probar otro contexto", "Try another context")}
               </button>
@@ -497,7 +537,7 @@ function ManualLab({
           <p role="status" className="small-note">{filteredHistory.length ? `${pageOffset + 1}–${Math.min(pageOffset + 8, filteredHistory.length)} / ${filteredHistory.length}` : t('No hay pruebas con este filtro.', 'No trials match this filter.')}</p>
         </div>}
         {filteredHistory.slice(pageOffset, pageOffset + 8).map((h) => (
-          <button className="trial-row" key={h.id} onClick={() => setTrial(h)}>
+          <button className="trial-row" key={h.id} onClick={() => { clearTarget(); setTrial(h); }}>
             <span>
               {h.scenario.title[lang]}
               <small>

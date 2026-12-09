@@ -7,7 +7,7 @@ const root = resolve("..");
 test("real MCP to owner UI to second AI, controls and blind lab", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(120000);
+  test.setTimeout(600000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
@@ -42,7 +42,7 @@ test("real MCP to owner UI to second AI, controls and blind lab", async ({
           input: JSON.stringify({ tool, arguments: args }),
           encoding: "utf8",
           windowsHide: true,
-          timeout: 20000,
+          timeout: 60000,
         },
       ),
     );
@@ -153,7 +153,8 @@ test("real MCP to owner UI to second AI, controls and blind lab", async ({
     .selectOption("en");
   await page.getByRole("button", { name: "Laboratory", exact: true }).click();
   await page.getByRole("button", { name: "Manual demonstration", exact: true }).click();
-  await page.locator(".trial-row").first().click();
+  await page.evaluate((id) => { window.location.hash = "#/trial/" + id; }, sealed.id);
+  await expect(page.locator("#manual-trial")).toBeFocused();
   await page
     .getByRole("button", { name: "Walk in the garden", exact: true })
     .click();

@@ -1,8 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
-const review = resolve("..", ".impeccable", "review");
-mkdirSync(review, { recursive: true });
 
 test("personal archive lifecycle and both languages", async ({ page }) => {
   const faults: string[] = [];
@@ -88,7 +84,7 @@ test("personal archive lifecycle and both languages", async ({ page }) => {
 
 test("blind activity demo and review captures on desktop and mobile", async ({
   page,
-}) => {
+}, testInfo) => {
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/");
@@ -102,7 +98,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
     .click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: resolve(review, "desktop.png"),
+    path: testInfo.outputPath("desktop.png"),
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -119,7 +115,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
   await expect(page.locator(".evidence-panel")).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: resolve(review, "mobile.png"),
+    path: testInfo.outputPath("mobile.png"),
     fullPage: true,
   });
   expect(
@@ -128,6 +124,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "Laboratory", exact: true }).click();
+  await page.getByRole("button", { name: "Manual demonstration", exact: true }).click();
   await page.getByRole("button", { name: "Start blind comparison" }).click();
   await expect(
     page.getByText("Prediction saved and hidden", { exact: true }),
@@ -142,7 +139,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
   await expect(page.locator(".agent-studio")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: resolve(review, "lab-mobile.png"),
+    path: testInfo.outputPath("lab-mobile.png"),
     fullPage: true,
   });
   expect(
@@ -156,7 +153,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
     .selectOption("es");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: resolve(review, "lab-desktop.png"),
+    path: testInfo.outputPath("lab-desktop.png"),
     fullPage: true,
   });
   await page.getByRole("button", { name: "Neurociencia", exact: true }).click();
@@ -166,7 +163,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: resolve(review, "neuro-desktop.png"),
+    path: testInfo.outputPath("neuro-desktop.png"),
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -175,7 +172,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
     .selectOption("en");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: resolve(review, "neuro-mobile.png"),
+    path: testInfo.outputPath("neuro-mobile.png"),
     fullPage: true,
   });
   expect(
@@ -196,6 +193,7 @@ test("history displays the saved policy rather than current draft", async ({
     .getByRole("combobox", { name: "Language / Idioma" })
     .selectOption("en");
   await page.getByRole("button", { name: "Laboratory", exact: true }).click();
+  await page.getByRole("button", { name: "Manual demonstration", exact: true }).click();
   await page
     .getByRole("combobox", { name: "Scenario", exact: true })
     .selectOption("learning");

@@ -1,19 +1,26 @@
-// Open by URI: the Hub opens a claim or a source of the archive at `#/claim/<id>` or `#/source/<id>`
-// (`x-family.open` in faustus-plugin.json). The address only selects an item the archive already loaded for its
-// owner; nothing is fetched, sent or asked for it.
-export type LinkedItem = { kind: "claim" | "source"; id: string };
+// These kinds are declared in the manifest and open inside the current owner workspace.
+export const itemPages = {
+  claim: "archive", source: "sources", review: "archive", subject: "archive",
+  persona: "reflection", person: "reflection", card: "reflection", conversation: "reflection",
+  trial: "lab", "decision-example": "lab", "decision-trial": "lab",
+} as const;
 
-const ADDRESS = /^#\/(claim|source)\/([^/?#]{1,200})$/;
+export type ItemKind = keyof typeof itemPages;
+export type LinkedItem = { kind: ItemKind; id: string };
 
 export function linkedItem(hash: string | null | undefined): LinkedItem | null {
-  const match = ADDRESS.exec(String(hash ?? ""));
-  if (!match) return null;
+  const match = /^#\/([a-z-]+)\/([^/?#]{1,200})$/.exec(String(hash ?? ""));
+  if (!match || !Object.hasOwn(itemPages, match[1])) return null;
   let id: string;
   try {
     id = decodeURIComponent(match[2]);
   } catch {
     return null;
   }
-  if (!id || id === "." || id === ".." || /[\s/\\]/.test(id)) return null;
-  return { kind: match[1] as LinkedItem["kind"], id };
+  if (id === "." || id === ".." || /[\x00-\x1f\x7f/\\]/.test(id) || !id.trim()) return null;
+  return { kind: match[1] as ItemKind, id };
+}
+
+export function familyUri(kind: ItemKind, id: string): string {
+  return `hoard://dorian/${kind}/${encodeURIComponent(id)}`;
 }

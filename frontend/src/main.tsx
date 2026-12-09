@@ -6,6 +6,8 @@ import "./style.css";
 import "./reflection.css";
 import { installCopilot } from "./copilot-context";
 installCopilot();
+const uriLinksScript = "/api/family/uri-links.js";
+void import(/* @vite-ignore */ uriLinksScript);
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

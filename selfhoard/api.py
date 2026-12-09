@@ -1,3 +1,5 @@
+from base64 import b64encode
+from hashlib import sha256
 from pathlib import Path
 import secrets
 from fastapi import FastAPI, Request, Query
@@ -15,7 +17,14 @@ from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_bac
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
 from .hoard_link.guard import install_guard
+from .hoard_link import family, fam_open, fam_related
+from .hoard_link.uri_links_element import URI_LINKS_JS
 from pydantic import Field
+
+
+# The shared component inserts this one stylesheet. Keep the rest of the inline-style policy intact.
+_uri_link_css = URI_LINKS_JS.split("const STYLE = `", 1)[1].split("`;", 1)[0].encode("utf-8")
+URI_LINK_STYLE_HASH = b64encode(sha256(_uri_link_css).digest()).decode("ascii")
 
 
 class AgentCall(StrictModel):
@@ -25,6 +34,7 @@ class AgentCall(StrictModel):
 
 def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False):
     app = FastAPI(title='Self Hoard', docs_url=None, redoc_url=None, openapi_url=None)
+    family.configure('dorian', str(data_dir))
     stores = {space: Decisions(data_dir / f'{space}.sqlite3') for space in ('personal','demo')}
     vaults = {space: DecisionVault(data_dir / f'decisions-{space}.sqlite3') for space in stores}
     for space in stores:
@@ -79,7 +89,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         origin = request.headers.get('origin')
         if origin and origin != f'{request.url.scheme}://{request.url.netloc}':
             return JSONResponse({'error': 'origin_denied'}, status_code=403)
-        if request.url.path.startswith('/api/') and request.url.path not in ('/api/session', *COPILOT_PUBLIC_PATHS):
+        if request.url.path.startswith('/api/') and request.url.path not in ('/api/session', *COPILOT_PUBLIC_PATHS, *fam_open.OPEN_PUBLIC_PATHS):
             if request.headers.get('authorization'):
                 return JSONResponse({'error': 'owner_session_required'}, status_code=403)
             if request.cookies.get('hoard_session') not in sessions:
@@ -106,7 +116,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         response.headers['Referrer-Policy'] = 'no-referrer'
         # font-src keeps data: because Dorian's own stylesheet inlines its Manrope @font-face as a data: URI; style-src has no
         # 'unsafe-inline' (the shared launcher styles its panel with a constructed stylesheet).
-        response.headers['Content-Security-Policy'] = "default-src 'self'; connect-src 'self'; font-src 'self' data:; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+        response.headers['Content-Security-Policy'] = f"default-src 'self'; connect-src 'self'; font-src 'self' data:; img-src 'self' data:; style-src 'self' 'sha256-{URI_LINK_STYLE_HASH}'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
         return response
 
     @app.get('/api/session')
@@ -117,7 +127,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
                 sessions.clear()
             token = secrets.token_urlsafe(32)
             sessions.add(token)
-        response = JSONResponse({'mode': 'local', 'version': '0.1.0'})
+        response = JSONResponse({'service': 'dorian', 'mode': 'local', 'version': '0.1.0'})
         response.set_cookie('hoard_session', token, httponly=True, samesite='strict')
         return response
 
@@ -266,6 +276,12 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         lab(request).clear()
         return {'ok': True}
 
+    @app.get(fam_related.RELATED_PATH, include_in_schema=False)
+    def related_items():
+        # This archive has no public title or name metadata.
+        return fam_related.declined('private')
+
+    fam_open.install_fastapi(app, timeout_s=3.0)
     # The shared Faustus assistant panel: routes and launcher go before the static catch-all.
     install_copilot(app, 'dorian', str(data_dir), app_name="Dorian's Hoard")
     if frontend_dir and frontend_dir.is_dir():

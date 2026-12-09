@@ -1,9 +1,6 @@
-"""x-family.open: the Hub's own resolver turns the URI of a claim or a source into the address this app's interface
-reads. Dorian adopts nothing else of the family pieces: no «related across the family», no «family links», no
-question to the central memory. These tests fail if any of that is mounted or if opening an item makes a request."""
+"""Exercise the family address contract and the owner-session HTTP routes."""
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -11,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from selfhoard.api import create_app
+from selfhoard.hoard_link import fam_open, fam_related
 
 ROOT = Path(__file__).resolve().parent.parent
 HUB = Path(os.environ.get('HOARD_HUB_DIR') or ROOT.parent / 'Hoard Hub')
-SRC = ROOT / 'frontend' / 'src'
 
 # (uri, path expected under the app's address)
 CASES = [
@@ -23,9 +20,11 @@ CASES = [
     ('hoard://dorian/claim/c%20x', '/#/claim/c%20x'),
     ('hoard://dorian/source/s_1#chars:0-120', '/#/source/s_1'),
 ]
-# kinds the central memory's importer writes that have no page of their own, and anything deeper than one id
-NOT_LINKED = ['hoard://dorian/card/k_1', 'hoard://dorian/persona/p_1', 'hoard://dorian/review/r_1',
-              'hoard://dorian/person/owner', 'hoard://dorian/subject/other', 'hoard://dorian/claim/c_1/extra']
+for kind in ('review', 'subject', 'persona', 'person', 'card', 'conversation',
+             'trial', 'decision-example', 'decision-trial'):
+    CASES.append((f'hoard://dorian/{kind}/synthetic', f'/#/{kind}/synthetic'))
+
+NOT_LINKED = ['hoard://dorian/migration/personal-v1', 'hoard://dorian/claim/c_1/extra']
 
 RESOLVER = r"""
 import json, sys
@@ -61,8 +60,7 @@ def hub_resolve(tmp_path, cases):
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = manifest()['x-family']['open']
     answer = hub_resolve(tmp_path, [])
-    assert answer['errors'] == [] and answer['patterns'] == len(declared) == 2
-    assert [entry['uri'] for entry in declared] == ['hoard://dorian/claim/{id}', 'hoard://dorian/source/{id}']
+    assert answer['errors'] == [] and answer['patterns'] == len(declared) == len({uri.split('/')[3] for uri, _ in CASES})
     assert all('locator' not in entry for entry in declared)          # no passage address: a locator is never read
 
 
@@ -75,40 +73,50 @@ def test_each_uri_opens_the_exact_item_and_the_rest_open_home(tmp_path):
         assert res['exact'] is False and res['url'] == 'http://app.test/', uri
 
 
-def test_the_interface_reads_the_address_and_only_selects_a_loaded_item():
-    reader = (SRC / 'open-uri.ts').read_text(encoding='utf-8')
-    assert r'/^#\/(claim|source)\/([^/?#]{1,200})$/' in reader
-    for word in ('fetch(', 'XMLHttpRequest', 'import(', 'localStorage', 'sessionStorage', 'sendBeacon'):
-        assert word not in reader, word
-    app = (SRC / 'App.tsx').read_text(encoding='utf-8')
-    block = app[app.index('const openLinked = () => {'):app.index('window.addEventListener("hashchange", openLinked);')]
-    assert 'linkedItem(window.location.hash)' in block
-    assert 'claims.some((c) => c.id === target.id)' in block and 'sources.some((s) => s.id === target.id)' in block
-    assert 'window.history.replaceState' in block                      # the address does not stay in the bar
-    for word in ('api(', 'api<', 'fetch(', 'refresh('):                # opening an item asks the server nothing
-        assert word not in block, word
-
-
-def test_no_family_piece_that_asks_anyone_is_mounted(tmp_path):
+def test_session_identifies_the_app_and_links_use_the_existing_owner_session(tmp_path, monkeypatch):
     app = create_app(tmp_path, test_mode=True)
-    paths = {getattr(route, 'path', '') for route in app.router.routes}
-    assert not [p for p in paths if p.startswith('/api/family')]
+    calls = []
+
+    def resolve(uri, locator, **kwargs):
+        calls.append((uri, locator, kwargs))
+        return {'ok': True, 'exact': True, 'url': 'http://app.test/#/claim/synthetic'}
+
+    def open_in_app(uri, locator, **kwargs):
+        calls.append((uri, locator, kwargs))
+        return {'ok': True, 'opened': True, 'status': 200}
+
+    monkeypatch.setattr(fam_open, 'open_target', resolve)
+    monkeypatch.setattr(fam_open, 'open_in_app', open_in_app)
+    with TestClient(app) as client:
+        script = client.get('/api/family/uri-links.js')
+        assert script.status_code == 200 and 'customElements.define' in script.text
+        uri = 'hoard://dorian/claim/synthetic'
+        params = {'uri': uri, 'locator': 'page:2'}
+        assert client.get('/api/family/open', params=params).status_code == 401
+        assert client.get('/api/session').json()['service'] == manifest()['id']
+        assert client.get('/api/family/open', params={'uri': 'https://external.test'}).status_code == 400
+        assert client.get('/api/family/open', params=params).json()['exact'] is True
+        assert client.post('/api/family/open', json=params).status_code == 403
+        assert client.post('/api/family/open', json=params, headers={'X-Hoard-Request': '1'}).json()['opened']
+    assert calls == [
+        (uri, 'page:2', {'timeout_s': 3.0, 'full': True}),
+        (uri, 'page:2', {'start': False, 'mode': 'window', 'timeout_s': 3.0}),
+    ]
+
+
+def test_related_declines_even_if_the_browser_supplies_a_title_and_scope(tmp_path, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail('A private archive must never ask the central memory for related items.')
+
+    monkeypatch.setattr(fam_related, 'related', forbidden)
+    app = create_app(tmp_path, test_mode=True)
     with TestClient(app) as client:
         client.get('/api/session')
-        client.headers.update({'X-Hoard-Request': '1', 'X-Hoard-Space': 'personal'})
-        for path in ('/api/family/related', '/api/family/related.js', '/api/family/related/open', '/api/family/open',
-                     '/api/family/open/describe', '/api/family/uri-links.js'):
-            assert client.get(path, params={'uri': 'hoard://dorian/claim/c_1', 'title': 'Invented'}).status_code == 404, path
-        assert client.post('/api/family/open', json={'uri': 'hoard://dorian/claim/c_1'}).status_code in (404, 405)
-    assert app.state.knowledge.summary()['backend'] == 'local'         # the shadow towards the memory stays off
-
-
-def test_the_app_code_imports_no_related_or_links_module():
-    own = [p for p in (ROOT / 'selfhoard').glob('*.py')]
-    assert own
-    for path in own:
-        text = path.read_text(encoding='utf-8')
-        assert not re.search(r'\bfam_related\b|\bfam_open\b|related_element|uri_links_element', text), path.name
-    pages = ''.join(p.read_text(encoding='utf-8') for p in SRC.glob('*.ts*'))
-    for word in ('hoard-related', 'related.js', 'uri-links.js', 'hoardLinks', '/api/family/'):
-        assert word not in pages, word
+        for space in ('personal', 'demo'):
+            result = client.get('/api/family/related', params={
+                'uri': 'hoard://dorian/source/synthetic', 'title': 'Synthetic title',
+                'text': 'Synthetic private text', 'scope': 'work',
+            }, headers={'X-Hoard-Space': space})
+            assert result.status_code == 200
+            assert result.json() == fam_related.declined('private')
+    assert app.state.knowledge.summary()['backend'] == 'local'

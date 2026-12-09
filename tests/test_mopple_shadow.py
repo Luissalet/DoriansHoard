@@ -3,7 +3,6 @@ nothing leaves the app for a request whose audience is not the archive's full vi
 import hashlib
 import json
 import threading
-import time
 from urllib.parse import quote
 
 import pytest
@@ -27,12 +26,15 @@ class FakeMopple:
     def __init__(self, hits=None, envelope=None, raises=None):
         self.hits, self.envelope, self.raises = hits, envelope, raises
         self.calls = []
+        self.started = threading.Event()
         self.gate = threading.Event()
         self.gate.set()
 
     def __call__(self, read, query, limit, timeout_s):
         self.calls.append({'read': read, 'query': query, 'limit': limit, 'timeout_s': timeout_s})
-        self.gate.wait(5)
+        self.started.set()
+        if not self.gate.wait(30):
+            raise TimeoutError('Test did not release its memory fixture')
         if self.raises:
             raise self.raises
         if self.envelope is not None:
@@ -243,11 +245,13 @@ def test_a_slow_central_memory_does_not_delay_the_answer(owner, tmp_path):
     fake = FakeMopple()
     fake.gate.clear()
     use(owner, fake)
-    started = time.perf_counter()
-    for _ in range(3):
-        assert call(owner, credential, 'read_context', {'query': QUERY}).status_code == 200
-    assert time.perf_counter() - started < 3.0
-    fake.gate.set()
+    try:
+        for _ in range(3):
+            assert call(owner, credential, 'read_context', {'query': QUERY}).status_code == 200
+        assert fake.started.wait(10)
+        assert not rows(tmp_path)
+    finally:
+        fake.gate.set()
     assert knowledge(owner).shadow.drain() and len(rows(tmp_path)) == 3
 
 
@@ -273,11 +277,14 @@ def test_the_queue_is_bounded_and_the_log_is_capped(tmp_path):
     fake = FakeMopple()
     fake.gate.clear()
     shadow = Shadow(tmp_path, fake, queue_size=2)
-    started = time.perf_counter()
-    accepted = [shadow.submit('read_context', f'q{i}', ['c1'], 1.0, 50, 'full') for i in range(12)]
-    assert time.perf_counter() - started < 1.0
-    assert 2 <= sum(accepted) <= 3 and shadow.summary('shadow')['dropped'] == accepted.count(False)
-    fake.gate.set()
+    try:
+        assert shadow.submit('read_context', 'first', ['c1'], 1.0, 50, 'full')
+        assert fake.started.wait(10)
+        accepted = [shadow.submit('read_context', f'q{i}', ['c1'], 1.0, 50, 'full') for i in range(12)]
+        assert accepted == [True, True] + [False] * 10
+        assert shadow.summary('shadow')['dropped'] == 10
+    finally:
+        fake.gate.set()
     assert shadow.drain()
     shadow.close()
     capped = Shadow(tmp_path / 'cap', FakeMopple(), max_lines=5)

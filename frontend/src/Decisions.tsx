@@ -1,3 +1,5 @@
+import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
+import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Check, LockKeyhole, Plus, X, Download } from "lucide-react";
 import { API, Locale, Status, useText } from "./shared";
@@ -53,6 +55,8 @@ type Draft = {
   options: { id: string; label: string; ratings: string[] }[];
 };
 type Props = {
+  target: LinkedItem | null;
+  clearTarget: () => void;
   api: API;
   busy: boolean;
   act: (work: () => Promise<void>) => Promise<void>;
@@ -409,7 +413,7 @@ function CaseSummary({ value }: { value: Case }) {
   );
 }
 
-export function Decisions({ api, busy, act }: Props) {
+export function Decisions({ api, busy, act, target, clearTarget }: Props) {
   const t = useText(),
     language = useContext(Locale);
   const [data, setData] = useState<State | null>(null);
@@ -447,13 +451,13 @@ export function Decisions({ api, busy, act }: Props) {
     );
   }, []);
   useEffect(() => {
-    if (opened)
+    if (opened && !target)
       document
         .getElementById(`decision-example-${opened}`)
         ?.scrollIntoView({ block: "start" });
   }, [opened]);
   useEffect(() => {
-    if (trialId) trialPanel.current?.scrollIntoView({ block: "start" });
+    if (trialId && !target) trialPanel.current?.scrollIntoView({ block: "start" });
   }, [
     trialId,
     data?.trials.find((current) => current.id === trialId)?.answered,
@@ -500,6 +504,28 @@ export function Decisions({ api, busy, act }: Props) {
     setAnswerReason("");
     setNotice("");
   };
+  const targetExample = target?.kind === "decision-example"
+    ? data?.episodes.find((episode) => episode.id === target.id) : undefined;
+  const targetTrial = target?.kind === "decision-trial"
+    ? data?.trials.find((entry) => entry.id === target.id) : undefined;
+  useEffect(() => {
+    if (!target || !data) return;
+    if (target.kind === "decision-example") {
+      setSection("examples");
+      setOpened(targetExample?.id ?? null);
+    } else {
+      setSection("trials");
+      if (targetTrial) selectTrial(targetTrial);
+      else setTrialId(null);
+    }
+  }, [target, Boolean(data)]);
+  const arrival = useFamilyArrival(
+    targetExample && section === "examples" && opened === targetExample.id
+      || targetTrial && section === "trials" && trialId === targetTrial.id ? target : null,
+    targetExample ? "decision-example-" + targetExample.id : "decision-trial",
+    targetExample?.situation ?? targetTrial?.case.situation ?? "",
+  );
+
   const useModel = (value: Model) => {
     const keys = Object.keys(value.weights);
     setModelId(value.id);
@@ -607,6 +633,8 @@ export function Decisions({ api, busy, act }: Props) {
       : value.toLocaleString(language, { maximumFractionDigits: digits });
   return (
     <div className="decisions-workspace" ref={workspace}>
+      {arrival}
+      {data && target && !targetExample && !targetTrial && <MissingFamilyItem back={clearTarget} />}
       <div className="page-heading">
         <h1>{t("Tus decisiones", "Your decisions")}</h1>
         <p>
@@ -624,7 +652,7 @@ export function Decisions({ api, busy, act }: Props) {
           className={section === "examples" ? "selected" : ""}
           aria-pressed={section === "examples"}
           disabled={busy}
-          onClick={() => setSection("examples")}
+          onClick={() => { clearTarget(); setSection("examples"); }}
         >
           {t("Ejemplos y modelo", "Examples and model")} ·{" "}
           {data.episodes.length}
@@ -633,7 +661,7 @@ export function Decisions({ api, busy, act }: Props) {
           className={section === "trials" ? "selected" : ""}
           aria-pressed={section === "trials"}
           disabled={busy}
-          onClick={() => setSection("trials")}
+          onClick={() => { clearTarget(); setSection("trials"); }}
         >
           {t("Pruebas ciegas", "Blind trials")} · {data.trials.length}
         </button>
@@ -819,15 +847,17 @@ export function Decisions({ api, busy, act }: Props) {
               <article
                 key={episode.id}
                 id={`decision-example-${episode.id}`}
+                tabIndex={-1}
                 className="decision-saved"
               >
                 <div className="decision-section-line">
                   <button
                     className="decision-disclosure"
                     aria-expanded={opened === episode.id}
-                    onClick={() =>
-                      setOpened(opened === episode.id ? null : episode.id)
-                    }
+                    onClick={() => {
+                      clearTarget();
+                      setOpened(opened === episode.id ? null : episode.id);
+                    }}
                   >
                     <strong>{episode.situation}</strong>
                     <span>{episode.domain}</span>
@@ -848,7 +878,7 @@ export function Decisions({ api, busy, act }: Props) {
                         .join(", ") ||
                         t("Ninguna preferencia", "No preference")}
                     </p>
-                    {episode.reason && <p>{episode.reason}</p>}
+                    {episode.reason && <p><FamilyText text={episode.reason} /></p>}
                     {episode.considered && (
                       <p>
                         {t("También consideraste", "Also considered")}:{" "}
@@ -861,6 +891,7 @@ export function Decisions({ api, busy, act }: Props) {
                       </p>
                     )}
                     {episode.period && <p>{episode.period}</p>}
+                    <CopyFamilyAddress kind="decision-example" id={episode.id} />
                     <div className="decision-actions">
                       {episode.state !== "confirmed" ? (
                         <button
@@ -997,6 +1028,8 @@ export function Decisions({ api, busy, act }: Props) {
             <section
               ref={trialPanel}
               className="decision-trial"
+              id="decision-trial"
+              tabIndex={-1}
               aria-label={t("Prueba seleccionada", "Selected trial")}
             >
               <div className="decision-section-line">
@@ -1176,6 +1209,7 @@ export function Decisions({ api, busy, act }: Props) {
                   </button>
                 </>
               )}
+              <CopyFamilyAddress key={trial.id} kind="decision-trial" id={trial.id} />
               <details className="decision-seal">
                 <summary>{t("Registro sellado", "Sealed record")}</summary>
                 <p>{trial.created_at}</p>
@@ -1202,7 +1236,7 @@ export function Decisions({ api, busy, act }: Props) {
                 className="decision-trial-row"
                 aria-pressed={trialId === current.id}
                 disabled={busy}
-                onClick={() => selectTrial(current)}
+                onClick={() => { clearTarget(); selectTrial(current); }}
               >
                 <span>
                   <strong>{current.case.situation}</strong>

@@ -717,8 +717,8 @@ select {
   margin-top: 8px;
   min-height: 42px;
 }
-input: :placeholder,
-textarea: :placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--hoard-accent);
   font-size: 12px;
 }
@@ -1964,4 +1964,27 @@ input[type="range"] {
 h1 {
   font-family: var(--hoard-font-serif);
   font-weight: 700;
+}
+
+[data-hoard-arrived] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.family-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.family-missing {
+  margin-block: 1rem;
+}
+.family-copy {
+  margin-block: .5rem;
+  overflow-wrap: anywhere;
+}
+hoard-links {
+  overflow-wrap: anywhere;
 }

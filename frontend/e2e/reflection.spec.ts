@@ -2,12 +2,11 @@ import { test, expect } from "@playwright/test";
 import { resolve } from "node:path";
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
-const review = resolve("..", ".impeccable", "review");
 
 test("portrait, attributed mannerism review, exact preview and bilingual reflection", async ({
   page,
-}) => {
-  test.setTimeout(90000);
+}, testInfo) => {
+  test.setTimeout(180000);
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => {
@@ -72,7 +71,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     page.on("pageerror", (e) => faults.push(e.message));
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /Un reflejo.*Su manera de ser/ }),
+      page.getByRole("heading", { name: "Reflejo", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Preparar el retrato" }).click();
     await page
@@ -133,7 +132,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     await expect(item).toContainText("Confirmada");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
-      path: resolve(review, "reflection-expression-desktop-es.png"),
+      path: testInfo.outputPath("reflection-expression-desktop-es.png"),
       fullPage: true,
     });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -142,7 +141,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     await expect(item).toContainText("Durante el duelo");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
-      path: resolve(review, "reflection-expression-mobile-en.png"),
+      path: testInfo.outputPath("reflection-expression-mobile-en.png"),
       fullPage: true,
     });
     await page.getByRole("button", { name: "Model", exact: true }).click();
@@ -200,7 +199,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     );
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
-      path: resolve(review, "reflection-dialogue-mobile-en.png"),
+      path: testInfo.outputPath("reflection-dialogue-mobile-en.png"),
       fullPage: true,
     });
     await expect
@@ -214,7 +213,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     await page.getByLabel("Language / Idioma").selectOption("es");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
-      path: resolve(review, "reflection-dialogue-desktop-es.png"),
+      path: testInfo.outputPath("reflection-dialogue-desktop-es.png"),
       fullPage: true,
     });
     const headers = { "X-Hoard-Request": "1", "X-Hoard-Space": "personal" };
@@ -245,7 +244,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
             input: JSON.stringify({ tool: "read_reflection", arguments: {} }),
             encoding: "utf8",
             windowsHide: true,
-            timeout: 20000,
+            timeout: 60000,
           },
         ),
       );

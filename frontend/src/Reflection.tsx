@@ -1,3 +1,5 @@
+import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
+import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -58,7 +60,7 @@ type Turn = {
   };
 };
 type Conversation = { id: string; title: string; turns: Turn[] };
-type State = { profile: Persona; cards: Card[]; conversations: Conversation[] };
+type State = { revision: string; profile: Persona; cards: Card[]; conversations: Conversation[] };
 type Packet = {
   id: string;
   digest: string;
@@ -91,9 +93,11 @@ type Props = {
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
   refreshArchive: () => Promise<void>;
+  target: LinkedItem | null;
+  clearTarget: () => void;
 };
 
-export function Reflection({ api, busy, act, refreshArchive }: Props) {
+export function Reflection({ api, busy, act, refreshArchive, target, clearTarget }: Props) {
   const t = useText(),
     lang = useContext(Locale);
   const [data, setData] = useState<State | null>(null),
@@ -142,10 +146,31 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
       : null,
   );
   const changeSection = (value: string) => {
+    clearTarget();
     setSection(value);
     setPacket(null);
   };
   const selected = data?.conversations.find((c) => c.id === conversationId);
+  const targetSection = target?.kind === "card" ? "memories"
+    : target?.kind === "conversation" ? "conversation" : target ? "portrait" : null;
+  const targetCard = target?.kind === "card" ? data?.cards.find((card) => card.id === target.id) : undefined;
+  const targetConversation = target?.kind === "conversation" && data?.profile.consent
+    ? data.conversations.find((conversation) => conversation.id === target.id) : undefined;
+  const hasPortrait = target?.kind === "person" ? target.id === "owner"
+    : target?.kind === "persona" && target.id === "1" && data?.revision !== "empty";
+  const found = targetCard || targetConversation || hasPortrait;
+  useEffect(() => {
+    if (!target || !targetSection) return;
+    setSection(targetSection);
+    setPacket(null);
+    if (target.kind === "conversation") setConversationId(target.id);
+  }, [target, targetSection]);
+  const arrival = useFamilyArrival(
+    target && data && found && section === targetSection ? target : null,
+    targetCard ? "reflection-card-" + targetCard.id
+      : targetConversation ? "reflection-dialogue" : "reflection-portrait",
+    targetCard?.title ?? targetConversation?.title ?? (data?.profile.name || t("Retrato", "Portrait")),
+  );
   const suggestions: [string, string, string, string][] = [
     [
       "conversation",
@@ -164,6 +189,8 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
   ];
   return (
     <div className="reflection-surface">
+      {arrival}
+      {target && data && !found && <MissingFamilyItem back={clearTarget} />}
       <div className="page-heading">
         <h1>
           {t("Reflejo", "Reflection")}
@@ -207,6 +234,8 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
             <div className="reflection-workspace">
               <section
                 className="reflection-dialogue"
+                id="reflection-dialogue"
+                tabIndex={-1}
                 aria-label={t("Conversación", "Conversation")}
               >
                 <div className="reflection-title">
@@ -223,6 +252,7 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
                   </div>
                   <MessageCircle size={24} />
                 </div>
+                {selected && data.profile.consent && <CopyFamilyAddress key={selected.id} kind="conversation" id={selected.id} />}
                 {!data.profile.consent ? (
                   <div className="reflection-start">
                     <h3>
@@ -285,11 +315,11 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
                             )}
                           </span>
                           <p className="reflection-answer">
-                            {turn.answer.text}
+                            <FamilyText text={turn.answer.text} />
                           </p>
                           {turn.answer.uncertainty && (
                             <p className="reflection-uncertainty">
-                              {turn.answer.uncertainty}
+                              <FamilyText text={turn.answer.uncertainty} />
                             </p>
                           )}
                           {turn.usage && Object.keys(turn.usage).length > 0 && (
@@ -316,7 +346,7 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
                               {turn.evidence.map((e) => (
                                 <blockquote key={e.id}>
                                   <strong>{e.title}</strong>
-                                  <p>{e.text}</p>
+                                  <p><FamilyText text={e.text} /></p>
                                   <small>
                                     {t(
                                       ...(kindLabels[e.attribution] ?? [
@@ -566,6 +596,7 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
                       }
                       disabled={busy}
                       onClick={() => {
+                        clearTarget();
                         setConversationId(c.id);
                         setPacket(null);
                       }}
@@ -602,6 +633,7 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
           {section === "portrait" && (
             <Portrait
               profile={data.profile}
+              saved={data.revision !== "empty"}
               busy={busy}
               save={(changes) =>
                 act(async () => {
@@ -617,6 +649,7 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
           {section === "memories" && (
             <Memories
               cards={data.cards}
+              targetCardId={targetCard?.id}
               api={api}
               busy={busy}
               act={act}
@@ -637,10 +670,12 @@ export function Reflection({ api, busy, act, refreshArchive }: Props) {
 
 function Portrait({
   profile,
+  saved,
   busy,
   save,
 }: {
   profile: Persona;
+  saved: boolean;
   busy: boolean;
   save: (changes: Partial<Persona>) => Promise<void>;
 }) {
@@ -691,6 +726,8 @@ function Portrait({
   return (
     <form
       className="reflection-editor"
+      id="reflection-portrait"
+      tabIndex={-1}
       onSubmit={(e) => {
         e.preventDefault();
         const changes = changedFields(base, value) as Partial<Persona>;
@@ -698,6 +735,7 @@ function Portrait({
       }}
     >
       <h2>{t("El retrato de una persona", "A portrait of one person")}</h2>
+      {saved && <CopyFamilyAddress kind="persona" id="1" />}
       <p>
         {t(
           "Describe lo que sabes. Los recuerdos y ejemplos literales se guardan por separado, con su autor y revisión.",
@@ -770,12 +808,14 @@ function Portrait({
 
 function Memories({
   cards,
+  targetCardId,
   api,
   busy,
   act,
   reload,
 }: {
   cards: Card[];
+  targetCardId?: string;
   api: API;
   busy: boolean;
   act: Props["act"];
@@ -804,6 +844,9 @@ function Memories({
       question: string;
     } | null>(null),
     [filter, setFilter] = useState("all");
+  useEffect(() => {
+    if (targetCardId) setFilter("all");
+  }, [targetCardId]);
   useEditorContext(() => {
     if (!adding) return null;
     const draft: Record<string, unknown> = { kind, title, text, author, attribution, period, domain };
@@ -1201,9 +1244,9 @@ function Memories({
         </div>
       )}
       {cards
-        .filter((c) => filter === "all" || c.kind === filter)
+        .filter((c) => filter === "all" || c.kind === filter || c.id === targetCardId)
         .map((c) => (
-          <article className="reflection-memory" key={c.id}>
+          <article className="reflection-memory" key={c.id} id={"reflection-card-" + c.id} tabIndex={-1}>
             <div className="reflection-title">
               <div>
                 <span>
@@ -1214,7 +1257,8 @@ function Memories({
               </div>
               <Status state={c.state} />
             </div>
-            <p className="reflection-answer">{c.text}</p>
+            <p className="reflection-answer"><FamilyText text={c.text} /></p>
+            <CopyFamilyAddress kind="card" id={c.id} />
             {c.expression && (
               <dl className="reflection-expression-meta">
                 <div>
@@ -1336,7 +1380,7 @@ function Memories({
                   </strong>
                   {c.expression.exact_examples.length ? (
                     c.expression.exact_examples.map((example, i) => (
-                      <blockquote key={i}>{example}</blockquote>
+                      <blockquote key={i}><FamilyText text={example} /></blockquote>
                     ))
                   ) : (
                     <p className="reflection-note">

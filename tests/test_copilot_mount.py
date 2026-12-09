@@ -36,11 +36,12 @@ def test_public_paths_come_from_the_shared_library(tmp_path):
         assert client.get(path).status_code == 200
 
 
-def test_csp_has_no_inline_styles_and_no_scripts(tmp_path):
+def test_csp_allows_only_the_shared_inline_stylesheet_and_no_inline_scripts(tmp_path):
     client = make(tmp_path)
     csp = client.get('/api/session').headers['content-security-policy']
     assert 'unsafe-inline' not in csp
-    assert "style-src 'self';" in csp
+    import re
+    assert re.search(r"style-src 'self' 'sha256-[a-zA-Z0-9+/=]+';", csp)
     # Dorian's own Manrope @font-face is inlined as data:, so font-src keeps it.
     assert "font-src 'self' data:" in csp
     assert "script-src 'self';" in csp
