@@ -5,9 +5,14 @@ import { familyUri, itemPages, linkedItem } from "./src/open-uri.ts";
 
 test("the manifest and the interface agree on each family address", () => {
   const manifest = JSON.parse(readFileSync(new URL("../faustus-plugin.json", import.meta.url), "utf8"));
-  assert.deepEqual(manifest["x-family"].open, Object.keys(itemPages).map((kind) => ({
+  const normalRoutes = Object.keys(itemPages).map((kind) => ({
     uri: `hoard://dorian/${kind}/{id}`, path: `/#/${kind}/{id}`,
-  })));
+  }));
+  const alias = { uri: "hoard://dorian/source-reference/{id}", path: "/#/source/{id}" };
+  assert.deepEqual(new Set(manifest["x-family"].open), new Set([...normalRoutes, alias]));
+  assert.deepEqual(linkedItem(alias.path.replace("/#", "#").replace("{id}", "evidence")), {
+    kind: "source", id: "evidence",
+  });
   for (const kind of Object.keys(itemPages)) {
     assert.equal(familyUri(kind, "a b+ñ"), `hoard://dorian/${kind}/a%20b%2B%C3%B1`);
     assert.deepEqual(linkedItem(`#/${kind}/a%20b%2B%C3%B1`), { kind, id: "a b+ñ" });

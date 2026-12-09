@@ -24,7 +24,8 @@ async def main():
         launch.extend(['--credential-file',str(args.credential_file.resolve())])
     parameters=StdioServerParameters(command=sys.executable,args=launch,env={
         'SELFHOARD_URL':os.environ.get('SELFHOARD_URL','http://127.0.0.1:8741'),
-        'SELFHOARD_TOKEN':os.environ.get('SELFHOARD_TOKEN','')})
+        'SELFHOARD_TOKEN':os.environ.get('SELFHOARD_TOKEN',''),
+        **{key: os.environ[key] for key in ('HOARD_SKILLS', 'DORIAN_DATA_DIR') if key in os.environ}})
     async with stdio_client(parameters) as (read,write):
         async with ClientSession(read,write) as session:
             await session.initialize()
