@@ -1,10 +1,11 @@
 """Use references from the family's central memory as attributed evidence."""
 
+from datetime import date
 from urllib.parse import quote
 
 from fastapi import Request
 
-from .hoard_link import fam_know, fam_open, fam_related
+from .hoard_link import fam_know, fam_open, fam_related, family
 from .models import SourceInput, StrictModel
 from .store import DomainError
 
@@ -18,6 +19,11 @@ class FamilyReference(StrictModel):
 
 class FamilySearch(StrictModel):
     query: str
+
+
+class ReviewDeadline(StrictModel):
+    day: date
+    title: str
 
 
 def references(rows, locator=None, excluded=()):
@@ -106,4 +112,25 @@ def install(app, store, space_of):
             kind='attributed',
             author=address['app'],
         ))
+
+    @app.post('/api/sources/{source_id}/review-deadline')
+    def create_review_deadline(source_id: str, data: ReviewDeadline, request: Request):
+        if space_of(request) != 'personal':
+            return {'ok': False, 'reason': 'demo'}
+        archive = store(request)
+        with archive.connect() as db:
+            archive.get(db, 'sources', source_id)
+        reference = 'hoard://dorian/source/' + quote(source_id, safe='')
+        answer = family.call('kafka', 'deadline_add', {
+            'title': data.title,
+            'date': data.day.isoformat(),
+            'source': 'dorian',
+            'external_key': 'review-' + source_id,
+            'source_ref': reference,
+            'reason': 'Review a source at the date chosen by the owner.',
+        }, timeout=8)
+        result = answer.get('result')
+        if not answer.get('ok') or not isinstance(result, dict) or not result.get('deadline_id'):
+            return {'ok': False, 'reason': 'unavailable'}
+        return {'ok': True, 'uri': 'hoard://kafka/deadline/' + quote(str(result['deadline_id']), safe='')}
 

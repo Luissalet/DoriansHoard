@@ -3,6 +3,7 @@ import { ExternalLink, Search } from "lucide-react";
 import { refreshOpenViews } from "./copilot-context";
 import { API, Source, useText } from "./shared";
 import { familyUri } from "./open-uri";
+import { FamilyText } from "./Family";
 import "./family-sources.css";
 
 type Reference = {
@@ -14,6 +15,52 @@ type Reference = {
 };
 type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
 type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
+
+export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
+  const t = useText();
+  const [day, setDay] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; uri?: string; reason?: string }>();
+
+  async function save() {
+    setSaving(true);
+    setResult(undefined);
+    try {
+      setResult(await api("/sources/" + encodeURIComponent(source.id) + "/review-deadline", {
+        day,
+        title: t("Revisar una fuente de Dorian", "Review a Dorian source"),
+      }));
+    } catch {
+      setResult({ ok: false });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <details className="family-sources">
+      <summary>{t("Programar una revisión", "Schedule a review")}</summary>
+      <form className="family-source-search" onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}>
+        <label>
+          {t("Fecha de revisión", "Review date")}
+          <input type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
+        </label>
+        <button type="submit" className="secondary" disabled={saving || !day}>
+          {saving ? t("Guardando…", "Saving…") : t("Guardar plazo en Kafka", "Save deadline in Kafka")}
+        </button>
+      </form>
+      {result?.ok && result.uri && (
+        <p role="status">{t("Plazo guardado.", "Deadline saved.")} <FamilyText text={result.uri} /></p>
+      )}
+      {result && !result.ok && <p role="alert">{result.reason === "demo"
+        ? t("Abre el archivo personal para guardar un plazo de revisión.", "Open the personal archive to save a review deadline.")
+        : t("No se ha podido guardar el plazo en Kafka. Vuelve a intentarlo.", "Could not save the deadline in Kafka. Try again.")}</p>}
+    </details>
+  );
+}
 
 export function RelatedSources({ api, source }: { api: API; source: Source }) {
   const t = useText();

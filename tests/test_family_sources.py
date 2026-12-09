@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from selfhoard.api import create_app
-from selfhoard.hoard_link import fam_know
+from selfhoard.hoard_link import fam_know, family
 
 
 ORIGIN = 'hoard://fixture/document/lighthouse'
@@ -67,3 +67,26 @@ def test_related_reads_only_the_external_address(tmp_path, monkeypatch):
         assert results[0]['reason'] == 'declined'
         assert results[1]['items'][0]['title'] == 'Synthetic companion'
     assert calls == [(ORIGIN, 1)]
+
+
+def test_schedule_a_followup_in_the_family(tmp_path, monkeypatch):
+    calls = []
+
+    def call(app, tool, arguments, **options):
+        calls.append((app, tool, arguments))
+        return {'ok': True, 'result': {'deadline_id': 'synthetic-review'}}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        source = client.post('/api/sources', json={'title': 'Synthetic title', 'text': 'Synthetic note'}).json()
+        path = '/api/sources/' + source['id'] + '/review-deadline'
+        for day in ('2040-01-03', '2040-01-05'):
+            result = client.post(path, json={'day': day, 'title': 'Review a Dorian source'}).json()
+            assert result == {'ok': True, 'uri': 'hoard://kafka/deadline/synthetic-review'}
+    assert [row[:2] for row in calls] == [('kafka', 'deadline_add')] * 2
+    assert [row[2]['date'] for row in calls] == ['2040-01-03', '2040-01-05']
+    assert {row[2]['external_key'] for row in calls} == {'review-' + source['id']}
+    assert {row[2]['source_ref'] for row in calls} == {'hoard://dorian/source/' + source['id']}
+    assert 'Synthetic note' not in repr(calls)
