@@ -44,6 +44,8 @@ Un receptor puede llamar a `read_comparison_input` con la clave del envío y una
 
 El panel de la ficha distingue el juicio recibido, la comparación de estilo y la evaluación, y lleva al recibo tras cada envío o consulta.
 
+Desde un recuerdo confirmado citado en la conversación, **Comparar esta respuesta** abre la ficha con ese turno como variante A. El envío posterior usa el mismo contrato `compare_style_pair`.
+
 Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencias y argumentos al formulario para reutilizarlos como borrador.
 
 **Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las salidas de cada caso. Para preparar referencias de fichero, el formulario consulta `atlas_files_search` en el proyecto elegido y usa `atlas_file_resolve` al seleccionar. Un agente puede consultar ambas herramientas en Atlas a través del Hub.

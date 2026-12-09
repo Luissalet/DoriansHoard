@@ -97,7 +97,7 @@ const answerKinds: Record<string, [string, string]> = {
 type Props = {
   api: API;
   openSavedSource: (id: string) => void;
-  openReflectionCard: (id: string, fromTurnId: string) => void;
+  openReflectionCard: (id: string, fromTurnId: string, compareFromTurn?: boolean) => void;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
   refreshArchive: () => Promise<unknown>;
@@ -183,6 +183,7 @@ export function Reflection({
   const targetSection = target?.kind === "card" ? "memories"
     : dialogueTarget ? "conversation" : target ? "portrait" : null;
   const targetCard = target?.kind === "card" ? data?.cards.find((card) => card.id === target.id) : undefined;
+  const confirmedCards = useMemo(() => new Set(data?.cards.filter((card) => card.state === "confirmed").map((card) => card.id)), [data?.cards]);
   const targetConversation = dialogueTarget && data?.profile.consent
     ? data.conversations.find((conversation) => target.kind === "turn"
       ? conversation.turns.some((turn) => turn.id === target.id)
@@ -431,6 +432,13 @@ export function Reflection({
                                       ]),
                                     )}
                                   </small>
+                                  {e.kind !== "statement" && confirmedCards.has(e.id) && (
+                                    <div>
+                                      <button type="button" className="text-button" onClick={() => openReflectionCard(e.id, turn.id, true)}>
+                                        {t("Comparar esta respuesta", "Compare this reply")}
+                                      </button>
+                                    </div>
+                                  )}
                                 </blockquote>
                               ))}
                             </details>
@@ -762,6 +770,7 @@ export function Reflection({
               discuss={discuss}
               targetCardId={targetCard?.id}
               returnTurnId={targetCard ? target?.fromTurnId : undefined}
+              comparisonTurnId={targetCard && target?.compareFromTurn ? target.fromTurnId : undefined}
               clearTarget={clearTarget}
               api={api}
               busy={busy}
@@ -924,6 +933,7 @@ function Memories({
   discuss,
   targetCardId,
   returnTurnId,
+  comparisonTurnId,
   clearTarget,
   api,
   busy,
@@ -934,6 +944,7 @@ function Memories({
   discuss: (card: Card) => void;
   targetCardId?: string;
   returnTurnId?: string;
+  comparisonTurnId?: string;
   clearTarget: () => void;
   api: API;
   busy: boolean;
@@ -1421,7 +1432,7 @@ function Memories({
                   {t("Conversar sobre esta ficha", "Discuss this memory")}
                 </button>
                 <FileFamilyItem api={api} id={c.id} kind="card" />
-                <CardComparisons api={api} cardId={c.id} />
+                <CardComparisons api={api} cardId={c.id} initialReplyId={c.id === targetCardId ? comparisonTurnId : undefined} />
               </>
             )}
             {!!c.supporting_claims?.length && (

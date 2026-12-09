@@ -98,6 +98,8 @@ On a saved delivery, **View sent variants** shows both submitted revisions and a
 
 Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt.
 
+From a confirmed memory cited in a conversation, **Compare this reply** opens the card with the current reply selected as A. Choose B from the replies that cite the same source, or use **Back to the turn** to return to the conversation.
+
 **Reuse settings** restores the delivery's project and variants in an editable draft. For an evaluation, it also restores all cases and criteria.
 
 In **Evaluate procedures in Pygmalion**, enter the two procedure references, cases and success criterion. With an Atlas project selected, find a registered file by name for either procedure, a case input or its expected output. Selecting a file fills its address and current revision, which you can also edit manually. When the evaluation returns, the panel shows which variant passes each case and lets you open its outputs.

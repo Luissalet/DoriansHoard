@@ -225,7 +225,7 @@ test("opens both external variants at their saved locators and shows their revis
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("opens cited memories from a conversation and returns to the exact turn on a phone", async ({ page }) => {
+test("opens cited memories and starts a comparison from the exact turn on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {
     id: "synthetic-cited-memory", kind: "memory", title: "Visita ficticia al faro",
@@ -241,6 +241,17 @@ test("opens cited memories from a conversation and returns to the exact turn on 
       ],
     }],
   } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: { uri: "hoard://dorian/card/" + card.id, revision: "fictional-r1" },
+    examples: [{ source: { uri: "hoard://dorian/source/example", revision: "fictional-r1" }, excerpt: card.text }],
+    deliveries: [],
+    replies: [
+      { id: "first", ref: { uri: "hoard://dorian/turn/first", revision: "fictional-r1" }, direct: false,
+        question: "Un paseo inventado", text: "Primera respuesta." },
+      { id: "second", ref: { uri: "hoard://dorian/turn/second", revision: "fictional-r2" }, direct: true,
+        question: "¿Dónde estaba?", text: "Una respuesta con recuerdos." },
+    ],
+  } }));
   await page.goto("/#/turn/second");
   const turn = page.locator("#reflection-turn-second");
   await expect(turn).toBeFocused();
@@ -250,6 +261,15 @@ test("opens cited memories from a conversation and returns to the exact turn on 
   await turn.getByRole("link", { name: card.title }).click();
   const memory = page.locator("#reflection-card-" + card.id);
   await expect(memory).toBeFocused();
+  await memory.getByRole("link", { name: "Volver al turno", exact: true }).click();
+  await expect(turn).toBeFocused();
+  await turn.getByText("Ver los recuerdos que la sostienen", { exact: true }).click();
+  await turn.getByRole("button", { name: "Comparar esta respuesta", exact: true }).click();
+  const first = memory.getByRole("combobox", { name: /^Respuesta A/ });
+  const second = memory.getByRole("combobox", { name: /^Respuesta B/ });
+  await expect(first).toHaveValue("second");
+  await expect(second).toBeFocused();
+  await second.selectOption("first");
   await memory.getByRole("link", { name: "Volver al turno", exact: true }).click();
   await expect(turn).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

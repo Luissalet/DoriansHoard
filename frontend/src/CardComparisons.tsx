@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { API, useText } from "./shared";
 import { openFamilyItem } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
@@ -38,13 +38,13 @@ const deliveryLabels: Record<string, { heading: [string, string]; open: [string,
   },
 };
 
-export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
+export function CardComparisons({ api, cardId, initialReplyId }: { api: API; cardId: string; initialReplyId?: string }) {
   const t = useText();
   const path = "/reflection/cards/" + encodeURIComponent(cardId);
   const [material, setMaterial] = useState<Material>();
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [leftId, setLeftId] = useState("");
+  const [leftId, setLeftId] = useState(initialReplyId ?? "");
   const [rightId, setRightId] = useState("");
   const [project, setProject] = useState<Ref>({ uri: "", revision: "" });
   const [prompt, setPrompt] = useState("");
@@ -54,9 +54,12 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const [restoredProcedure, setRestoredProcedure] = useState<{ version: number; draft: ProcedureFormData }>();
   const [focusStyle, setFocusStyle] = useState(false);
   const [missingReply, setMissingReply] = useState(false);
+  const [focusPair, setFocusPair] = useState(Boolean(initialReplyId));
+  const panel = useRef<HTMLDetailsElement>(null);
   const historyRef = useRef<HTMLUListElement>(null);
   const styleHeading = useRef<HTMLHeadingElement>(null);
   const promptRef = useRef<HTMLInputElement>(null);
+  const rightPicker = useRef<HTMLSelectElement>(null);
   const left = material?.replies.find((reply) => reply.id === leftId);
   const right = material?.replies.find((reply) => reply.id === rightId);
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
@@ -77,6 +80,16 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
     (promptRef.current ?? styleHeading.current)?.focus();
     setFocusStyle(false);
   }, [focusStyle]);
+
+  useEffect(() => {
+    if (initialReplyId && panel.current) panel.current.open = true;
+  }, [initialReplyId]);
+
+  useEffect(() => {
+    if (!focusPair || !material) return;
+    (rightPicker.current ?? styleHeading.current)?.focus();
+    setFocusPair(false);
+  }, [focusPair, material]);
 
   function restore(variants: Variants, configuration: Configuration) {
     setProject(configuration.project);
@@ -131,7 +144,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   }
 
   return (
-    <details className="family-sources card-comparisons" onToggle={(event) => {
+    <details ref={panel} className="family-sources card-comparisons" onToggle={(event) => {
       if (event.currentTarget.open && !loading) void load();
     }}>
       <summary>{t("Comparar respuestas", "Compare replies")}</summary>
@@ -187,7 +200,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
               <ReplyPicker label={t("Respuesta A", "Reply A")} replies={material.replies}
                 selected={left} excluded={rightId} choose={(id) => { setMissingReply(false); setLeftId(id); }} />
               <ReplyPicker label={t("Respuesta B", "Reply B")} replies={material.replies}
-                selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
+                pickerRef={rightPicker} selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
             </div>
           )}
           <ProjectPicker api={api} path={path} value={project} change={setProject} />
@@ -599,15 +612,16 @@ function OpenComparisonRef({ api, destination, label }: { api: API; destination:
   );
 }
 
-function ReplyPicker({ label, replies, selected, excluded, choose }: {
+function ReplyPicker({ label, replies, selected, excluded, choose, pickerRef }: {
   label: string; replies: Reply[]; selected?: Reply; excluded: string; choose: (id: string) => void;
+  pickerRef?: RefObject<HTMLSelectElement | null>;
 }) {
   const t = useText();
   return (
     <div>
       <label>
         {label}
-        <select value={selected?.id ?? ""} onChange={(event) => choose(event.target.value)}>
+        <select ref={pickerRef} value={selected?.id ?? ""} onChange={(event) => choose(event.target.value)}>
           <option value="">{t("Elige una respuesta", "Choose a reply")}</option>
           {replies.map((reply) => (
             <option key={reply.id} value={reply.id} disabled={reply.id === excluded}>
