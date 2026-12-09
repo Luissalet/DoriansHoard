@@ -142,6 +142,19 @@ def meeting_minutes(meeting_id):
     return row.get('title'), '\n\n'.join(parts), None, False
 
 
+def person_profile(person_id):
+    answer = family.call('people', 'get_person', {'person': person_id}, timeout=8)
+    row = answer.get('result')
+    if not answer.get('ok') or not isinstance(row, dict) or row.get('id') != person_id:
+        raise DomainError('family_document_unavailable', 502)
+    parts = [row['name']]
+    parts.extend(row[field] for field in ('summary', 'how_met', 'notes') if row.get(field))
+    facts = [fact['key'] + ': ' + fact['value'] for fact in row.get('facts', [])]
+    if facts:
+        parts.append('\n'.join(facts))
+    return row['name'], '\n\n'.join(parts), None, False
+
+
 def available_document(address):
     app, kind = address['app'], address['kind']
     if link_id := links_original_id(address):
@@ -180,6 +193,9 @@ def available_document(address):
         prefix, _, meeting_id = address['id'].partition('meeting-')
         if not prefix and meeting_id:
             return meeting_minutes(meeting_id)
+
+    if app == 'people' and kind == 'person':
+        return person_profile(address['id'])
 
     raise DomainError('family_document_unsupported', 422)
 

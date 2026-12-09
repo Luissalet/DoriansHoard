@@ -72,7 +72,7 @@ Save a report from **AI connections** to the archive to work with it as an assis
 
 In a source's detail, select a passage in the original and choose **Use selection as quote** to fill the proposed claim's verbatim quote.
 
-In **Sources**, paste a family address and use **Import original** to take the saved text of a Links article, a Kafka document page or meeting minutes stored in Talos. Kafka addresses without a page select the first page. The saved source opens with a link back to the original.
+In **Sources**, paste a family address and use **Import original** to take the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka addresses without a page select the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.
 

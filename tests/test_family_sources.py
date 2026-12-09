@@ -81,6 +81,37 @@ def test_imports_saved_meeting_minutes_without_generating_them(tmp_path, monkeyp
     assert calls == [('talos', 'minutes_get', {'minutes_id': 'synthetic', 'generate': False})]
 
 
+def test_imports_a_person_profile_as_an_attributed_source(tmp_path, monkeypatch):
+    calls = []
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        return {'ok': True, 'result': {
+            'id': 'synthetic-person', 'name': 'Fictional cartographer',
+            'summary': 'Keeps a collection of imaginary maps.',
+            'how_met': 'At an invented exhibition.', 'notes': 'Prefers printed atlases.',
+            'facts': [{'key': 'Project', 'value': 'Synthetic star atlas'}],
+            'aliases': [{'value': 'unused-fixture-alias'}],
+        }}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        uri = 'hoard://people/person/synthetic-person'
+        endpoint = '/api/family-sources/import-original'
+        response = client.post(endpoint, json={'uri': uri})
+        assert response.status_code == 200
+        saved = response.json()
+        assert saved['kind'] == 'attributed' and saved['author'] == 'people'
+        assert saved['title'] == 'Fictional cartographer'
+        assert saved['text'] == ('Fictional cartographer\n\nKeeps a collection of imaginary maps.\n\n'
+                                 'At an invented exhibition.\n\nPrefers printed atlases.\n\n'
+                                 'Project: Synthetic star atlas\n\n' + uri)
+        assert client.post(endpoint, json={'uri': uri}).json()['id'] == saved['id']
+    assert calls == [('people', 'get_person', {'person': 'synthetic-person'})] * 2
+
+
 def test_sends_the_literal_claim_to_its_original_link_as_a_highlight(tmp_path, monkeypatch):
     seen = []
 
