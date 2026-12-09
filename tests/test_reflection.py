@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
+from selfhoard.card_comparisons import material
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
@@ -71,6 +72,24 @@ def test_filing_a_turn_preserves_generated_attribution_and_the_exact_address(mem
                               'hoard://dorian/turn/' + turn['id'])
     assert memory.file_turn(turn['id'])['id'] == source['id']
     assert memory.search('invented')['matches'] == []
+
+
+def test_comparison_material_finds_replies_citing_the_same_source(memory, provider):
+    first = card(memory)
+    second = card(memory, source_id=first['source_id'])
+    unrelated = memory.add_card(CardInput(title='Synthetic map', text='An invented route.'))
+    memory.review_card(unrelated['id'], CardReview(state='confirmed'))
+    direct = complete(memory, preview(memory, provider[1], preferred_card_id=first['id']))
+    shared = complete(memory, preview(memory, provider[1], preferred_card_id=second['id']))
+    complete(memory, preview(memory, provider[1], preferred_card_id=unrelated['id']))
+    prepared = material(memory, first['id'])
+    assert prepared['card']['uri'] == 'hoard://dorian/card/' + first['id']
+    assert prepared['examples'][0]['excerpt'] == first['text']
+    assert prepared['examples'][0]['source']['uri'] == 'hoard://dorian/source/' + first['source_id']
+    assert prepared['examples'][0]['source']['revision']
+    assert {reply['id']: reply['direct'] for reply in prepared['replies']} == {
+        direct['id']: True, shared['id']: False,
+    }
 
 
 def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):

@@ -5,6 +5,7 @@ from .models import StrictModel
 from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, SendInput
 from .providers import ProviderInput
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
+from .card_comparisons import material
 
 
 class NetworkPolicy(StrictModel):
@@ -47,6 +48,10 @@ def install(app, store, space_of, providers, vaults):
         result=store(request).review_card(card_id,data)
         purge(request)
         return result
+
+    @app.get('/api/reflection/cards/{card_id}/comparison-material')
+    def comparison_material(card_id: str, request: Request):
+        return material(store(request), card_id)
 
     @app.delete('/api/reflection/cards/{card_id}')
     def delete_card(card_id: str, request: Request):

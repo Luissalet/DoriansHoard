@@ -1,5 +1,6 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FileFamilyItem, RelatedSources } from "./FamilySources";
+import { CardComparisons } from "./CardComparisons";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1420,6 +1421,7 @@ function Memories({
                   {t("Conversar sobre esta ficha", "Discuss this memory")}
                 </button>
                 <FileFamilyItem api={api} id={c.id} kind="card" />
+                <CardComparisons api={api} cardId={c.id} />
               </>
             )}
             {!!c.supporting_claims?.length && (
