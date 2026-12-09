@@ -88,6 +88,8 @@ On a source with a family origin, **Related across the family** looks up connect
 
 In the same section, add your own family links to any source. Open or remove a link from that source. The JSON archive keeps the saved links.
 
+On a reflection card, **Related across the family** looks up connections to its source. Links added or removed from the card are updated on the source as well.
+
 **Publish reference to memory** indexes a family source's address with a generic title and a link back to its saved copy. You can withdraw that reference from the source detail. Deleting the source also withdraws its reference.
 
 **Schedule a review** on a saved source creates a family deadline in Kafka with a link back to the source. Scheduling the same source again updates its deadline.

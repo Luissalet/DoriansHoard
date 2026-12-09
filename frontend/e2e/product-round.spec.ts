@@ -54,6 +54,39 @@ test("turns a source quote into a reflection card without creating a claim", asy
   expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
 });
 
+test("shares related family items and saved links between a reflection card and its source", async ({ page }) => {
+  await page.request.get("/api/session");
+  const excerpt = "An invented memory of an observatory.";
+  const source = await (await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic journal for related links", text: excerpt + "\n\nhoard://links/link/synthetic-journal",
+    kind: "attributed",
+  } })).json();
+  const card = await (await page.request.post("/api/reflection/cards", { headers: owner, data: {
+    title: "Synthetic reflection with family links", text: excerpt, source_id: source.id, attribution: "attributed",
+  } })).json();
+  await page.route("**/api/family/related?*", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("uri")).toBe("hoard://dorian/source/" + source.id);
+    return route.fulfill({ json: { items: [{
+      uri: "hoard://links/link/synthetic-appendix", app: "links", title: "Synthetic related appendix",
+    }] } });
+  });
+  await page.goto("/#/card/" + card.id);
+  const memory = page.locator("#reflection-card-" + card.id);
+  await memory.getByText("Relacionado en la familia", { exact: true }).click();
+  await expect(memory.getByRole("heading", { name: "Synthetic related appendix" })).toBeVisible();
+  await memory.getByRole("textbox", { name: "Dirección del vínculo" }).fill("hoard://people/person/synthetic-contact");
+  await memory.getByRole("textbox", { name: "Nombre del vínculo (opcional)" }).fill("Synthetic contact");
+  await memory.getByRole("button", { name: "Añadir vínculo" }).click();
+  await expect(memory.getByRole("button", { name: "Synthetic contact" })).toBeVisible();
+  await memory.getByRole("link", { name: "Ver fuente original" }).click();
+  const detail = page.locator("#source-detail");
+  await detail.getByText("Relacionado en la familia", { exact: true }).click();
+  await expect(detail.getByRole("button", { name: "Synthetic contact" })).toBeVisible();
+  await detail.getByRole("button", { name: "Quitar vínculo" }).click();
+  await expect(detail.getByRole("button", { name: "Synthetic contact" })).toHaveCount(0);
+  expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
+});
+
 test("filters reflection cards by content and type and still opens an addressed card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.request.get("/api/session");

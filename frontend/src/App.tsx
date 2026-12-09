@@ -1622,7 +1622,7 @@ function SourceDetail({
         )}
       </form>
       <SourceFollowUps source={source} api={api} />
-      <RelatedSources key={source.id} source={source} api={api} />
+      <RelatedSources sourceId={source.id} api={api} />
       <div className="source-danger">
         {!deletion ? (
           <button

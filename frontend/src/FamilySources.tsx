@@ -225,7 +225,7 @@ function ReviewDeadline({ api, source, people = false }: { api: API; source: Sou
   );
 }
 
-export function RelatedSources({ api, source }: { api: API; source: Source }) {
+export function RelatedSources({ api, sourceId }: { api: API; sourceId: string }) {
   const t = useText();
   const [results, setResults] = useState<Results | null>(null);
   const [searching, setSearching] = useState(false);
@@ -235,7 +235,7 @@ export function RelatedSources({ api, source }: { api: API; source: Source }) {
     setSearching(true);
     setResults(null);
     try {
-      const uri = familyUri("source", source.id);
+      const uri = familyUri("source", sourceId);
       setResults(await api<Results>("/family/related?uri=" + encodeURIComponent(uri)));
     } catch {
       setResults({ items: [], error: "failed" });
@@ -262,7 +262,7 @@ export function RelatedSources({ api, source }: { api: API; source: Source }) {
       }
     }}>
       <summary>{t("Relacionado en la familia", "Related across the family")}</summary>
-      {opened && <SourceFamilyLinks api={api} sourceId={source.id} />}
+      {opened && <SourceFamilyLinks api={api} sourceId={sourceId} />}
       {message && <p role="status">{message}</p>}
       {results?.error && (
         <button type="button" className="secondary small" onClick={load}>{t("Reintentar", "Retry")}</button>

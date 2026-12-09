@@ -88,6 +88,8 @@ En una fuente con procedencia de familia, **Relacionado en la familia** consulta
 
 En esa sección puedes añadir tus propios vínculos de familia a cualquier fuente, abrirlos o quitarlos. Los vínculos guardados se conservan en la copia JSON del archivo.
 
+En una ficha del Reflejo, **Relacionado en la familia** consulta los relacionados de su fuente. Los vínculos que añadas o quites desde la ficha se actualizan también en la fuente.
+
 **Publicar referencia en la memoria** indexa la dirección de una fuente de familia con un título genérico y un enlace de vuelta a su copia guardada. Puedes retirar la referencia desde el detalle. Al borrar la fuente también se retira su referencia.
 
 **Programar una revisión** en una fuente guardada crea un plazo en Kafka con enlace de vuelta a la fuente. Al volver a programarla se actualiza el mismo plazo.

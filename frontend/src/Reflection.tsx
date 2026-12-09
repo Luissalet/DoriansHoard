@@ -1,5 +1,5 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
-import { FileFamilyItem } from "./FamilySources";
+import { FileFamilyItem, RelatedSources } from "./FamilySources";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1408,6 +1408,7 @@ function Memories({
                 {t("Ver afirmación de origen", "View supporting claim")}
               </a>
             )}
+            {c.source_id && <RelatedSources api={api} sourceId={c.source_id} />}
             {c.expression && (
               <dl className="reflection-expression-meta">
                 <div>
