@@ -1,9 +1,17 @@
 import { useState } from "react";
 import { API, useText } from "./shared";
+import { openFamilyItem } from "./Family";
 
 type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
-type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[] };
+type Receipt = {
+  request_id: string;
+  status: "done" | "pending" | "failed";
+  result?: Ref;
+  details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string };
+};
+type Delivery = { operation: string; receipt: Receipt };
+type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 
 export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const t = useText();
@@ -30,7 +38,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
 
   return (
     <details className="family-sources" onToggle={(event) => {
-      if (event.currentTarget.open && !material && !loading && !loadError) void load();
+      if (event.currentTarget.open && !loading) void load();
     }}>
       <summary>{t("Comparar respuestas", "Compare replies")}</summary>
       {loading && <p role="status">{t("Cargando ejemplos y respuestas…", "Loading examples and replies…")}</p>}
@@ -56,9 +64,49 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
                 selected={right} excluded={leftId} choose={setRightId} />
             </div>
           )}
+          {material.deliveries.length > 0 && (
+            <section>
+              <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
+              <ul className="family-source-results">
+                {material.deliveries.map(({ receipt }) => (
+                  <li key={receipt.request_id}><ComparisonResult api={api} receipt={receipt} /></li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </details>
+  );
+}
+
+function ComparisonResult({ api, receipt }: { api: API; receipt: Receipt }) {
+  const t = useText();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState(false);
+  const destination = receipt.details?.comparison?.file ?? receipt.result;
+  if (!destination) return null;
+  const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };
+  const chosen = receipt.details?.chosen;
+  return (
+    <>
+      {chosen && <p>{choices[chosen]} · {receipt.details?.reason}</p>}
+      <button type="button" className="secondary small" disabled={opening} onClick={async () => {
+        setOpening(true);
+        setError(false);
+        try {
+          await openFamilyItem(api, destination.uri, destination.locator);
+        } catch {
+          setError(true);
+        } finally {
+          setOpening(false);
+        }
+      }}>{opening ? t("Abriendo…", "Opening…") : t("Abrir comparación", "Open comparison")}</button>
+      <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
+        {destination.locator && ` · ${destination.locator}`}
+      </p>
+      {error && <p role="alert">{t("No se pudo abrir la comparación.", "Could not open the comparison.")}</p>}
+    </>
   );
 }
 

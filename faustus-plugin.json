@@ -91,6 +91,9 @@
       {"uri": "hoard://dorian/decision-trial/{id}", "path": "/#/decision-trial/{id}"}
     ],
     "copilot": true,
+    "handoffs": [
+      {"v": 1, "tool": "attach_style_comparison", "accepts": ["atlas/file"], "result_kind": "dorian/card"}
+    ],
     "agent_contract": false,
     "stack": "python",
     "note": "Its MCP server authenticates with per-client credential files, not a bearer token, so the hub proxy does not call it; the hub lists, starts and backs it up (data/ holds the credential store: keep backups local)."

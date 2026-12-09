@@ -92,6 +92,39 @@ def test_comparison_material_finds_replies_citing_the_same_source(memory, provid
     }
 
 
+def test_received_comparison_links_only_the_chosen_card_and_recovers_its_receipt(tmp_path):
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        first = client.post('/api/reflection/cards', json={'title': 'First sample', 'text': 'A fictional sample.'}).json()
+        second = client.post('/api/reflection/cards', json={
+            'title': 'Other sample', 'text': first['text'], 'source_id': first['source_id'],
+        }).json()
+        for item in (first, second):
+            client.post('/api/reflection/cards/' + item['id'] + '/review', json={'state': 'confirmed'})
+        url = f"/api/reflection/cards/{first['id']}/comparison-material"
+        card_ref = client.get(url).json()['card']
+        file_ref = {'uri': 'hoard://atlas/file/synthetic-comparison', 'revision': 'fictional-r1', 'locator': 'page:2'}
+        request = {
+            'v': 1, 'request_id': 'synthetic-receipt', 'flow_id': 'synthetic-flow',
+            'origin': file_ref, 'scope': {'sphere': 'personal'},
+            'project': {'uri': 'hoard://atlas/project/example', 'revision': 'fictional-project'},
+            'payload': {
+                'card': card_ref, 'chosen': 'tie', 'reason': 'Both preserve the fictional wording.',
+                'comparison': {'file': file_ref, 'sha256': 'a' * 64, 'size_bytes': 123, 'mime': 'application/json'},
+            },
+        }
+        endpoint = '/api/reflection/style-comparisons'
+        receipt = client.post(endpoint, json=request).json()
+        assert receipt['status'] == 'done' and receipt['result'] == card_ref and receipt['outputs'] == [file_ref]
+        assert client.post(endpoint, json=request).json() == receipt
+        assert client.get('/api/reflection/family-deliveries/synthetic-receipt').json() == receipt
+        request['payload']['chosen'] = 'right'
+        assert client.post(endpoint, json=request).json()['code'] == 'request_mismatch'
+        assert client.get(url).json()['deliveries'] == [{'operation': 'attach_style_comparison', 'receipt': receipt}]
+        assert client.get(f"/api/reflection/cards/{second['id']}/comparison-material").json()['deliveries'] == []
+
+
 def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):
     ranked = memory.add_card(CardInput(title='Qué diría', text='Qué diría en esta situación.'))
     memory.review_card(ranked['id'], CardReview(state='confirmed'))

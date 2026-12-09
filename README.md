@@ -86,6 +86,8 @@ In **See the supporting memories**, select a citation to open its card. **Back t
 
 On a confirmed card, **Compare replies** gathers its verbatim examples and turns citing the same source. Select two replies, see which cite another item from the same source, and open their turns.
 
+The same panel opens style comparisons received for that card. Each entry keeps the choice, reason and reference to the comparison file.
+
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.

@@ -77,6 +77,18 @@ def make_server(url: str, token: str):
         """Read a source by source_id. Requires evidence.read; may expose unreviewed text."""
         return await call('read_evidence', {'id': id})
 
+    @server.tool(annotations=write)
+    async def attach_style_comparison(v: int, request_id: str, flow_id: str, origin: dict,
+                                      scope: dict, project: dict, payload: dict) -> dict:
+        """Attach a completed style comparison to the exact reviewed card. The payload contains card, comparison, chosen and reason."""
+        return await call('attach_style_comparison', dict(v=v, request_id=request_id, flow_id=flow_id,
+                          origin=origin, scope=scope, project=project, payload=payload))
+
+    @server.tool(annotations=read)
+    async def family_delivery_get(request_id: str) -> dict:
+        """Recover the receipt for an attached style comparison."""
+        return await call('family_delivery_get', {'request_id': request_id})
+
     @server.tool(annotations=read)
     async def get_changes(revision: str = '') -> dict:
         """Check for changed or removed shareable knowledge. Replace stale cached context.

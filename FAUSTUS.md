@@ -32,6 +32,8 @@ Las citas de recuerdos en un turno enlazan con la ficha que aporta la evidencia.
 
 **Comparar respuestas** reúne las citas literales de una ficha revisada con la referencia y revisión de su fuente. También identifica los turnos que citan esa misma fuente y distingue los que citan la ficha seleccionada.
 
+El MCP permite recibir una comparación con `attach_style_comparison` y recuperar su recibo con `family_delivery_get` mediante el permiso existente de aportaciones. El juicio y el enlace de Atlas aparecen solo en la ficha indicada. El recibo conserva la revisión y el localizador del archivo.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.

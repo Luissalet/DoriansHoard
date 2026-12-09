@@ -13,6 +13,7 @@ from pydantic import Field, ValidationError, field_validator
 from .models import StrictModel
 from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
+from .card_comparisons import AttachRequest, DeliveryQuery, attach, delivery_get
 
 Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read']
 
@@ -73,6 +74,8 @@ TOOLS = {
     'read_evidence': ('evidence.read', IdInput),
     'get_changes': ('context.read', RevisionInput),
     'submit_update': ('updates.write', UpdateInput),
+    'attach_style_comparison': ('updates.write', AttachRequest),
+    'family_delivery_get': ('updates.write', DeliveryQuery),
     'list_my_updates': ('updates.write', ContextInput),
     'list_scenarios': ('lab.run', StrictModel),
     'start_trial': ('lab.run', TrialInput),
@@ -224,6 +227,10 @@ class AgentHub(Store):
 
     def dispatch(self, db, grant, action, data, store, lab):
         space = grant['space']
+        if action == 'attach_style_comparison':
+            return attach(store, data)
+        if action == 'family_delivery_get':
+            return delivery_get(store, data.request_id)
         if action == 'connection_status':
             return {'agent': grant['name'], 'space': space, 'scopes': json.loads(grant['scopes']),
                     'expires_at': grant['expires_at'], 'review_required': True,

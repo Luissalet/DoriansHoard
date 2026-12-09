@@ -144,6 +144,9 @@ class Reflection(Store):
               CREATE TABLE IF NOT EXISTS persona(id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, revision TEXT NOT NULL);
               CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
                 payload TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL);
+              CREATE TABLE IF NOT EXISTS card_comparisons(card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+                operation TEXT NOT NULL, origin TEXT NOT NULL, request_id TEXT NOT NULL,
+                fingerprint TEXT NOT NULL, receipt TEXT NOT NULL, PRIMARY KEY(operation, origin, request_id));
               CREATE TABLE IF NOT EXISTS card_claims(card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
                 claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE, PRIMARY KEY(card_id,claim_id));
               CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, audience TEXT NOT NULL, created_at TEXT NOT NULL);
