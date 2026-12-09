@@ -201,6 +201,28 @@ def install(app, store, space_of):
         ))
         return source | {'partial': partial or len(text) > room}
 
+    @app.post('/api/claims/{claim_id}/family-copy')
+    def file_claim_quote(claim_id: str, request: Request):
+        if space_of(request) != 'personal':
+            return {'ok': False, 'reason': 'demo'}
+        archive = store(request)
+        with archive.connect() as db:
+            claim = archive.get(db, 'claims', claim_id)
+            source = archive.get(db, 'sources', claim['source_id'])
+        reference = 'hoard://dorian/claim/' + quote(claim_id, safe='')
+        answer = family.call('kafka', 'doc_add_text', {
+            'title': source['title'][:160],
+            'text': claim['quote'] + '\n\n' + reference,
+        }, timeout=12)
+        result = answer.get('result')
+        if not answer.get('ok') or not isinstance(result, dict):
+            return {'ok': False}
+        documents = result.get('documents') or []
+        document_id = result.get('duplicate_of') or (documents[0].get('id') if documents else None)
+        if not document_id:
+            return {'ok': False}
+        return {'ok': True, 'uri': 'hoard://kafka/document/' + quote(str(document_id), safe='')}
+
     @app.post('/api/sources/{source_id}/review-deadline')
     def create_review_deadline(source_id: str, data: ReviewDeadline, request: Request):
         if space_of(request) != 'personal':

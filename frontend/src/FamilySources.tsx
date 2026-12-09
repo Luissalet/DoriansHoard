@@ -22,6 +22,51 @@ async function openFamilyItem(api: API, uri: string, locator: string | null = nu
   return result;
 }
 
+export function FileFamilyQuote({ api, claimId }: { api: API; claimId: string }) {
+  const t = useText();
+  const [document, setDocument] = useState("");
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function fileOrOpen() {
+    setPending(true);
+    setMessage("");
+    try {
+      if (document) {
+        await openFamilyItem(api, document);
+      } else {
+        const result = await api<{ ok: boolean; uri?: string; reason?: string }>(
+          "/claims/" + encodeURIComponent(claimId) + "/family-copy", {},
+        );
+        if (result.reason === "demo") {
+          setMessage(t("Abre el archivo personal para archivar la cita.", "Open the personal archive to file the quote."));
+          return;
+        }
+        if (!result.ok || !result.uri) throw Error("not_filed");
+        setDocument(result.uri);
+        setMessage(t("Cita archivada.", "Quote filed."));
+      }
+    } catch {
+      setMessage(document
+        ? t("No se ha podido abrir el documento.", "Could not open the document.")
+        : t("No se ha podido archivar la cita. Vuelve a intentarlo.", "Could not file the quote. Try again."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="family-source-actions">
+      <button type="button" className="secondary small" disabled={pending} onClick={fileOrOpen}>
+        {pending ? t("En curso…", "Working…") : document
+          ? t("Abrir documento en Kafka", "Open document in Kafka")
+          : t("Archivar cita en Kafka", "File quote in Kafka")}
+      </button>
+      {message && <span role="status">{message}</span>}
+    </div>
+  );
+}
+
 export function PublishSourceReference({ api, source }: { api: API; source: Source }) {
   const t = useText();
   const path = "/sources/" + encodeURIComponent(source.id) + "/family-reference";

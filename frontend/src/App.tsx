@@ -40,7 +40,7 @@ import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 import { itemPages, linkedItem, LinkedItem } from "./open-uri";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
-import { FamilySources, PublishSourceReference, RelatedSources, ReviewDeadline } from "./FamilySources";
+import { FamilySources, FileFamilyQuote, PublishSourceReference, RelatedSources, ReviewDeadline } from "./FamilySources";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -1043,6 +1043,7 @@ function ClaimDetail({
           {t("Llevar al reflejo", "Add to the reflection")}
         </button>
       )}
+      <FileFamilyQuote key={claim.id} api={api} claimId={claim.id} />
       <dl>
         <dt>{t("Fuente", "Source")}</dt>
         <dd>{source.title}</dd>

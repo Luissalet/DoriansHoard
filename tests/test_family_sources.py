@@ -36,6 +36,33 @@ def test_imports_saved_text_directly_from_original_apps(tmp_path, monkeypatch):
     ]
 
 
+def test_files_the_literal_quote_with_a_link_back(tmp_path, monkeypatch):
+    sent = []
+
+    def call(app, tool, args, **options):
+        sent.append((app, tool, args))
+        result = {'documents': [{'id': 'synthetic-doc'}]} if len(sent) == 1 else {'duplicate_of': 'synthetic-doc'}
+        return {'ok': True, 'result': result}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        source = client.post('/api/sources', json={
+            'title': 'Synthetic field notes', 'text': 'A literal passage. A separate detail.', 'kind': 'attributed',
+        }).json()
+        claim = client.post('/api/claims', json={
+            'source_id': source['id'], 'text': 'A synthetic interpretation.',
+            'quote': 'A literal passage.', 'kind': 'inference',
+        }).json()
+        for _ in range(2):
+            filed = client.post('/api/claims/' + claim['id'] + '/family-copy', json={}).json()
+            assert filed == {'ok': True, 'uri': 'hoard://kafka/document/synthetic-doc'}
+    assert sent == [('kafka', 'doc_add_text', {
+        'title': 'Synthetic field notes', 'text': 'A literal passage.\n\nhoard://dorian/claim/' + claim['id'],
+    })] * 2
+
+
 def test_search_and_file_family_evidence(tmp_path, monkeypatch):
     row = {'uri': ORIGIN, 'title': 'Synthetic lighthouse', 'snippet': 'A synthetic observation.',
            'locator': 'page:2'}
