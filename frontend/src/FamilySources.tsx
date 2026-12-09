@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { refreshOpenViews } from "./copilot-context";
 import { API, Source, useText } from "./shared";
+import { familyUri } from "./open-uri";
 import "./family-sources.css";
 
 type Reference = {
@@ -11,8 +12,50 @@ type Reference = {
   locator: string | null;
   snippet: string;
 };
-type Results = { items: Reference[]; error?: string; cached?: boolean };
+type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
 type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
+
+export function RelatedSources({ api, source }: { api: API; source: Source }) {
+  const t = useText();
+  const [results, setResults] = useState<Results | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  async function load() {
+    setSearching(true);
+    setResults(null);
+    try {
+      const uri = familyUri("source", source.id);
+      setResults(await api<Results>("/family/related?uri=" + encodeURIComponent(uri)));
+    } catch {
+      setResults({ items: [], error: "failed" });
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const message = searching
+    ? t("Buscando en las otras aplicaciones…", "Looking in the other apps…")
+    : results?.reason === "declined"
+      ? t("Elemento privado: no se consulta la memoria.", "Private item: the memory is not asked.")
+      : results?.error
+        ? t("La memoria central no ha podido contestar.", "Central memory could not answer.")
+        : results?.items?.length === 0
+          ? t("Nada relacionado en otras aplicaciones", "Nothing related in other apps")
+          : "";
+
+  return (
+    <details className="family-sources" onToggle={(event) => {
+      if (event.currentTarget.open && !results && !searching) void load();
+    }}>
+      <summary>{t("Relacionado en la familia", "Related across the family")}</summary>
+      {message && <p role="status">{message}</p>}
+      {results?.error && (
+        <button type="button" className="secondary small" onClick={load}>{t("Reintentar", "Retry")}</button>
+      )}
+      <SourceResults api={api} results={results} />
+    </details>
+  );
+}
 
 export function FamilySources({ api }: { api: API }) {
   const t = useText();
@@ -61,13 +104,21 @@ export function FamilySources({ api }: { api: API }) {
         </button>
       </form>
       {state && <p role="status">{state}</p>}
-      {results?.cached && <p role="status">{t("Resultados de la última consulta.", "Results from the last search.")}</p>}
-      {!!results?.items.length && (
-        <ul className="family-source-results">
-          {results.items.map((item) => <li key={item.uri}><FamilySource api={api} item={item} /></li>)}
-        </ul>
-      )}
+      <SourceResults api={api} results={results} />
     </details>
+  );
+}
+
+function SourceResults({ api, results }: { api: API; results: Results | null }) {
+  const t = useText();
+  if (!results?.items?.length) return null;
+  return (
+    <>
+      {results.cached && <p role="status">{t("Resultados de la última consulta.", "Results from the last search.")}</p>}
+      <ul className="family-source-results">
+        {results.items.map((item) => <li key={item.uri}><FamilySource api={api} item={item} /></li>)}
+      </ul>
+    </>
   );
 }
 

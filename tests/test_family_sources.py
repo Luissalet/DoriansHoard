@@ -41,3 +41,29 @@ def test_search_and_file_family_evidence(tmp_path, monkeypatch):
                            headers={'X-Hoard-Space': 'demo'})
         assert demo.json() == {'items': [], 'error': 'demo'}
     assert calls == [('lighthouse', {'sphere': 'personal'}), (ORIGIN, {'sphere': 'personal'})]
+
+
+def test_related_reads_only_the_external_address(tmp_path, monkeypatch):
+    calls = []
+
+    def around(uri, **options):
+        calls.append((uri, options['depth']))
+        return {'ok': True, 'result': {'nodes': [
+            {'uri': ORIGIN},
+            {'uri': 'hoard://fixture/note/companion', 'title': 'Synthetic companion'},
+        ]}}
+
+    monkeypatch.setattr(fam_know, 'around', around)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        private = client.post('/api/sources', json={'title': 'Synthetic private note', 'text': ORIGIN}).json()
+        imported = client.post('/api/family-sources', json={'uri': ORIGIN, 'snippet': 'Synthetic excerpt'}).json()
+        results = []
+        for item in (private, imported):
+            results.append(client.get('/api/family/related', params={
+                'uri': 'hoard://dorian/source/' + item['id'], 'text': 'Synthetic text that should stay local',
+            }).json())
+        assert results[0]['reason'] == 'declined'
+        assert results[1]['items'][0]['title'] == 'Synthetic companion'
+    assert calls == [(ORIGIN, 1)]

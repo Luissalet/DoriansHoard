@@ -68,6 +68,8 @@ Save a report from **AI connections** to the archive to work with it as an assis
 
 **Find sources across the family** searches personal central memory by words or a family address. From a result you can open the original or save its reference and available excerpt to the archive as attributed evidence.
 
+On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.
+
 In **AI connections**, choose the scopes and expiry when you create a credential for the personal or demo archive. You can view the expiry, pause connections for the current archive, review submissions and revoke credentials. Import the app's local stdio MCP configuration into the client and keep the credential private. The adapter uses `SELFHOARD_URL` (defaults to `http://127.0.0.1:8741`) and `SELFHOARD_TOKEN`, or a JSON file supplied with `--credential-file`. Consult `connection_status` first. Use `read_context` and `get_changes` to poll for reviewed context, `read_evidence` for permitted sources and `read_reflection` for the portrait and cards with independent `reflection.read` permission. `submit_update` and `list_my_updates` handle attributed submissions. `list_scenarios`, `start_trial`, `read_trial` and `list_trials` work with the manual demonstration. See [MCP setup, tools and trust boundaries](docs/MCP.md).
 
 **Faustus connector.** The plugin uses Dorian’s stdio MCP adapter with the credential file configured in the manifest. The owner setup in `scripts/connect_faustus.py` creates a personal credential with `context.read` and `updates.write`. To read the reflection, use a credential created with `reflection.read`.

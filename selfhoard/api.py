@@ -18,7 +18,7 @@ from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_bac
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
 from .hoard_link.guard import install_guard
-from .hoard_link import family, fam_open, fam_related
+from .hoard_link import family, fam_open
 from .hoard_link.uri_links_element import URI_LINKS_JS
 from pydantic import Field
 
@@ -277,11 +277,6 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
     def clear_trials(request: Request):
         lab(request).clear()
         return {'ok': True}
-
-    @app.get(fam_related.RELATED_PATH, include_in_schema=False)
-    def related_items():
-        # This archive has no public title or name metadata.
-        return fam_related.declined('private')
 
     fam_open.install_fastapi(app, timeout_s=3.0)
     # The shared Faustus assistant panel: routes and launcher go before the static catch-all.

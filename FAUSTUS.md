@@ -9,3 +9,5 @@ Las herramientas MCP consultan información y presentan aportaciones. La revisi�
 Usa las direcciones declaradas en `x-family.open` para volver desde una cita al elemento de Dorian. El manifiesto recoge las rutas de fuentes, afirmaciones, revisiones, sujetos, retrato, fichas, conversaciones y laboratorio. La migración figura como metadato de la memoria central.
 
 La pantalla Conexiones IA busca en la memoria central del ámbito personal y archiva los resultados elegidos como fuentes atribuidas. Una fuente incorporada queda disponible mediante `read_evidence` con los mismos permisos que las demás fuentes. Una aportación de otra aplicación puede conservar su dirección en `source_reference` al llamar a `submit_update`.
+
+El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
