@@ -82,6 +82,8 @@ En esa sección puedes añadir tus propios vínculos de familia a cualquier fuen
 
 **Programar una revisión** en una fuente guardada crea un plazo en Kafka con enlace de vuelta a la fuente. Al volver a programarla se actualiza el mismo plazo.
 
+En una fuente que procede de una ficha de People, **Crear recordatorio en People** añade un recordatorio con el texto, la fecha y un enlace de regreso a la fuente. Puedes abrir el recordatorio desde el detalle.
+
 **Archivar cita en Kafka** en el detalle de una afirmación archiva la cita literal con un enlace de vuelta a la afirmación. Puedes abrir el documento resultante desde allí. Si la cita y su dirección coinciden, se reutiliza la copia.
 
 En una afirmación procedente de Links, **Subrayar en Links** guarda la cita literal en el artículo original con un enlace de vuelta a la afirmación y permite abrir el subrayado guardado.

@@ -40,7 +40,7 @@ import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 import { itemPages, linkedItem, LinkedItem } from "./open-uri";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
-import { FamilySources, FileFamilyQuote, PublishSourceReference, RelatedSources, ReviewDeadline } from "./FamilySources";
+import { FamilySources, FileFamilyQuote, PublishSourceReference, RelatedSources, SourceFollowUps } from "./FamilySources";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -1526,7 +1526,7 @@ function SourceDetail({
           </p>
         )}
       </form>
-      <ReviewDeadline key={source.id + "-deadline"} source={source} api={api} />
+      <SourceFollowUps source={source} api={api} />
       <RelatedSources key={source.id} source={source} api={api} />
       <div className="source-danger">
         {!deletion ? (

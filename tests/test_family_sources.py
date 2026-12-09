@@ -249,6 +249,31 @@ def test_schedule_a_followup_in_the_family(tmp_path, monkeypatch):
     assert 'Synthetic note' not in repr(calls)
 
 
+def test_schedules_a_reminder_for_the_source_person_with_a_link_back(tmp_path, monkeypatch):
+    calls = []
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        return {'ok': True, 'result': {'reminder': {'id': 'synthetic-reminder'}}}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        source = client.post('/api/sources', json={
+            'title': 'Fictional cartographer', 'kind': 'attributed',
+            'text': 'Synthetic profile.\n\nhoard://people/person/synthetic-person',
+        }).json()
+        response = client.post('/api/sources/' + source['id'] + '/review-deadline', json={
+            'day': '2040-01-03', 'title': 'Ask about the next atlas.', 'destination': 'people',
+        })
+        assert response.json() == {'ok': True, 'uri': 'hoard://people/reminder/synthetic-reminder'}
+    assert calls == [('people', 'add_reminder', {
+        'person': 'synthetic-person', 'due': '2040-01-03',
+        'text': 'Ask about the next atlas.\n\nhoard://dorian/source/' + source['id'],
+    })]
+
+
 def test_publish_and_withdraw_only_the_family_reference(tmp_path, monkeypatch):
     calls = []
 

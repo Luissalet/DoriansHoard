@@ -114,14 +114,26 @@ export function PublishSourceReference({ api, source }: { api: API; source: Sour
   );
 }
 
-export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
+export function SourceFollowUps({ api, source }: { api: API; source: Source }) {
+  const personOrigin = ["attributed", "assistant"].includes(source.kind)
+    && /^hoard:\/\/people\/person\/[^\s#]+(?:#[^\s]+)?$/.test(source.text.trimEnd().split(/\r?\n/).at(-1)?.trim() ?? "");
+  return (
+    <>
+      {personOrigin && <ReviewDeadline api={api} source={source} people />}
+      <ReviewDeadline api={api} source={source} />
+    </>
+  );
+}
+
+function ReviewDeadline({ api, source, people = false }: { api: API; source: Source; people?: boolean }) {
   const t = useText();
   const [day, setDay] = useState("");
+  const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; uri?: string; reason?: string }>();
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState(false);
-  const deadline = result?.ok ? result.uri : undefined;
+  const resultUri = result?.ok ? result.uri : undefined;
 
   async function save() {
     setSaving(true);
@@ -130,7 +142,8 @@ export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
     try {
       setResult(await api("/sources/" + encodeURIComponent(source.id) + "/review-deadline", {
         day,
-        title: t("Revisar una fuente de Dorian", "Review a Dorian source"),
+        title: people ? note : t("Revisar una fuente de Dorian", "Review a Dorian source"),
+        destination: people ? "people" : "kafka",
       }));
     } catch {
       setResult({ ok: false });
@@ -139,7 +152,7 @@ export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
     }
   }
 
-  async function openDeadline(uri: string) {
+  async function openFollowUp(uri: string) {
     setOpenError(false);
     setOpening(true);
     try {
@@ -153,31 +166,53 @@ export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
 
   return (
     <details className="family-sources">
-      <summary>{t("Programar una revisión", "Schedule a review")}</summary>
+      <summary>{people ? t("Crear recordatorio en People", "Create reminder in People")
+        : t("Programar una revisión", "Schedule a review")}</summary>
       <form className="family-source-search" onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}>
         <label>
-          {t("Fecha de revisión", "Review date")}
-          <input type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
+          {people ? t("Fecha del recordatorio", "Reminder date") : t("Fecha de revisión", "Review date")}
+          <input type="date" value={day} disabled={saving} onChange={(event) => {
+            setDay(event.target.value);
+            if (people) setResult(undefined);
+          }} required />
         </label>
-        <button type="submit" className="secondary" disabled={saving || !day}>
-          {saving ? t("Guardando…", "Saving…") : t("Guardar plazo en Kafka", "Save deadline in Kafka")}
+        {people && (
+          <label>
+            {t("Texto del recordatorio", "Reminder text")}
+            <input value={note} disabled={saving} maxLength={1998 - familyUri("source", source.id).length} onChange={(event) => {
+              setNote(event.target.value);
+              setResult(undefined);
+            }} required />
+          </label>
+        )}
+        <button type="submit" className="secondary"
+          disabled={saving || !day || (people && (!note.trim() || Boolean(resultUri)))}>
+          {saving ? t("Guardando…", "Saving…") : people
+            ? t("Guardar recordatorio", "Save reminder")
+            : t("Guardar plazo en Kafka", "Save deadline in Kafka")}
         </button>
       </form>
-      {deadline && (
+      {resultUri && (
         <div className="family-source-actions">
-          <span role="status">{t("Plazo guardado.", "Deadline saved.")}</span>
-          <button type="button" className="text-button" disabled={opening} onClick={() => openDeadline(deadline)}>
-            {opening ? t("Abriendo…", "Opening…") : t("Abrir plazo en Kafka", "Open deadline in Kafka")}
+          <span role="status">{people ? t("Recordatorio guardado.", "Reminder saved.")
+            : t("Plazo guardado.", "Deadline saved.")}</span>
+          <button type="button" className="text-button" disabled={opening} onClick={() => openFollowUp(resultUri)}>
+            {opening ? t("Abriendo…", "Opening…") : people
+              ? t("Abrir recordatorio en People", "Open reminder in People")
+              : t("Abrir plazo en Kafka", "Open deadline in Kafka")}
           </button>
         </div>
       )}
-      {openError && <p role="alert">{t("No se ha podido abrir el plazo.", "Could not open the deadline.")}</p>}
+      {resultUri && openError && <p role="alert">{people
+        ? t("No se ha podido abrir el recordatorio.", "Could not open the reminder.")
+        : t("No se ha podido abrir el plazo.", "Could not open the deadline.")}</p>}
       {result && !result.ok && <p role="alert">{result.reason === "demo"
-        ? t("Abre el archivo personal para guardar un plazo de revisión.", "Open the personal archive to save a review deadline.")
-        : t("No se ha podido guardar el plazo en Kafka. Vuelve a intentarlo.", "Could not save the deadline in Kafka. Try again.")}</p>}
+        ? t("Abre el archivo personal para guardar el seguimiento.", "Open the personal archive to save the follow-up.")
+        : people ? t("No se ha podido guardar el recordatorio en People. Vuelve a intentarlo.", "Could not save the reminder in People. Try again.")
+          : t("No se ha podido guardar el plazo en Kafka. Vuelve a intentarlo.", "Could not save the deadline in Kafka. Try again.")}</p>}
     </details>
   );
 }

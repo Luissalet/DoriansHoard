@@ -82,6 +82,8 @@ In the same section, add your own family links to any source. Open or remove a l
 
 **Schedule a review** on a saved source creates a family deadline in Kafka with a link back to the source. Scheduling the same source again updates its deadline.
 
+On a source from a People profile, **Create reminder in People** adds a reminder with the chosen text, date and a link back to the source. Open the saved reminder from the source detail.
+
 **File quote in Kafka** on a claim files the literal quote with a link back to the claim. The resulting document opens directly and an identical quote and address reuse the existing copy.
 
 On a claim from a Links source, **Highlight in Links** saves its literal quote in the original article with a link back to the claim and opens the saved highlight.

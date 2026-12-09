@@ -2,6 +2,7 @@
 
 from datetime import date
 from threading import Lock
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import Request
@@ -32,6 +33,7 @@ class FamilyAddress(StrictModel):
 class ReviewDeadline(StrictModel):
     day: date
     title: str
+    destination: Literal['kafka', 'people'] = 'kafka'
 
 
 def references(rows, locator=None, excluded=()):
@@ -335,8 +337,22 @@ def install(app, store, space_of):
             return {'ok': False, 'reason': 'demo'}
         archive = store(request)
         with archive.connect() as db:
-            archive.get(db, 'sources', source_id)
+            source = archive.get(db, 'sources', source_id)
         reference = 'hoard://dorian/source/' + quote(source_id, safe='')
+        if data.destination == 'people':
+            origin = source_origin(source)
+            if not origin or (origin['app'], origin['kind']) != ('people', 'person'):
+                return {'ok': False, 'reason': 'unavailable'}
+            answer = family.call('people', 'add_reminder', {
+                'person': origin['id'],
+                'due': data.day.isoformat(),
+                'text': data.title.strip() + '\n\n' + reference,
+            }, timeout=8)
+            result = answer.get('result')
+            reminder = result.get('reminder') if isinstance(result, dict) else None
+            if not answer.get('ok') or not isinstance(reminder, dict) or not reminder.get('id'):
+                return {'ok': False, 'reason': 'unavailable'}
+            return {'ok': True, 'uri': 'hoard://people/reminder/' + quote(str(reminder['id']), safe='')}
         answer = family.call('kafka', 'deadline_add', {
             'title': data.title,
             'date': data.day.isoformat(),
