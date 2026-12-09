@@ -29,6 +29,31 @@ test("turns a selection in the original source into a literal claim", async ({ p
   expect(removed.ok()).toBe(true);
 });
 
+test("turns a source quote into a reflection card without creating a claim", async ({ page }) => {
+  await page.request.get("/api/session");
+  const quote = "An invented memory of a sundial.";
+  const source = await (await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic journal for direct card", text: quote + "\nAnother imaginary observation.",
+    kind: "attributed", author: "Fictional diarist",
+  } })).json();
+  await page.goto("/#/source/" + source.id);
+  const create = page.getByRole("button", { name: "Crear ficha en el reflejo" });
+  await expect(create).toBeDisabled();
+  await page.getByRole("textbox", { name: "Cita literal de esta fuente" }).fill(quote);
+  await create.click();
+  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: source.title }) });
+  await expect(card).toBeFocused();
+  await expect(card.getByText("Por revisar", { exact: true })).toBeVisible();
+  const state = await (await page.request.get("/api/reflection", { headers: owner })).json();
+  expect(state.cards.find((entry: { source_id: string }) => entry.source_id === source.id)).toMatchObject({
+    attribution: "attributed", author: source.author, text: quote, supporting_claims: [], state: "proposed",
+  });
+  await card.getByRole("link", { name: "Ver fuente original" }).click();
+  await expect(page.locator("#source-title")).toHaveText(source.title);
+  await expect(page.getByText("Afirmaciones de esta fuente (0)")).toBeVisible();
+  expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
+});
+
 test("opens an exact claim from its source and returns to the original", async ({ page }) => {
   await page.request.get("/api/session");
   const source = await (await page.request.post("/api/sources", { headers: owner, data: {

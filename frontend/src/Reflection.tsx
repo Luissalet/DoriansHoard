@@ -1339,6 +1339,11 @@ function Memories({
             </div>
             <p className="reflection-answer"><FamilyText text={c.text} /></p>
             <CopyFamilyAddress kind="card" id={c.id} />
+            {c.source_id && (
+              <a className="text-button" href={`#/source/${encodeURIComponent(c.source_id)}`}>
+                {t("Ver fuente original", "View original source")}
+              </a>
+            )}
             {c.state === "confirmed" && (
               <button type="button" className="secondary small" disabled={busy} onClick={() => discuss(c)}>
                 <MessageCircle size={16} />

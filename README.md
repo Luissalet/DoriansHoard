@@ -74,6 +74,8 @@ In **Sources**, search by title, author or text to open the saved original. A ne
 
 In **Claims from this source**, check each claim's status and open its review. A newly saved proposal links to its review, and each claim links back to the source.
 
+With a verbatim quote in the Sources form, **Create reflection card** opens a memory for review with the source's attribution and author. The card links back to the original.
+
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.

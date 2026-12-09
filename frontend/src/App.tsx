@@ -196,6 +196,10 @@ function Workspace({
     setSourceId(id);
     setSelected(null);
   };
+  const openReflectionCard = (id: string) => {
+    navigate("reflection");
+    setLinked({ kind: "card", id, local: true });
+  };
   const archiveRef = useRef(archive);
   archiveRef.current = archive;
   useEffect(() => {
@@ -756,10 +760,7 @@ function Workspace({
                             const updated = await refresh();
                             if (reviewing) reviewPending(updated.claims, claim.id);
                           }}
-                          openReflectionCard={(id) => {
-                            navigate("reflection");
-                            setLinked({ kind: "card", id, local: true });
-                          }}
+                          openReflectionCard={openReflectionCard}
                         />
                       </aside>
                     )}
@@ -891,6 +892,7 @@ function Workspace({
                           busy={busy}
                           act={act}
                           refresh={refresh}
+                          openReflectionCard={openReflectionCard}
                           backToSources={() => {
                             setLinked(null);
                             setSourceId(null);
@@ -1396,9 +1398,16 @@ function SourceDetail({
   busy,
   act,
   refresh,
+  openReflectionCard,
   backToSources,
   removed,
-}: Actions & { source: Source; archive: Archive; backToSources: () => void; removed: (message?: string) => void }) {
+}: Actions & {
+  source: Source;
+  archive: Archive;
+  openReflectionCard: (id: string) => void;
+  backToSources: () => void;
+  removed: (message?: string) => void;
+}) {
   const t = useText(),
     [quote, setQuote] = useState(""),
     [interpret, setInterpret] = useState(""),
@@ -1568,9 +1577,28 @@ function SourceDetail({
             </select>
           </label>
         )}
-        <button className="primary" disabled={busy}>
-          {t("Enviar a revisión", "Send for review")}
-        </button>
+        <div className="button-row">
+          <button className="primary" disabled={busy}>
+            {t("Enviar a revisión", "Send for review")}
+          </button>
+          {source.kind !== "fiction" && (
+            <button type="button" className="secondary" disabled={busy || !quote.trim()}
+              onClick={() => act(async () => {
+                const card = await api<{ id: string }>("/reflection/cards", {
+                  kind: "memory",
+                  title: source.title,
+                  text: quote,
+                  source_id: source.id,
+                  attribution: source.kind,
+                  author: Array.from(source.author).slice(0, 100).join(""),
+                });
+                openReflectionCard(card.id);
+              })}>
+              <BookOpen size={16} aria-hidden="true" />
+              {t("Crear ficha en el reflejo", "Create reflection card")}
+            </button>
+          )}
+        </div>
         {savedClaimId && (
           <p className="success-text" role="status">
             {t("Propuesta guardada.", "Proposal saved.")}{" "}
