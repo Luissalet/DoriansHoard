@@ -179,11 +179,38 @@ export function RelatedSources({ api, source }: { api: API; source: Source }) {
   );
 }
 
-export function FamilySources({ api }: { api: API }) {
+export function FamilySources({ api, onImported }: {
+  api: API;
+  onImported?: (source: Source & { partial: boolean }) => void;
+}) {
   const t = useText();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
   const [searching, setSearching] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+
+  async function importOriginal() {
+    setImporting(true);
+    setImportError("");
+    try {
+      const source = await api<Source & { partial: boolean }>("/family-sources/import-original", { uri: query.trim() });
+      await refreshOpenViews();
+      onImported?.(source);
+    } catch (error) {
+      const messages: Record<string, [string, string]> = {
+        family_document_unsupported: ["Pega la dirección de un enlace de Links o un documento de Kafka.", "Paste a Links address or a Kafka document address."],
+        family_page_address: ["Indica la página con #page: seguido de su número.", "Use #page: followed by the page number."],
+        family_document_empty: ["El original todavía no tiene texto disponible.", "The original has no text available yet."],
+        family_document_demo: ["Abre el archivo personal para importar el original.", "Open the personal archive to import the original."],
+      };
+      setImportError(t(...(messages[(error as Error).message] ?? [
+        "No se ha podido leer el original. Vuelve a intentarlo.", "Could not read the original. Try again.",
+      ])));
+    } finally {
+      setImporting(false);
+    }
+  }
 
   async function search() {
     setSearching(true);
@@ -218,14 +245,23 @@ export function FamilySources({ api }: { api: API }) {
       }}>
         <label>
           {t("Palabras o dirección de familia", "Words or family address")}
-          <input value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input value={query} onChange={(event) => {
+            setQuery(event.target.value);
+            setImportError("");
+          }} />
         </label>
-        <button type="submit" className="primary" disabled={searching || !query.trim()}>
+        <button type="submit" className="primary" disabled={searching || importing || !query.trim()}>
           <Search size={16} />
           {results?.error && results.error !== "demo" ? t("Reintentar", "Retry") : t("Buscar", "Search")}
         </button>
+        {onImported && /^hoard:\/\//i.test(query.trim()) && (
+          <button type="button" className="secondary" disabled={searching || importing} onClick={importOriginal}>
+            {importing ? t("Importando el original…", "Importing original…") : t("Importar original", "Import original")}
+          </button>
+        )}
       </form>
       {state && <p role="status">{state}</p>}
+      {importError && <p role="alert">{importError}</p>}
       <SourceResults api={api} results={results} />
     </details>
   );

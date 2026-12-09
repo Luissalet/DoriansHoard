@@ -68,6 +68,8 @@ Desde **Conexiones IA** puedes guardar una aportación en el archivo como fuente
 
 **Buscar fuentes en la familia** consulta la memoria central del ámbito personal por palabras o por dirección de familia. Desde un resultado puedes abrir el original o guardar en el archivo su referencia y el extracto disponible como evidencia atribuida.
 
+En **Fuentes**, pega una dirección de Links o Kafka y pulsa **Importar original** para traer el texto guardado del enlace o una página del documento desde su aplicación. Una dirección de Kafka sin página selecciona la primera. La fuente guardada se abre con el enlace al original.
+
 En una fuente con procedencia de familia, **Relacionado en la familia** consulta los vínculos del original por su dirección. El texto privado de las fuentes permanece en el archivo.
 
 **Publicar referencia en la memoria** indexa la dirección de una fuente de familia con un título genérico y un enlace de vuelta a su copia guardada. Puedes retirar la referencia desde el detalle. Al borrar la fuente también se retira su referencia.

@@ -25,6 +25,10 @@ class FamilySearch(StrictModel):
     query: str
 
 
+class FamilyAddress(StrictModel):
+    uri: str
+
+
 class ReviewDeadline(StrictModel):
     day: date
     title: str
@@ -96,6 +100,43 @@ def search(query):
     return {'items': items, 'cached': bool(response.get('cached'))}
 
 
+def available_document(address):
+    app, kind = address['app'], address['kind']
+    if app == 'links' and kind in ('link', 'document'):
+        parts, offset = [], 0
+        while offset < 98_000:
+            answer = family.call('links', 'read_link', {
+                'id': address['id'], 'offset': offset, 'max_chars': 20_000,
+            }, timeout=8)
+            row = answer.get('result')
+            if not answer.get('ok') or not isinstance(row, dict):
+                raise DomainError('family_document_unavailable', 502)
+            text = row.get('text') or ''
+            parts.append(text)
+            if not text or not row.get('has_more'):
+                break
+            offset += 20_000
+        # A JavaScript slice can split a surrogate pair at a page boundary.
+        original = ''.join(parts).encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'replace')
+        return row.get('title'), original, address['locator'], bool(row.get('has_more'))
+
+    if app == 'kafka' and kind == 'document':
+        locator = address['locator'] or 'page:1'
+        prefix, _, number = locator.partition(':')
+        if prefix not in ('page', 'p') or not number.isdecimal() or not int(number):
+            raise DomainError('family_page_address', 422)
+        page = int(number)
+        answer = family.call('kafka', 'doc_get', {'doc': address['id'], 'pages': [page]}, timeout=8)
+        row = answer.get('result')
+        if not answer.get('ok') or not isinstance(row, dict):
+            raise DomainError('family_document_unavailable', 502)
+        selected = next((entry for entry in row.get('pages', []) if entry.get('page') == page), {})
+        text = selected.get('text') or ''
+        return (row.get('document') or {}).get('title'), text, f'page:{page}', len(text) < (selected.get('chars') or 0)
+
+    raise DomainError('family_document_unsupported', 422)
+
+
 def install(app, store, space_of):
     @app.get(fam_related.RELATED_PATH, include_in_schema=False)
     def related_items(request: Request, uri: str = ''):
@@ -139,6 +180,26 @@ def install(app, store, space_of):
             kind='attributed',
             author=address['app'],
         ))
+
+    @app.post('/api/family-sources/import-original')
+    def import_original(data: FamilyAddress, request: Request):
+        if space_of(request) != 'personal':
+            raise DomainError('family_document_demo', 422)
+        address = fam_open.parse(data.uri)
+        if not address or not address['id']:
+            raise DomainError('family_document_unsupported', 422)
+        title, text, locator, partial = available_document(address)
+        if not text.strip():
+            raise DomainError('family_document_empty', 422)
+        reference = address['uri'] + ('#' + quote(locator, safe=':') if locator else '')
+        room = 100_000 - len(reference) - 2
+        source = store(request).add_source(SourceInput(
+            title=(title or address['uri'])[:200],
+            text=text[:room] + '\n\n' + reference,
+            kind='attributed',
+            author=address['app'],
+        ))
+        return source | {'partial': partial or len(text) > room}
 
     @app.post('/api/sources/{source_id}/review-deadline')
     def create_review_deadline(source_id: str, data: ReviewDeadline, request: Request):

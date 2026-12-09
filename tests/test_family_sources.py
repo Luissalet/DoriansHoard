@@ -7,6 +7,35 @@ from selfhoard.hoard_link import fam_know, family
 ORIGIN = 'hoard://fixture/document/lighthouse'
 
 
+def test_imports_saved_text_directly_from_original_apps(tmp_path, monkeypatch):
+    calls = []
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        if app == 'links':
+            return {'ok': True, 'result': {'title': 'Synthetic article', 'text': 'A saved paragraph.', 'has_more': False}}
+        return {'ok': True, 'result': {'document': {'title': 'Synthetic document'},
+                                      'pages': [{'page': 3, 'text': 'An extracted passage.', 'chars': 21}]}}
+
+    monkeypatch.setattr(family, 'call', call)
+    with TestClient(create_app(tmp_path, test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        link = 'hoard://links/link/synthetic-a'
+        page = 'hoard://kafka/document/synthetic-b#page:3'
+        endpoint = '/api/family-sources/import-original'
+        saved = [client.post(endpoint, json={'uri': uri}).json() for uri in (link, page)]
+        assert [row['text'] for row in saved] == [
+            'A saved paragraph.\n\n' + link, 'An extracted passage.\n\n' + page,
+        ]
+        assert all(row['kind'] == 'attributed' for row in saved)
+        assert client.post(endpoint, json={'uri': link}).json()['id'] == saved[0]['id']
+    assert calls[:2] == [
+        ('links', 'read_link', {'id': 'synthetic-a', 'offset': 0, 'max_chars': 20_000}),
+        ('kafka', 'doc_get', {'doc': 'synthetic-b', 'pages': [3]}),
+    ]
+
+
 def test_search_and_file_family_evidence(tmp_path, monkeypatch):
     row = {'uri': ORIGIN, 'title': 'Synthetic lighthouse', 'snippet': 'A synthetic observation.',
            'locator': 'page:2'}

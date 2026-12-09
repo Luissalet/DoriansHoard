@@ -40,7 +40,7 @@ import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 import { itemPages, linkedItem, LinkedItem } from "./open-uri";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
-import { PublishSourceReference, RelatedSources, ReviewDeadline } from "./FamilySources";
+import { FamilySources, PublishSourceReference, RelatedSources, ReviewDeadline } from "./FamilySources";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -744,6 +744,14 @@ function Workspace({
                             {t("Añadir", "Add")}
                           </button>
                         </div>
+                        <FamilySources api={api} onImported={(imported) => {
+                          setSelected(null);
+                          setSourceId(imported.id);
+                          setLinked({ kind: "source", id: imported.id, local: true });
+                          setNotice(imported.partial
+                            ? t("Se ha guardado el texto que ofrece el original.", "Saved the text available from the original.")
+                            : t("Fuente importada.", "Source imported."));
+                        }} />
                         {!archive.sources.length ? (
                           <div className="empty">
                             <Files size={36} />
