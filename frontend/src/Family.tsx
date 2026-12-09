@@ -19,7 +19,9 @@ export function useFamilyArrival(target: LinkedItem | null, elementId: string | 
       block: "center",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
-    setAnnouncement(t(`Abierto desde la familia: ${title}`, `Opened from the family: ${title}`));
+    setAnnouncement(target.local
+      ? t(`Abierto: ${title}`, `Opened: ${title}`)
+      : t(`Abierto desde la familia: ${title}`, `Opened from the family: ${title}`));
     const timer = window.setTimeout(() => element.removeAttribute("data-hoard-arrived"), 4000);
     return () => {
       window.clearTimeout(timer);

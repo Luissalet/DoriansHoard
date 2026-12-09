@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+const owner = { "X-Hoard-Request": "1", "X-Hoard-Space": "personal" };
+
+test("turns an attributed claim into a linked reflection card", async ({ page }) => {
+  await page.goto("/");
+  await page.request.get("/api/session");
+  const source = await (await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic journal for reflection", text: "An invented afternoon at the observatory.",
+    kind: "attributed", author: "Fictional diarist",
+  } })).json();
+  const claim = await (await page.request.post("/api/claims", { headers: owner, data: {
+    source_id: source.id, quote: source.text, text: source.text, kind: "attributed", subject: "other",
+  } })).json();
+  await page.request.post("/api/claims/" + claim.id + "/review", { headers: owner, data: { state: "confirmed" } });
+  await page.goto("/#/claim/" + claim.id);
+  const makeCard = page.getByRole("button", { name: "Llevar al reflejo" });
+  await makeCard.click();
+  const card = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: source.title, exact: true }),
+  });
+  await expect(card).toBeFocused();
+  const [record] = (await (await page.request.get("/api/reflection", { headers: owner })).json()).cards
+    .filter((entry: { source_id: string }) => entry.source_id === source.id);
+  expect(record).toMatchObject({
+    source_id: source.id, supporting_claims: [claim.id], text: source.text, author: source.author,
+    attribution: "attributed", state: "proposed",
+  });
+  await card.getByRole("link", { name: "Ver afirmación de origen" }).click();
+  await makeCard.click();
+  await expect(page.locator("#reflection-card-" + record.id)).toBeFocused();
+});

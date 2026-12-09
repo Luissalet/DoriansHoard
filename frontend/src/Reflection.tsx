@@ -45,6 +45,7 @@ type Card = {
   domain: string;
   expression?: Expression | null;
   source_id: string;
+  supporting_claims?: string[];
 };
 type Turn = {
   id: string;
@@ -1259,6 +1260,11 @@ function Memories({
             </div>
             <p className="reflection-answer"><FamilyText text={c.text} /></p>
             <CopyFamilyAddress kind="card" id={c.id} />
+            {!!c.supporting_claims?.length && (
+              <a className="text-button" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>
+                {t("Ver afirmación de origen", "View supporting claim")}
+              </a>
+            )}
             {c.expression && (
               <dl className="reflection-expression-meta">
                 <div>

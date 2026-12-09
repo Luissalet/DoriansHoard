@@ -683,6 +683,10 @@ function Workspace({
                           busy={busy}
                           act={act}
                           refresh={refresh}
+                          openReflectionCard={(id) => {
+                            navigate("reflection");
+                            setLinked({ kind: "card", id, local: true });
+                          }}
                         />
                       </aside>
                     )}
@@ -995,11 +999,12 @@ function ClaimDetail({
   reviewId,
   source,
   archive,
+  openReflectionCard,
   api,
   busy,
   act,
   refresh,
-}: Actions & { claim: Claim; reviewId?: string; source: Source; archive: Archive }) {
+}: Actions & { claim: Claim; reviewId?: string; source: Source; archive: Archive; openReflectionCard: (id: string) => void }) {
   const t = useText(),
     [correcting, setCorrecting] = useState(false),
     [reason, setReason] = useState("");
@@ -1019,6 +1024,17 @@ function ClaimDetail({
       <CopyFamilyAddress key={claim.id} kind="claim" id={claim.id} />
       <h3>{t("Cita original", "Original quote")}</h3>
       <blockquote><FamilyText text={claim.quote} /></blockquote>
+      {claim.state === "confirmed" && claim.kind !== "fiction" && (
+        <button className="secondary small" disabled={busy} onClick={() => act(async () => {
+          const card = await api<{ id: string }>(
+            "/claims/" + encodeURIComponent(claim.id) + "/reflection-card", {},
+          );
+          openReflectionCard(card.id);
+        })}>
+          <BookOpen size={16} />
+          {t("Llevar al reflejo", "Add to the reflection")}
+        </button>
+      )}
       <dl>
         <dt>{t("Fuente", "Source")}</dt>
         <dd>{source.title}</dd>

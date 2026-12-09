@@ -247,6 +247,32 @@ class Reflection(Store):
         return data.model_dump() | {'id':item_id,'source_id':source['id'],'source_kind':source['kind'],
                                     'state':'proposed','created_at':created_at}
 
+    def card_from_claim(self, claim_id):
+        with self.connect() as db:
+            claim = self.get(db, 'claims', claim_id)
+            if claim['state'] != 'confirmed' or claim['kind'] == 'fiction':
+                raise DomainError('unconfirmed_dependency')
+            source = self.get(db, 'sources', claim['source_id'])
+            existing = db.execute("""
+                SELECT c.id FROM cards c JOIN card_claims l ON c.id=l.card_id
+                WHERE l.claim_id=? AND c.source_id=? AND c.state!='rejected'
+                  AND json_extract(c.payload,'$.kind')='memory'
+                  AND json_extract(c.payload,'$.text')=?
+                  AND json_extract(c.payload,'$.attribution')=?
+                ORDER BY c.created_at DESC LIMIT 1
+            """, (claim_id, source['id'], claim['quote'], claim['kind'])).fetchone()
+            if existing:
+                return {'id': existing['id']}
+            card = self.add_card(CardInput(
+                title=source['title'],
+                text=claim['quote'],
+                source_id=source['id'],
+                attribution=claim['kind'],
+                author=source['author'][:100],
+                supporting_claims=[claim_id],
+            ), transaction=db)
+            return {'id': card['id']}
+
     def review_card(self, card_id, data):
         with self.connect() as db:
             row=db.execute('SELECT * FROM cards WHERE id=?',(card_id,)).fetchone()

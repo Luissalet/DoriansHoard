@@ -6,7 +6,7 @@ export const itemPages = {
 } as const;
 
 export type ItemKind = keyof typeof itemPages;
-export type LinkedItem = { kind: ItemKind; id: string };
+export type LinkedItem = { kind: ItemKind; id: string; local?: boolean };
 
 export function linkedItem(hash: string | null | undefined): LinkedItem | null {
   const match = /^#\/([a-z-]+)\/([^/?#]{1,200})$/.exec(String(hash ?? ""));

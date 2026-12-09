@@ -38,6 +38,10 @@ def install(app, store, space_of, providers, vaults):
     def card(data: CardInput, request: Request):
         return store(request).add_card(data)
 
+    @app.post('/api/claims/{claim_id}/reflection-card')
+    def claim_card(claim_id: str, request: Request):
+        return store(request).card_from_claim(claim_id)
+
     @app.post('/api/reflection/cards/{card_id}/review')
     def review(card_id: str, data: CardReview, request: Request):
         result=store(request).review_card(card_id,data)

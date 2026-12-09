@@ -17,7 +17,7 @@ Self Hoard hace inspeccionables esos ingredientes. Un recuerdo conserva su fuent
 ## Qué hace
 
 **De la evidencia a la respuesta**
-1. **Conservar las palabras.** Añade fuentes y fichas de recuerdo con extractos literales y atribución. Las afirmaciones del propietario, los recuerdos familiares y las interpretaciones de una IA siguen siendo distinguibles.
+1. **Conservar las palabras.** Añade fuentes y fichas de recuerdo con extractos literales y atribución. Usa **Llevar al reflejo** en una afirmación confirmada para abrir su ficha vinculada y revisarla. Las afirmaciones del propietario, los recuerdos familiares y las interpretaciones de una IA siguen siendo distinguibles.
 2. **Revisar a la persona representada.** Confirma recuerdos, criterios y ejemplos de expresión. Las muletillas, el humor, el ritmo y los gestos descritos pueden indicar relación, idioma, época, frecuencia, cuándo usarlos y cuándo evitarlos.
 3. **Hacer una pregunta situada.** «¿Le gustaría esto?», «¿Qué opción elegiría?», «¿Cómo lo analizaría?» o «Cuéntame una anécdota».
 4. **Inspeccionar la entrada exacta del modelo.** Antes de enviar se previsualizan la evidencia, las instrucciones, el destino y los límites configurados. La inferencia local es la opción por defecto.
