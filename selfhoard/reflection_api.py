@@ -82,6 +82,10 @@ def install(app, store, space_of, providers, vaults):
     def delete_conversation(conversation_id: str, request: Request):
         return store(request).delete_conversation(conversation_id)
 
+    @app.post('/api/reflection/turns/{turn_id}/source')
+    def file_turn(turn_id: str, request: Request):
+        return store(request).file_turn(turn_id)
+
     @app.get('/api/providers')
     def provider_settings():
         return providers.list()

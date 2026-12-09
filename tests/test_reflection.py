@@ -55,6 +55,24 @@ def test_conversation_reopens_saved_model_usage(memory, provider):
     assert turns[0]['usage'] == usage
 
 
+def test_filing_a_turn_preserves_generated_attribution_and_the_exact_address(memory, provider):
+    card(memory)
+    p = preview(memory, provider[1])
+    packet = memory.prepared(p['id'], p['digest'])
+    memory.begin_send(p['id'])
+    answer = ReflectionAnswer(
+        text='An invented reply.', kind='reflection', uncertainty='Some context is missing.',
+    )
+    turn = memory.complete(packet, answer, {})
+    source = memory.file_turn(turn['id'])
+    assert source['title'] == p['payload']['question']
+    assert source['kind'] == 'assistant' and source['author'] == 'Dorian'
+    assert source['text'] == ('An invented reply.\n\nSome context is missing.\n\n'
+                              'hoard://dorian/turn/' + turn['id'])
+    assert memory.file_turn(turn['id'])['id'] == source['id']
+    assert memory.search('invented')['matches'] == []
+
+
 def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):
     ranked = memory.add_card(CardInput(title='Qué diría', text='Qué diría en esta situación.'))
     memory.review_card(ranked['id'], CardReview(state='confirmed'))

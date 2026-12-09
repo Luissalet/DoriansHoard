@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import re
 from typing import Literal
+from urllib.parse import quote
 from pydantic import Field, field_validator, model_validator
 from .models import StrictModel, SourceInput
 from .store import Store, DomainError, now, uid, normalized
@@ -442,6 +443,25 @@ class Reflection(Store):
                                   'evidence':[e for e in payload['evidence'] if e['id'] in response['citations']]})
                 if turns: items.append(dict(row)|{'turns':turns,'title':turns[0]['question'][:100]})
             return items
+
+    def file_turn(self, turn_id, audience='owner'):
+        with self.connect() as db:
+            row = db.execute("""
+                SELECT t.response, p.payload FROM turns t JOIN packets p ON p.id=t.packet_id
+                WHERE t.id=? AND p.audience=?
+            """, (turn_id, audience)).fetchone()
+            if not row:
+                raise DomainError('not_found', 404)
+        answer = json.loads(row['response'])
+        question = json.loads(row['payload'])['question']
+        reference = 'hoard://dorian/turn/' + quote(turn_id, safe='')
+        text = '\n\n'.join(filter(None, (answer['text'], answer.get('uncertainty'), reference)))
+        return self.add_source(SourceInput(
+            title=question[:200],
+            text=text,
+            kind='assistant',
+            author='Dorian',
+        ))
 
     def delete_conversation(self, conversation_id, audience='owner'):
         with self.connect() as db:

@@ -95,6 +95,7 @@ const answerKinds: Record<string, [string, string]> = {
 };
 type Props = {
   api: API;
+  openSavedSource: (id: string) => void;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
   refreshArchive: () => Promise<unknown>;
@@ -102,7 +103,7 @@ type Props = {
   clearTarget: () => void;
 };
 
-export function Reflection({ api, busy, act, refreshArchive, target, clearTarget }: Props) {
+export function Reflection({ api, busy, act, refreshArchive, target, clearTarget, openSavedSource }: Props) {
   const t = useText(),
     lang = useContext(Locale);
   const [data, setData] = useState<State | null>(null),
@@ -174,11 +175,16 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     turn?.scrollIntoView({ block: "center" });
     setHistoryTurn(null);
   }, [historyTurn]);
+  const dialogueTarget = target?.kind === "conversation" || target?.kind === "turn";
   const targetSection = target?.kind === "card" ? "memories"
-    : target?.kind === "conversation" ? "conversation" : target ? "portrait" : null;
+    : dialogueTarget ? "conversation" : target ? "portrait" : null;
   const targetCard = target?.kind === "card" ? data?.cards.find((card) => card.id === target.id) : undefined;
-  const targetConversation = target?.kind === "conversation" && data?.profile.consent
-    ? data.conversations.find((conversation) => conversation.id === target.id) : undefined;
+  const targetConversation = dialogueTarget && data?.profile.consent
+    ? data.conversations.find((conversation) => target.kind === "turn"
+      ? conversation.turns.some((turn) => turn.id === target.id)
+      : conversation.id === target.id)
+    : undefined;
+  const targetTurn = target?.kind === "turn" ? targetConversation?.turns.find((turn) => turn.id === target.id) : undefined;
   const hasPortrait = target?.kind === "person" ? target.id === "owner"
     : target?.kind === "persona" && target.id === "1" && data?.revision !== "empty";
   const found = targetCard || targetConversation || hasPortrait;
@@ -186,11 +192,11 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     if (!target || !targetSection) return;
     setSection(targetSection);
     setPacket(null);
-    if (target.kind === "conversation") {
-      setConversationId(target.id);
+    if (dialogueTarget) {
+      setConversationId(targetConversation?.id);
       setPreferredCard(null);
     }
-  }, [target, targetSection]);
+  }, [target, targetSection, dialogueTarget, targetConversation?.id]);
   useEffect(() => {
     if (section === "conversation" && preferredCard) {
       document.getElementById("reflection-question")?.focus();
@@ -205,10 +211,12 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     setQuestion(t("¿Qué recuerdo recoge esta ficha?", "What memory does this card capture?"));
   }
   const arrival = useFamilyArrival(
-    target && data && found && section === targetSection ? target : null,
+    target && data && found && section === targetSection
+      && (!targetTurn || selected?.id === targetConversation?.id) ? target : null,
     targetCard ? "reflection-card-" + targetCard.id
-      : targetConversation ? "reflection-dialogue" : "reflection-portrait",
-    targetCard?.title ?? targetConversation?.title ?? (data?.profile.name || t("Retrato", "Portrait")),
+      : targetTurn ? "reflection-turn-" + targetTurn.id
+        : targetConversation ? "reflection-dialogue" : "reflection-portrait",
+    targetCard?.title ?? targetTurn?.question ?? targetConversation?.title ?? (data?.profile.name || t("Retrato", "Portrait")),
   );
   const suggestions: [string, string, string, string][] = [
     [
@@ -367,6 +375,17 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                               <FamilyText text={turn.answer.uncertainty} />
                             </p>
                           )}
+                          <button type="button" className="text-button" disabled={busy} onClick={() =>
+                            act(async () => {
+                              const source = await api<{ id: string }>(
+                                "/reflection/turns/" + encodeURIComponent(turn.id) + "/source", {},
+                              );
+                              await refreshArchive();
+                              openSavedSource(source.id);
+                            })
+                          }>
+                            {t("Guardar respuesta como fuente", "Save reply as a source")}
+                          </button>
                           {turn.usage && Object.keys(turn.usage).length > 0 && (
                             <details className="reflection-usage">
                               <summary>{t("Modelo y uso de esta respuesta", "Model and usage for this reply")}</summary>

@@ -85,6 +85,7 @@
       {"uri": "hoard://dorian/person/{id}", "path": "/#/person/{id}"},
       {"uri": "hoard://dorian/card/{id}", "path": "/#/card/{id}"},
       {"uri": "hoard://dorian/conversation/{id}", "path": "/#/conversation/{id}"},
+      {"uri": "hoard://dorian/turn/{id}", "path": "/#/turn/{id}"},
       {"uri": "hoard://dorian/trial/{id}", "path": "/#/trial/{id}"},
       {"uri": "hoard://dorian/decision-example/{id}", "path": "/#/decision-example/{id}"},
       {"uri": "hoard://dorian/decision-trial/{id}", "path": "/#/decision-trial/{id}"}

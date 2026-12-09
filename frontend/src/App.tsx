@@ -918,6 +918,10 @@ function Workspace({
                   refreshArchive={refresh}
                   target={linked}
                   clearTarget={() => setLinked(null)}
+                  openSavedSource={(id) => {
+                    navigate("sources");
+                    openSource(id);
+                  }}
                 />
               )}
               {page === "neuro" && <Neuro />}
@@ -1426,6 +1430,10 @@ function SourceDetail({
   const quoteRef = useRef<HTMLTextAreaElement>(null);
   const [selectedQuote, setSelectedQuote] = useState("");
   const sourceClaims = archive.claims.filter((claim) => claim.source_id === source.id);
+  const origin = source.text.trimEnd().split(/\r?\n/).at(-1)?.trim();
+  const originalTurn = source.kind === "assistant" && origin?.startsWith("hoard://dorian/turn/")
+    ? linkedItem("#" + origin.slice("hoard://dorian".length))
+    : null;
 
   useEffect(() => {
     function readSelection() {
@@ -1459,6 +1467,11 @@ function SourceDetail({
       </button>
       <h2 id="source-title">{source.title}</h2>
       <CopyFamilyAddress kind="source" id={source.id} />
+      {originalTurn && (
+        <a className="text-button" href={`#/turn/${encodeURIComponent(originalTurn.id)}`}>
+          {t("Volver al turno de origen", "Return to the original turn")}
+        </a>
+      )}
       <p className="muted">
         {source.author} · {t(...kindLabels[source.kind])}
       </p>
