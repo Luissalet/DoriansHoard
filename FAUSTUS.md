@@ -36,6 +36,8 @@ El MCP permite recibir una comparación con `attach_style_comparison` y recupera
 
 Desde la ficha se puede enviar a Hyde `compare_style_pair` con dos respuestas guardadas y sus ejemplos literales. Dorian guarda la entrega y consulta al receptor con la misma clave al recuperar el resultado.
 
+El selector de proyectos consulta `atlas_projects` en el ámbito activo y conserva la dirección y revisión del proyecto elegido. Si el catálogo carece de revisión, se puede recuperar la que figura en una entrega anterior de la ficha o introducirla en el formulario.
+
 Un receptor puede llamar a `read_comparison_input` con la clave del envío y una referencia exacta para recuperar su contenido en Dorian. La herramienta usa el permiso existente de lectura de evidencias. La interfaz usa la misma lectura en **Ver variantes enviadas**.
 
 **Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las salidas de cada caso.

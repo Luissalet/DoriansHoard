@@ -16,6 +16,7 @@ type Variants = { left: Ref; right: Ref };
 type Delivery = { operation: string; receipt: Receipt; variants?: Variants };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
+type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
 
 export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const t = useText();
@@ -86,9 +87,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
                 selected={right} excluded={leftId} choose={setRightId} />
             </div>
           )}
-          <div className="family-source-search">
-            <RefFields label={t("Proyecto Atlas", "Atlas project")} value={project} change={setProject} />
-          </div>
+          <ProjectPicker api={api} path={path} value={project} change={setProject} />
           {left && right && (
             <form className="family-source-search" onSubmit={(event) => {
               event.preventDefault();
@@ -129,6 +128,71 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
         </>
       )}
     </details>
+  );
+}
+
+function ProjectPicker({ api, path, value, change }: {
+  api: API; path: string; value: Ref; change: (value: Ref) => void;
+}) {
+  const t = useText();
+  const [choices, setChoices] = useState<ProjectChoices>();
+  const [loading, setLoading] = useState(false);
+  const selected = choices?.projects.find(({ ref }) => ref.uri === value.uri);
+
+  async function load() {
+    setLoading(true);
+    try {
+      setChoices(await api<ProjectChoices>(path + "/comparison-projects"));
+    } catch {
+      setChoices({ projects: [], unavailable: true });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="family-source-search">
+        {!choices && (
+          <button type="button" className="secondary small" disabled={loading} onClick={load}>
+            {loading ? t("Buscando proyectos…", "Loading projects…") : t("Buscar proyectos en Atlas", "Find projects in Atlas")}
+          </button>
+        )}
+        {choices && choices.projects.length > 0 && (
+          <label>
+            {t("Proyecto de Atlas", "Atlas project")}
+            <select aria-label={t("Proyecto de Atlas", "Atlas project")} value={selected?.ref.uri ?? ""} onChange={(event) => {
+              const found = choices.projects.find(({ ref }) => ref.uri === event.target.value);
+              change(found?.ref ?? emptyRef);
+            }}>
+              <option value="">{t("Elige un proyecto", "Choose a project")}</option>
+              {choices.projects.map(({ name, ref }) => <option key={ref.uri} value={ref.uri}>{name}</option>)}
+            </select>
+          </label>
+        )}
+        {choices && choices.projects.length === 0 && (
+          <>
+            <p role="status">{choices.unavailable ? t("Atlas no está disponible.", "Atlas is unavailable.")
+              : t("Atlas no ha devuelto proyectos.", "Atlas returned no projects.")}</p>
+            <button type="button" className="text-button" disabled={loading} onClick={load}>{t("Reintentar", "Retry")}</button>
+          </>
+        )}
+      </div>
+      {selected && !value.revision && (
+        <p role="status">{t("Atlas no indica la revisión de este proyecto.", "Atlas does not provide a revision for this project.")}</p>
+      )}
+      {selected?.remembered && value.revision === selected.ref.revision && (
+        <p className="muted">{t("Revisión usada en un envío anterior.", "Revision used in an earlier delivery.")}</p>
+      )}
+      {selected?.ref.revision ? (
+        <details>
+          <summary>{t("Ver dirección y revisión del proyecto", "View project address and revision")}</summary>
+          <RefFields label={t("Proyecto Atlas", "Atlas project")} value={value} change={change} />
+        </details>
+      ) : (
+        <RefFields label={t("Proyecto Atlas", "Atlas project")} value={value} change={change} />
+      )}
+    </div>
   );
 }
 

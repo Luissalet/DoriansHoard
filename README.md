@@ -90,6 +90,8 @@ The same panel opens style comparisons received for that card. Each entry keeps 
 
 After choosing two replies and an Atlas project, **Compare style in Hyde** sends the card examples and the two replies in the chosen order. The panel retains the delivery and lets you check or open its result.
 
+**Find projects in Atlas** lets you choose by name and fills the address. It uses the revision from the catalogue or an earlier delivery from the card when available. You can enter the address and revision manually.
+
 On a saved delivery, **View sent variants** shows local replies at the submitted revision and links to their turns.
 
 In **Evaluate procedures in Pygmalion**, enter the two procedure references, cases and success criterion. When the evaluation returns, the panel shows which variant passes each case and lets you open its outputs.

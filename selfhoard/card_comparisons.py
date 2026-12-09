@@ -205,6 +205,40 @@ def read_comparison_input(archive, data):
     return {'ref': ref, 'kind': kind, **item}
 
 
+def comparison_projects(archive, card_id, sphere):
+    with archive.connect() as db:
+        card_row(db, card_id)
+        used = [
+            json.loads(row['envelope'])['project']
+            for row in db.execute('SELECT envelope FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC', (card_id,))
+        ]
+        used.extend(
+            json.loads(row['receipt'])['details']['project']
+            for row in db.execute('SELECT receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC', (card_id,))
+        )
+    saved = {}
+    for project in used:
+        saved.setdefault(project['uri'], project['revision'])
+
+    answer = family.call('atlas', 'atlas_projects', {'sphere': sphere}, timeout=5)
+    result = answer.get('result')
+    if not answer.get('ok') or not isinstance(result, dict) or not isinstance(result.get('projects'), list):
+        return {'projects': [], 'unavailable': True}
+    projects = []
+    for row in result['projects']:
+        if not isinstance(row, dict) or not row.get('id') or not row.get('name'):
+            continue
+        uri = 'hoard://atlas/project/' + quote(str(row['id']), safe='')
+        native_revision = row.get('revision')
+        previous_revision = saved.get(uri, '')
+        projects.append({
+            'name': row['name'],
+            'ref': {'uri': uri, 'revision': str(native_revision or previous_revision)},
+            'remembered': bool(previous_revision and not native_revision),
+        })
+    return {'projects': projects}
+
+
 def failure(request_id, code, retryable=False):
     return {'status': 'failed', 'request_id': request_id, 'code': code, 'retryable': retryable}
 

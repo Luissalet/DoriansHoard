@@ -7,8 +7,8 @@ from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
-    ComparisonInputQuery, ProcedureInput, Ref, StyleInput, family, material, read_comparison_input, resume,
-    send_procedures, send_style,
+    AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, comparison_projects,
+    family, material, read_comparison_input, resume, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
@@ -185,6 +185,38 @@ def test_comparison_input_resolves_the_exact_submitted_reply_and_source(memory, 
     assert source['kind'] == 'source' and source['text'] == item['text']
     with pytest.raises(DomainError, match='not_found'):
         read_comparison_input(memory, query.model_copy(update={'ref': Ref.model_validate(replies[other['id']])}))
+
+
+def test_comparison_projects_use_catalogue_or_remembered_revisions_without_local_paths(memory, monkeypatch):
+    item = card(memory)
+    chosen = material(memory, item['id'])['card']
+    project = {'uri': 'hoard://atlas/project/earlier', 'revision': 'earlier-r1'}
+    document = {'uri': 'hoard://atlas/file/fictional', 'revision': 'file-r1'}
+    attach(memory, AttachRequest(
+        v=1, request_id='synthetic-receipt', flow_id='synthetic-flow', origin=document,
+        scope={'sphere': 'personal'}, project=project, payload={
+            'card': chosen, 'chosen': 'left', 'reason': 'Fictional comparison.',
+            'comparison': {'file': document, 'mime': 'application/json', 'sha256': 'a' * 64, 'size_bytes': 3},
+        },
+    ))
+    calls = []
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        return {'ok': True, 'result': {'projects': [
+            {'id': 'earlier', 'name': 'Earlier experiment', 'path': 'fixture-private-path'},
+            {'id': 'versioned', 'name': 'Versioned experiment', 'revision': 'native-r2'},
+            {'id': 'new', 'name': 'New experiment'},
+        ]}}
+
+    monkeypatch.setattr(family, 'call', call)
+    assert comparison_projects(memory, item['id'], 'personal') == {'projects': [
+        {'name': 'Earlier experiment', 'ref': project, 'remembered': True},
+        {'name': 'Versioned experiment', 'ref': {'uri': 'hoard://atlas/project/versioned', 'revision': 'native-r2'},
+         'remembered': False},
+        {'name': 'New experiment', 'ref': {'uri': 'hoard://atlas/project/new', 'revision': ''}, 'remembered': False},
+    ]}
+    assert calls == [('atlas', 'atlas_projects', {'sphere': 'personal'})]
 
 
 def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monkeypatch):
