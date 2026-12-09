@@ -12,7 +12,9 @@ type Receipt = {
   retryable?: boolean;
   details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string; cases?: CaseResult[] };
 };
-type Delivery = { operation: string; receipt: Receipt };
+type Variants = { left: Ref; right: Ref };
+type Delivery = { operation: string; receipt: Receipt; variants?: Variants };
+type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 
 export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
@@ -114,16 +116,62 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul className="family-source-results">
-                {material.deliveries.map(({ operation, receipt }) => (
+                {material.deliveries.map(({ operation, receipt, variants }) => (
                   <li key={operation + receipt.request_id}>
                     <ComparisonResult api={api} receipt={receipt} sending={sending}
                       retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
+                    {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
                   </li>
                 ))}
               </ul>
             </section>
           )}
         </>
+      )}
+    </details>
+  );
+}
+
+function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: string; variants: Variants }) {
+  const t = useText();
+  const entries = [
+    { label: t("Variante A", "Variant A"), ref: variants.left },
+    { label: t("Variante B", "Variant B"), ref: variants.right },
+  ].filter(({ ref }) => ref.uri.startsWith("hoard://dorian/"));
+  const [results, setResults] = useState<PromiseSettledResult<SentInput>[]>([]);
+  const [loading, setLoading] = useState(false);
+  if (!entries.length) return null;
+
+  async function load() {
+    setLoading(true);
+    setResults(await Promise.allSettled(entries.map(({ ref }) =>
+      api<SentInput>("/reflection/comparison-input", { request_id: requestId, ref }),
+    )));
+    setLoading(false);
+  }
+
+  return (
+    <details onToggle={(event) => {
+      if (event.currentTarget.open && !loading) void load();
+    }}>
+      <summary>{t("Ver variantes enviadas", "View sent variants")}</summary>
+      {loading ? <p role="status">{t("Cargando las variantes…", "Loading variants…")}</p> : (
+        <div className="form-two">
+          {results.map((result, index) => (
+            <section key={entries[index].label}>
+              <h4>{entries[index].label}</h4>
+              {result.status === "fulfilled" ? (
+                <>
+                  <p>{result.value.question ?? result.value.title}</p>
+                  <blockquote>{result.value.text}</blockquote>
+                  <a className="text-button" href={"#" + result.value.ref.uri.slice("hoard://dorian".length)}>
+                    {t("Abrir en Dorian", "Open in Dorian")}
+                  </a>
+                </>
+              ) : <p role="status">{t("Esta revisión ya no está disponible.", "This revision is no longer available.")}</p>}
+            </section>
+          ))}
+        </div>
       )}
     </details>
   );

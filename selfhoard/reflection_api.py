@@ -6,7 +6,8 @@ from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, S
 from .providers import ProviderInput
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
-    AttachRequest, ProcedureInput, StyleInput, attach, delivery_get, material, resume, send_procedures, send_style,
+    AttachRequest, ComparisonInputQuery, ProcedureInput, StyleInput, attach, delivery_get, material,
+    read_comparison_input, resume, send_procedures, send_style,
 )
 
 
@@ -62,6 +63,10 @@ def install(app, store, space_of, providers, vaults):
     @app.get('/api/reflection/family-deliveries/{request_id}')
     def family_delivery(request_id: str, request: Request):
         return delivery_get(store(request), request_id)
+
+    @app.post('/api/reflection/comparison-input')
+    def comparison_input(data: ComparisonInputQuery, request: Request):
+        return read_comparison_input(store(request), data)
 
     @app.post('/api/reflection/cards/{card_id}/style-comparison')
     def send_style_comparison(card_id: str, data: StyleInput, request: Request):

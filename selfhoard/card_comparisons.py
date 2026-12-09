@@ -5,7 +5,7 @@ import json
 from typing import Literal
 from urllib.parse import quote, unquote
 
-from .hoard_link import family
+from .hoard_link import fam_open, family
 from .models import StrictModel
 from .store import DomainError
 
@@ -45,6 +45,10 @@ class AttachRequest(Envelope):
 
 class DeliveryQuery(StrictModel):
     request_id: str
+
+
+class ComparisonInputQuery(DeliveryQuery):
+    ref: Ref
 
 
 class StyleInput(StrictModel):
@@ -108,6 +112,10 @@ def card_ref(row):
     return reference('card', row['id'], version)
 
 
+def reply_ref(turn_id, question, answer):
+    return reference('turn', turn_id, revision([question, answer]))
+
+
 def material(archive, card_id):
     with archive.connect() as db:
         row = card_row(db, card_id)
@@ -118,9 +126,10 @@ def material(archive, card_id):
             """, (card_id,))
         ]
         deliveries.extend(
-            {'operation': entry['operation'], 'receipt': json.loads(entry['receipt'])}
+            {'operation': entry['operation'], 'receipt': json.loads(entry['receipt']),
+             'variants': json.loads(entry['envelope'])['payload']['variants']}
             for entry in db.execute("""
-                SELECT operation, receipt FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
+                SELECT operation, receipt, envelope FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         )
         turns = db.execute("""
@@ -141,13 +150,59 @@ def material(archive, card_id):
         if cited:
             replies.append({
                 'id': turn['id'],
-                'ref': reference('turn', turn['id'], revision([payload['question'], answer])),
+                'ref': reply_ref(turn['id'], payload['question'], answer),
                 'question': payload['question'],
                 'text': answer['text'],
                 'direct': any(item['id'] == card_id for item in cited),
             })
     return {'card': card_ref(row), 'examples': [{'source': source, 'excerpt': text} for text in excerpts],
             'replies': replies, 'deliveries': deliveries}
+
+
+def sent_references(envelope):
+    payload = envelope['payload']
+    refs = [envelope['origin'], *payload['variants'].values()]
+    refs.extend(item['source'] for item in payload.get('examples', []))
+    for item in payload.get('cases', []):
+        refs.extend((item['input'], item['expected']))
+    return refs
+
+
+def read_comparison_input(archive, data):
+    ref = data.ref.model_dump(exclude_none=True)
+    address = fam_open.parse(data.ref.uri)
+    if not address or address['app'] != 'dorian':
+        raise DomainError('not_found', 404)
+    with archive.connect() as db:
+        row = db.execute('SELECT envelope FROM outgoing_comparisons WHERE request_id=?', (data.request_id,)).fetchone()
+        if not row or ref not in sent_references(json.loads(row['envelope'])):
+            raise DomainError('not_found', 404)
+        kind, object_id = address['kind'], address['id']
+        if kind == 'source':
+            source = archive.get(db, 'sources', object_id)
+            version = source['digest']
+            item = {key: source[key] for key in ('title', 'text', 'author')}
+            item['attribution'] = source['kind']
+        elif kind == 'turn':
+            turn = db.execute("""
+                SELECT t.response, p.payload FROM turns t JOIN packets p ON p.id=t.packet_id WHERE t.id=?
+            """, (object_id,)).fetchone()
+            if not turn:
+                raise DomainError('revision_unavailable', 404)
+            answer = json.loads(turn['response'])
+            question = json.loads(turn['payload'])['question']
+            version = reply_ref(object_id, question, answer)['revision']
+            item = {'question': question, 'text': answer['text'], 'uncertainty': answer.get('uncertainty', '')}
+        elif kind == 'card':
+            card = card_row(db, object_id)
+            version = card_ref(card)['revision']
+            payload = json.loads(card['payload'])
+            item = {key: payload[key] for key in ('title', 'text', 'author', 'attribution')}
+        else:
+            raise DomainError('not_found', 404)
+    if version != data.ref.revision:
+        raise DomainError('revision_unavailable', 404)
+    return {'ref': ref, 'kind': kind, **item}
 
 
 def failure(request_id, code, retryable=False):

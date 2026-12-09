@@ -6,7 +6,10 @@ import pytest
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
-from selfhoard.card_comparisons import ProcedureInput, Ref, StyleInput, family, material, resume, send_procedures, send_style
+from selfhoard.card_comparisons import (
+    ComparisonInputQuery, ProcedureInput, Ref, StyleInput, family, material, read_comparison_input, resume,
+    send_procedures, send_style,
+)
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
@@ -159,6 +162,31 @@ def test_style_comparison_preserves_order_and_recovers_the_pending_receipt(memor
     assert calls[1:] == [('hyde', 'family_delivery_get', {'request_id': pending['request_id']})]
 
 
+def test_comparison_input_resolves_the_exact_submitted_reply_and_source(memory, provider, monkeypatch):
+    item = card(memory)
+    first = complete(memory, preview(memory, provider[1]))
+    second = complete(memory, preview(memory, provider[1]))
+    other = complete(memory, preview(memory, provider[1]))
+    monkeypatch.setattr(family, 'call', lambda app, tool, args, **_: {
+        'ok': True, 'result': {'status': 'pending', 'request_id': args['request_id'], 'job_id': 'synthetic'},
+    })
+    prepared = material(memory, item['id'])
+    receipt = send_style(memory, item['id'], StyleInput(
+        project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        left_id=first['id'], right_id=second['id'], prompt='An invented comparison.',
+    ), 'personal')
+    replies = {entry['id']: entry['ref'] for entry in prepared['replies']}
+    query = ComparisonInputQuery(request_id=receipt['request_id'], ref=replies[first['id']])
+    reply = read_comparison_input(memory, query)
+    assert reply['ref'] == replies[first['id']] and reply['text'] == first['answer']['text']
+    source = read_comparison_input(memory, query.model_copy(update={
+        'ref': Ref.model_validate(prepared['examples'][0]['source']),
+    }))
+    assert source['kind'] == 'source' and source['text'] == item['text']
+    with pytest.raises(DomainError, match='not_found'):
+        read_comparison_input(memory, query.model_copy(update={'ref': Ref.model_validate(replies[other['id']])}))
+
+
 def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monkeypatch):
     item = card(memory)
     calls = []
@@ -187,7 +215,7 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     assert calls[0][2]['payload'] == payload
     assert receipt['result'] == output and receipt['details']['cases'][0]['right_pass'] is False
     assert material(memory, item['id'])['deliveries'] == [
-        {'operation': 'evaluate_procedure_pair', 'receipt': receipt},
+        {'operation': 'evaluate_procedure_pair', 'receipt': receipt, 'variants': payload['variants']},
     ]
 
 

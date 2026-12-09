@@ -77,6 +77,11 @@ def make_server(url: str, token: str):
         """Read a source by source_id. Requires evidence.read; may expose unreviewed text."""
         return await call('read_evidence', {'id': id})
 
+    @server.tool(annotations=read)
+    async def read_comparison_input(request_id: str, ref: dict) -> dict:
+        """Read the exact Dorian source, reply or card reference in an outgoing comparison."""
+        return await call('read_comparison_input', {'request_id': request_id, 'ref': ref})
+
     @server.tool(annotations=write)
     async def attach_style_comparison(v: int, request_id: str, flow_id: str, origin: dict,
                                       scope: dict, project: dict, payload: dict) -> dict:
