@@ -130,6 +130,55 @@ test("puts comparison receipts first and focuses the result after checking it on
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test("reuses a saved evaluation as a draft with all cases and criteria", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = {
+    id: "synthetic-reusable-card", kind: "memory", title: "Ficha para reutilizar una evaluación",
+    text: "Una cita inventada.", state: "confirmed", attribution: "attributed",
+  };
+  const file = (id: string) => ({ uri: "hoard://atlas/file/" + id, revision: "fictional-r1" });
+  const variants = { left: file("procedure-a"), right: file("procedure-b") };
+  const configuration = {
+    project: { uri: "hoard://atlas/project/example", revision: "example-r1" },
+    cases: [
+      { key: "small", input: file("input-1"), expected: file("output-1") },
+      { key: "large", input: file("input-2"), expected: file("output-2") },
+    ],
+    success: [
+      { key: "ready", field: "/ready", op: "eq", expected: true },
+      { key: "label", field: "/label", op: "eq", expected: "true" },
+    ],
+  };
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [card], conversations: [],
+  } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: { uri: "hoard://dorian/card/" + card.id }, replies: [],
+    examples: [{ source: file("sample"), excerpt: card.text }],
+    deliveries: [{ operation: "evaluate_procedure_pair", variants, configuration,
+      receipt: { status: "done", request_id: "evaluation-fixture", result: { uri: "hoard://galton/run/fictional", revision: "run-r1" } },
+    }],
+  } }));
+  const submissions: unknown[] = [];
+  await page.route("**/procedure-comparison", (route) => {
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({ json: { status: "pending", request_id: "evaluation-fixture" } });
+  });
+  await page.goto("/#/card/" + card.id);
+  const panel = page.locator(".card-comparisons");
+  await panel.getByText("Comparar respuestas", { exact: true }).click();
+  await panel.getByRole("button", { name: "Reutilizar configuración" }).click();
+  const form = panel.locator(".comparison-procedure-form");
+  const procedureA = form.getByRole("group", { name: "Procedimiento A" }).getByRole("textbox", { name: "Dirección" });
+  await expect(procedureA).toBeFocused();
+  await expect(procedureA).toHaveValue(variants.left.uri);
+  await expect(form.getByRole("group", { name: "Caso 2" }).getByRole("group", { name: "Entrada" })
+    .getByRole("textbox", { name: "Dirección" })).toHaveValue(configuration.cases[1].input.uri);
+  expect(submissions).toEqual([]);
+  await form.getByRole("button", { name: "Enviar evaluación" }).click();
+  expect(submissions).toEqual([{ variants, ...configuration }]);
+});
+
 test("opens cited memories from a conversation and returns to the exact turn on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {

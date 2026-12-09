@@ -289,7 +289,9 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     assert calls[0][2]['payload'] == payload
     assert receipt['result'] == output and receipt['details']['cases'][0]['right_pass'] is False
     assert material(memory, item['id'])['deliveries'] == [
-        {'operation': 'evaluate_procedure_pair', 'receipt': receipt, 'variants': payload['variants']},
+        {'operation': 'evaluate_procedure_pair', 'receipt': receipt, 'variants': payload['variants'],
+         'configuration': {'project': data.project.model_dump(exclude_none=True),
+                           'cases': payload['cases'], 'success': payload['success']}},
     ]
 
 

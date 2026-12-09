@@ -98,6 +98,8 @@ En un envío guardado, **Ver variantes enviadas** muestra las respuestas locales
 
 Los resultados y pendientes aparecen antes del formulario, con acciones distintas para abrir un juicio recibido, una comparación de estilo o una evaluación. Al enviar o consultar, el foco va a su recibo.
 
+**Reutilizar configuración** recupera el proyecto y las variantes del envío en un borrador editable. En una evaluación también recupera todos sus casos y criterios.
+
 En **Evaluar procedimientos en Pygmalion**, indica las referencias de los dos procedimientos, los casos y el criterio de éxito. Cuando vuelve la evaluación, el panel muestra qué variante cumple el criterio en cada caso y permite abrir sus resultados.
 
 En **Fuentes**, pulsa **Importar original** desde un resultado de la familia o después de pegar su dirección. Puedes traer el texto de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People. En Kafka se importa la página del resultado o de la dirección, o la primera si no se indica ninguna. La fuente guardada se abre con el enlace al original.

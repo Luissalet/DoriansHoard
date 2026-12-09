@@ -118,6 +118,16 @@ def reply_ref(turn_id, question, answer):
     return reference('turn', turn_id, revision([question, answer]))
 
 
+def outgoing_delivery(row):
+    envelope = json.loads(row['envelope'])
+    payload = envelope['payload']
+    keys = ('prompt',) if row['operation'] == 'compare_style_pair' else ('cases', 'success')
+    return {
+        'operation': row['operation'], 'receipt': json.loads(row['receipt']), 'variants': payload['variants'],
+        'configuration': {'project': envelope['project'], **{key: payload[key] for key in keys}},
+    }
+
+
 def material(archive, card_id):
     with archive.connect() as db:
         row = card_row(db, card_id)
@@ -129,8 +139,7 @@ def material(archive, card_id):
         ]
         attached = [entry['receipt']['details']['comparison']['file'] for entry in deliveries]
         deliveries.extend(
-            {'operation': entry['operation'], 'receipt': json.loads(entry['receipt']),
-             'variants': json.loads(entry['envelope'])['payload']['variants']}
+            outgoing_delivery(entry)
             for entry in db.execute("""
                 SELECT operation, receipt, envelope FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))

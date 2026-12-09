@@ -13,7 +13,10 @@ type Receipt = {
   details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string; cases?: CaseResult[] };
 };
 type Variants = { left: Ref; right: Ref };
-type Delivery = { operation: string; receipt: Receipt; variants?: Variants; attached?: boolean };
+type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
+type Delivery = {
+  operation: string; receipt: Receipt; variants?: Variants; attached?: boolean; configuration?: Configuration;
+};
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
@@ -46,7 +49,12 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [focusReceipt, setFocusReceipt] = useState<string>();
+  const [restoredProcedure, setRestoredProcedure] = useState<{ version: number; draft: ProcedureFormData }>();
+  const [focusStyle, setFocusStyle] = useState(false);
+  const [missingReply, setMissingReply] = useState(false);
   const historyRef = useRef<HTMLUListElement>(null);
+  const styleHeading = useRef<HTMLHeadingElement>(null);
+  const promptRef = useRef<HTMLInputElement>(null);
   const left = material?.replies.find((reply) => reply.id === leftId);
   const right = material?.replies.find((reply) => reply.id === rightId);
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
@@ -61,6 +69,31 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
       setFocusReceipt(undefined);
     }
   }, [material, focusReceipt]);
+
+  useEffect(() => {
+    if (!focusStyle) return;
+    (promptRef.current ?? styleHeading.current)?.focus();
+    setFocusStyle(false);
+  }, [focusStyle]);
+
+  function restore(variants: Variants, configuration: Configuration) {
+    setProject(configuration.project);
+    if (configuration.cases && configuration.success) {
+      const draft = { variants, cases: configuration.cases, success: configuration.success };
+      setRestoredProcedure((current) => ({ version: (current?.version ?? 0) + 1, draft }));
+    } else {
+      const findReply = (ref: Ref) => material?.replies.find((reply) =>
+        reply.ref.uri === ref.uri && reply.ref.revision === ref.revision,
+      )?.id ?? "";
+      const left = findReply(variants.left);
+      const right = findReply(variants.right);
+      setLeftId(left);
+      setRightId(right);
+      setPrompt(configuration.prompt ?? "");
+      setMissingReply(!left || !right);
+      setFocusStyle(true);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -115,7 +148,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ operation, receipt, variants, attached }) => (
+                {material.deliveries.map(({ operation, receipt, variants, attached, configuration }) => (
                   <li key={operation + receipt.request_id} tabIndex={-1} data-request-id={receipt.request_id}>
                     <ComparisonResult api={api} operation={operation} receipt={receipt} sending={sending}
                       retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
@@ -127,6 +160,11 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
                       )
                     )}
                     {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
+                    {variants && configuration && (
+                      <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>
+                        {t("Reutilizar configuración", "Reuse settings")}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -134,16 +172,20 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
           )}
           <h4>{t("Ejemplos de estilo de la ficha", "Style examples from this card")}</h4>
           {material.examples.map((example, index) => <blockquote key={index}>{example.excerpt}</blockquote>)}
-          <h4>{t("Respuestas con la misma fuente", "Replies citing the same source")}</h4>
+          <h4 ref={styleHeading} tabIndex={-1}>{t("Respuestas con la misma fuente", "Replies citing the same source")}</h4>
+          {missingReply && <p role="status">{t(
+            "Falta una respuesta de la configuración guardada. Puedes elegir otro turno.",
+            "A reply from the saved settings is unavailable. You can choose another turn.",
+          )}</p>}
           {material.replies.length < 2 && (
             <p role="status">{t("Aún faltan respuestas para formar un par.", "More replies are needed to make a pair.")}</p>
           )}
           {material.replies.length > 0 && (
             <div className="form-two">
               <ReplyPicker label={t("Respuesta A", "Reply A")} replies={material.replies}
-                selected={left} excluded={rightId} choose={setLeftId} />
+                selected={left} excluded={rightId} choose={(id) => { setMissingReply(false); setLeftId(id); }} />
               <ReplyPicker label={t("Respuesta B", "Reply B")} replies={material.replies}
-                selected={right} excluded={leftId} choose={setRightId} />
+                selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
             </div>
           )}
           <ProjectPicker api={api} path={path} value={project} change={setProject} />
@@ -156,7 +198,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
             }}>
               <label>
                 {t("Pregunta de comparación", "Comparison prompt")}
-                <input value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
+                <input ref={promptRef} value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
               </label>
               <button type="submit" className="secondary small" disabled={sending || !projectReady}>
                 {t("Comparar estilo en Hyde", "Compare style in Hyde")}
@@ -164,6 +206,8 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
             </form>
           )}
           <ProcedureForm
+            key={restoredProcedure?.version ?? 0}
+            draft={restoredProcedure?.draft}
             source={material.examples[0].source}
             sending={sending || !projectReady}
             send={(payload) => deliver(path + "/procedure-comparison", { project, ...payload })}
@@ -310,10 +354,12 @@ function RefFields({ label, value, change, locator = false }: {
 
 type ProcedureCase = { key: string; input: Ref; expected: Ref };
 type CheckValue = string | number | boolean | null;
+type ProcedureCheck = { key: string; field: string; op: string; expected: CheckValue };
+type CheckDraft = Omit<ProcedureCheck, "expected"> & { value: string };
 type ProcedureFormData = {
   variants: { left: Ref; right: Ref };
   cases: ProcedureCase[];
-  success: { key: string; field: string; op: string; expected: CheckValue }[];
+  success: ProcedureCheck[];
 };
 const emptyRef: Ref = { uri: "", revision: "" };
 
@@ -327,30 +373,47 @@ function criterionValue(text: string): CheckValue {
   return text;
 }
 
-function ProcedureForm({ source, sending, send }: {
-  source: Ref; sending: boolean; send: (payload: ProcedureFormData) => Promise<void>;
+function nextKey(prefix: string, entries: { key: string }[]) {
+  let number = entries.length + 1;
+  while (entries.some((entry) => entry.key === prefix + number)) number++;
+  return prefix + number;
+}
+
+function ProcedureForm({ source, sending, send, draft }: {
+  source: Ref; sending: boolean; send: (payload: ProcedureFormData) => Promise<void>; draft?: ProcedureFormData;
 }) {
   const t = useText();
-  const [left, setLeft] = useState(emptyRef);
-  const [right, setRight] = useState(emptyRef);
-  const [cases, setCases] = useState<ProcedureCase[]>([{ key: "case-1", input: source, expected: emptyRef }]);
-  const [nextCase, setNextCase] = useState(2);
-  const [field, setField] = useState("");
-  const [operator, setOperator] = useState("eq");
-  const [value, setValue] = useState("");
+  const [left, setLeft] = useState(draft?.variants.left ?? emptyRef);
+  const [right, setRight] = useState(draft?.variants.right ?? emptyRef);
+  const [cases, setCases] = useState<ProcedureCase[]>(draft?.cases ?? [{ key: "case-1", input: source, expected: emptyRef }]);
+  const [checks, setChecks] = useState<CheckDraft[]>(() => draft?.success.map(({ expected, ...check }) => ({
+    ...check, value: typeof expected === "string" && criterionValue(expected) === expected ? expected : JSON.stringify(expected),
+  })) ?? [{ key: "result", field: "", op: "eq", value: "" }]);
+  const panel = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (draft && panel.current) {
+      panel.current.open = true;
+      panel.current.querySelector("input")?.focus();
+    }
+  }, [draft]);
 
   function updateCase(index: number, patch: Partial<ProcedureCase>) {
     setCases((items) => items.map((item, position) => position === index ? { ...item, ...patch } : item));
   }
 
+  function updateCheck(index: number, patch: Partial<CheckDraft>) {
+    setChecks((items) => items.map((item, position) => position === index ? { ...item, ...patch } : item));
+  }
+
   return (
-    <details className="family-sources">
+    <details className="family-sources" ref={panel}>
       <summary>{t("Evaluar procedimientos en Pygmalion", "Evaluate procedures in Pygmalion")}</summary>
       <form className="comparison-procedure-form" onSubmit={(event) => {
         event.preventDefault();
         void send({
           variants: { left, right }, cases,
-          success: [{ key: "result", field, op: operator, expected: criterionValue(value) }],
+          success: checks.map(({ value, ...check }) => ({ ...check, expected: criterionValue(value) })),
         });
       }}>
         <RefFields label={t("Procedimiento A", "Procedure A")} value={left} change={setLeft} locator />
@@ -367,26 +430,33 @@ function ProcedureForm({ source, sending, send }: {
             }>{t("Quitar caso", "Remove case")}</button>}
           </fieldset>
         ))}
-        <button type="button" className="text-button" onClick={() => {
-          setCases((items) => [...items, { key: "case-" + nextCase, input: emptyRef, expected: emptyRef }]);
-          setNextCase(nextCase + 1);
-        }}>{t("Añadir caso", "Add case")}</button>
-        <fieldset className="form-two">
-          <legend>{t("Criterio de éxito", "Success criterion")}</legend>
-          <label>{t("Campo JSON", "JSON field")}
-            <input required value={field} placeholder="/status" onChange={(event) => setField(event.target.value)} />
-          </label>
-          <label>{t("Operación", "Operator")}
-            <select value={operator} onChange={(event) => setOperator(event.target.value)}>
-              <option value="eq">{t("Igual a", "Equals")}</option>
-              <option value="contains">{t("Contiene", "Contains")}</option>
-              <option value="gte">{t("Mayor o igual que", "Greater than or equal to")}</option>
-            </select>
-          </label>
-          <label>{t("Valor esperado", "Expected value")}
-            <input value={value} onChange={(event) => setValue(event.target.value)} />
-          </label>
-        </fieldset>
+        <button type="button" className="text-button" onClick={() =>
+          setCases((items) => [...items, { key: nextKey("case-", items), input: emptyRef, expected: emptyRef }])
+        }>{t("Añadir caso", "Add case")}</button>
+        {checks.map((check, index) => (
+          <fieldset className="form-two" key={check.key}>
+            <legend>{t("Criterio de éxito", "Success criterion")}{checks.length > 1 ? " " + (index + 1) : ""}</legend>
+            <label>{t("Campo JSON", "JSON field")}
+              <input required value={check.field} placeholder="/status" onChange={(event) => updateCheck(index, { field: event.target.value })} />
+            </label>
+            <label>{t("Operación", "Operator")}
+              <select value={check.op} onChange={(event) => updateCheck(index, { op: event.target.value })}>
+                <option value="eq">{t("Igual a", "Equals")}</option>
+                <option value="contains">{t("Contiene", "Contains")}</option>
+                <option value="gte">{t("Mayor o igual que", "Greater than or equal to")}</option>
+              </select>
+            </label>
+            <label>{t("Valor esperado", "Expected value")}
+              <input value={check.value} onChange={(event) => updateCheck(index, { value: event.target.value })} />
+            </label>
+            {checks.length > 1 && <button type="button" className="text-button" onClick={() =>
+              setChecks((items) => items.filter((entry) => entry.key !== check.key))
+            }>{t("Quitar criterio", "Remove criterion")}</button>}
+          </fieldset>
+        ))}
+        <button type="button" className="text-button" onClick={() =>
+          setChecks((items) => [...items, { key: nextKey("check-", items), field: "", op: "eq", value: "" }])
+        }>{t("Añadir criterio", "Add criterion")}</button>
         <button type="submit" className="secondary small" disabled={sending}>
           {t("Enviar evaluación", "Send evaluation")}
         </button>
