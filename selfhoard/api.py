@@ -11,6 +11,7 @@ from .agents import AgentHub, GrantInput, SwitchInput, UpdateReview
 from .decisions import Decisions, DecisionVault
 from .providers import ProviderManager
 from .reflection_api import install as install_reflection
+from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_backend
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
 from .hoard_link.guard import install_guard
@@ -32,6 +33,10 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
     app.state.providers = providers
     labs = {space: Lab(data_dir / f'lab-{space}.sqlite3') for space in stores}
     agents = AgentHub(data_dir / 'agents.sqlite3')
+    # Off (local) unless the owner turns it on; a stored value this version does not know falls back to local.
+    knowledge = Knowledge(data_dir, agents.get_setting(KNOWLEDGE_SETTING, 'local'))
+    agents.observer = knowledge.observe
+    app.state.knowledge = knowledge
     sessions: set[str] = set()
 
     def store(request: Request):
@@ -115,6 +120,24 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         response = JSONResponse({'mode': 'local', 'version': '0.1.0'})
         response.set_cookie('hoard_session', token, httponly=True, samesite='strict')
         return response
+
+    @app.get('/api/status')
+    def status():
+        return {'mode': 'local', 'version': '0.1.0', 'knowledge': knowledge.summary()}
+
+    @app.get('/api/settings')
+    def app_settings():
+        return {KNOWLEDGE_SETTING: knowledge.backend}
+
+    @app.patch('/api/settings')
+    def change_settings(data: dict):
+        # Owner session only (the local boundary above); no agent tool can reach this.
+        if not data or set(data) - {KNOWLEDGE_SETTING}:
+            raise DomainError('invalid_setting', 422)
+        backend = validate_backend(data[KNOWLEDGE_SETTING])
+        agents.set_setting(KNOWLEDGE_SETTING, backend)
+        knowledge.backend = backend
+        return {KNOWLEDGE_SETTING: backend}
 
     @app.get('/api/archive')
     def archive(request: Request):

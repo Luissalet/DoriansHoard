@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 import secrets
+from time import perf_counter
 from typing import Literal
 from pydantic import Field, ValidationError, field_validator
 from .models import StrictModel
@@ -100,7 +101,30 @@ class AgentHub(Store):
                     outcome TEXT NOT NULL, created_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS removed_updates(agent_id TEXT NOT NULL,
                     request_hash TEXT NOT NULL, PRIMARY KEY(agent_id,request_hash));
+                CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             ''')
+        # Told about each read that passed every check, after its answer is final (see mopple_shadow).
+        self.observer = None
+
+    def get_setting(self, key, default):
+        with self.connect() as db:
+            row = db.execute('SELECT value FROM app_settings WHERE key=?', (key,)).fetchone()
+        return row[0] if row else default
+
+    def set_setting(self, key, value):
+        with self.connect() as db:
+            db.execute('INSERT INTO app_settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                       (key, value))
+        return value
+
+    def _observe(self, space, action, data, result, elapsed_ms):
+        observer = self.observer
+        if observer is None or data is None:
+            return
+        try:
+            observer(space, action, data, result, elapsed_ms)
+        except Exception:  # noqa: BLE001 - an observer never changes the answer
+            pass
 
     @staticmethod
     def log(db, space, agent, action, outcome='ok'):
@@ -163,7 +187,7 @@ class AgentHub(Store):
         return {'ok': True}
 
     def call(self, token, action, arguments, stores, labs):
-        error, result = None, None
+        error, result, data, elapsed_ms = None, None, None, 0.0
         with self.connect() as db:
             grant = db.execute('SELECT * FROM grants WHERE token_hash=?', (sha256(token.encode()).hexdigest(),)).fetchone()
             if not grant:
@@ -181,14 +205,21 @@ class AgentHub(Store):
                 if scope and scope not in json.loads(grant['scopes']):
                     raise DomainError('scope_denied', 403)
                 data = schema.model_validate(arguments)
-                result = self.dispatch(db, grant, action, data, stores[space], labs[space])
+                started = perf_counter()
+                try:
+                    result = self.dispatch(db, grant, action, data, stores[space], labs[space])
+                finally:
+                    elapsed_ms = (perf_counter() - started) * 1000
             except ValidationError:
                 error = DomainError('invalid_arguments', 422)
             except DomainError as exc:
                 error = exc
             self.log(db, space, grant['id'], action if action in TOOLS else 'unknown_tool', error.code if error else 'ok')
         if error:
+            if action == 'read_evidence' and error.code == 'not_found':
+                self._observe(space, action, data, None, elapsed_ms)   # an absent source is compared too
             raise error
+        self._observe(space, action, data, result, elapsed_ms)
         return result
 
     def dispatch(self, db, grant, action, data, store, lab):
