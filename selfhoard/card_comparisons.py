@@ -5,6 +5,8 @@ import json
 from typing import Literal
 from urllib.parse import quote, unquote
 
+from pydantic import ValidationError
+
 from .hoard_link import fam_open, family
 from .models import StrictModel
 from .store import DomainError
@@ -125,6 +127,7 @@ def material(archive, card_id):
                 SELECT operation, receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         ]
+        attached = [entry['receipt']['details']['comparison']['file'] for entry in deliveries]
         deliveries.extend(
             {'operation': entry['operation'], 'receipt': json.loads(entry['receipt']),
              'variants': json.loads(entry['envelope'])['payload']['variants']}
@@ -132,6 +135,9 @@ def material(archive, card_id):
                 SELECT operation, receipt, envelope FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         )
+        for delivery in deliveries:
+            if delivery['operation'] == 'compare_style_pair':
+                delivery['attached'] = delivery['receipt'].get('result') in attached
         turns = db.execute("""
             SELECT t.id, t.response, p.payload
             FROM packet_sources s JOIN packets p ON p.id=s.packet_id
@@ -257,7 +263,18 @@ def save_delivery(db, card_id, operation, origin, request_id, fingerprint, recei
     """, (card_id, operation, origin, request_id, fingerprint, canonical(receipt)))
 
 
-def attach(archive, data):
+def attachment_for(db, card_id, ref):
+    rows = db.execute("""
+        SELECT receipt FROM card_comparisons WHERE card_id=? AND operation='attach_style_comparison'
+    """, (card_id,))
+    for row in rows:
+        receipt = json.loads(row['receipt'])
+        if receipt['details']['comparison']['file'] == ref:
+            return receipt
+    return None
+
+
+def attach(archive, data, reuse_asset=False):
     operation = 'attach_style_comparison'
     request_id = data.request_id
     origin = data.origin.uri
@@ -282,12 +299,101 @@ def attach(archive, data):
         if row['state'] != 'confirmed':
             return failure(request_id, 'card_not_reviewed')
         details = data.payload.model_dump(exclude_none=True)
+        if reuse_asset:
+            existing = attachment_for(db, card_id, details['comparison']['file'])
+            if existing:
+                return existing
         details.update(origin=data.origin.model_dump(exclude_none=True),
                        project=data.project.model_dump(exclude_none=True))
         receipt = {'status': 'done', 'request_id': request_id, 'result': result,
                    'outputs': [details['comparison']['file']], 'details': details}
         save_delivery(db, card_id, operation, origin, request_id, fingerprint, receipt)
         return receipt
+
+
+def atlas_comparison_asset(ref, details):
+    address = fam_open.parse(ref.uri)
+    if not address or (address['app'], address['kind']) != ('atlas', 'file') or not address['id']:
+        raise DomainError('comparison_asset_unavailable', 422)
+    if details.get('comparison'):
+        try:
+            asset = Asset.model_validate(details['comparison'])
+        except ValidationError:
+            pass
+        else:
+            if asset.file == ref:
+                return asset
+    answer = family.call('atlas', 'atlas_file_resolve', {'file_id': address['id']}, timeout=8)
+    result = answer.get('result')
+    file = result.get('file') if isinstance(result, dict) else None
+    if not answer.get('ok') or not isinstance(file, dict) or file.get('uri') != ref.uri or not file.get('exists'):
+        raise DomainError('comparison_asset_unavailable', 422)
+    if file.get('revision') != ref.revision or not ref.revision.startswith('sha256:') or file.get('size') is None:
+        raise DomainError('comparison_revision_unavailable', 409)
+    return Asset(file=ref, mime='application/json', sha256=ref.revision.removeprefix('sha256:'), size_bytes=file['size'])
+
+
+def atlas_judgment(asset):
+    address = fam_open.parse(asset.file.uri)
+    answer = family.call('atlas', 'atlas_file_preview', {'file_id': address['id']}, timeout=8)
+    result = answer.get('result')
+    if not answer.get('ok') or not isinstance(result, dict) or result.get('state') != 'ready' or result.get('truncated'):
+        raise DomainError('comparison_judgment_unavailable', 422)
+    text = result.get('text')
+    if not isinstance(text, str):
+        raise DomainError('comparison_judgment_unavailable', 422)
+    data = text.encode()
+    if len(data) != asset.size_bytes or sha256(data).hexdigest() != asset.sha256:
+        raise DomainError('comparison_revision_unavailable', 409)
+    try:
+        record = json.loads(text)
+    except ValueError:
+        raise DomainError('comparison_judgment_unavailable', 422) from None
+    if not isinstance(record, dict):
+        raise DomainError('comparison_judgment_unavailable', 422)
+    return record
+
+
+def attach_style_result(archive, card_id, request_id):
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT envelope, receipt FROM outgoing_comparisons
+            WHERE card_id=? AND request_id=? AND operation='compare_style_pair'
+        """, (card_id, request_id)).fetchone()
+        if not row:
+            raise DomainError('not_found', 404)
+        receipt = json.loads(row['receipt'])
+        if receipt['status'] != 'done':
+            raise DomainError('comparison_judgment_unavailable', 422)
+        try:
+            ref = Ref.model_validate(receipt.get('result'))
+        except ValidationError:
+            raise DomainError('comparison_asset_unavailable', 422) from None
+        existing = attachment_for(db, card_id, ref.model_dump(exclude_none=True))
+        if existing:
+            return existing
+    envelope = json.loads(row['envelope'])
+    details = receipt.get('details')
+    details = details if isinstance(details, dict) else {}
+    asset = atlas_comparison_asset(ref, details)
+    judgment = details if details.get('chosen') and details.get('reason') else atlas_judgment(asset)
+    try:
+        if judgment.get('variants'):
+            variants = Pair.model_validate(judgment['variants']).model_dump(exclude_none=True)
+            if variants != envelope['payload']['variants']:
+                raise DomainError('comparison_pair_mismatch', 409)
+        request = AttachRequest(
+            v=1, request_id=revision(['attach-style', card_id, ref.model_dump(exclude_none=True)]),
+            flow_id=envelope['flow_id'], origin=ref, scope=envelope['scope'], project=envelope['project'],
+            payload=Attachment(card=envelope['origin'], comparison=asset, chosen=judgment.get('chosen'),
+                               reason=judgment.get('reason')),
+        )
+    except ValidationError:
+        raise DomainError('comparison_judgment_unavailable', 422) from None
+    attached = attach(archive, request, reuse_asset=True)
+    if attached['status'] == 'failed':
+        raise DomainError(attached['code'], 409)
+    return attached
 
 
 def delivery_get(archive, request_id):

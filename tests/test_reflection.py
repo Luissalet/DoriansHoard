@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
-    AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, comparison_projects,
+    AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, attach_style_result, comparison_projects,
     family, material, read_comparison_input, resume, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
@@ -160,6 +160,48 @@ def test_style_comparison_preserves_order_and_recovers_the_pending_receipt(memor
     assert receipt['result'] == artifact
     assert send_style(memory, item['id'], data, 'personal') == receipt
     assert calls[1:] == [('hyde', 'family_delivery_get', {'request_id': pending['request_id']})]
+
+
+def test_attach_returned_style_judgment_once_to_the_originating_card(memory, provider, monkeypatch):
+    chosen = card(memory)
+    sibling = card(memory, source_id=chosen['source_id'])
+    first = complete(memory, preview(memory, provider[1], preferred_card_id=chosen['id']))
+    second = complete(memory, preview(memory, provider[1], preferred_card_id=sibling['id']))
+    calls = []
+    document = {}
+    preview_text = ''
+
+    def call(app, tool, args, **options):
+        nonlocal preview_text
+        calls.append((app, tool))
+        if tool == 'compare_style_pair':
+            preview_text = json.dumps({
+                'chosen': 'tie', 'reason': 'Both use the invented wording.', 'variants': args['payload']['variants'],
+            })
+            document.update(uri='hoard://atlas/file/synthetic-judgment', locator='section:judgment',
+                            revision='sha256:' + sha256(preview_text.encode()).hexdigest())
+            return {'ok': True, 'result': {
+                'status': 'done', 'request_id': args['request_id'], 'result': document, 'outputs': [document],
+            }}
+        if tool == 'atlas_file_resolve':
+            return {'ok': True, 'result': {'file': {
+                'uri': document['uri'], 'revision': document['revision'], 'exists': True, 'size': len(preview_text.encode()),
+            }}}
+        return {'ok': True, 'result': {'state': 'ready', 'truncated': False, 'text': preview_text}}
+
+    monkeypatch.setattr(family, 'call', call)
+    sent = send_style(memory, chosen['id'], StyleInput(
+        project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        left_id=first['id'], right_id=second['id'], prompt='An invented comparison.',
+    ), 'personal')
+    attached = attach_style_result(memory, chosen['id'], sent['request_id'])
+    assert attached['details']['chosen'] == 'tie'
+    assert attached['outputs'] == [document]
+    assert attached['result']['uri'] == 'hoard://dorian/card/' + chosen['id']
+    assert attach_style_result(memory, chosen['id'], sent['request_id']) == attached
+    assert len(material(memory, chosen['id'])['deliveries']) == 2
+    assert material(memory, sibling['id'])['deliveries'] == []
+    assert calls == [('hyde', 'compare_style_pair'), ('atlas', 'atlas_file_resolve'), ('atlas', 'atlas_file_preview')]
 
 
 def test_comparison_input_resolves_the_exact_submitted_reply_and_source(memory, provider, monkeypatch):

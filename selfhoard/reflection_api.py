@@ -6,7 +6,7 @@ from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, S
 from .providers import ProviderInput
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
-    AttachRequest, ComparisonInputQuery, ProcedureInput, StyleInput, attach, comparison_projects, delivery_get, material,
+    AttachRequest, ComparisonInputQuery, ProcedureInput, StyleInput, attach, attach_style_result, comparison_projects, delivery_get, material,
     read_comparison_input, resume, send_procedures, send_style,
 )
 
@@ -83,6 +83,10 @@ def install(app, store, space_of, providers, vaults):
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/resume')
     def resume_comparison(card_id: str, request_id: str, request: Request):
         return resume(store(request), card_id, request_id)
+
+    @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/attach')
+    def attach_comparison_result(card_id: str, request_id: str, request: Request):
+        return attach_style_result(store(request), card_id, request_id)
 
     @app.delete('/api/reflection/cards/{card_id}')
     def delete_card(card_id: str, request: Request):

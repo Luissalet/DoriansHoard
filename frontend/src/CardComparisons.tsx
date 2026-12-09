@@ -13,7 +13,7 @@ type Receipt = {
   details?: { comparison?: { file: Ref }; chosen?: "left" | "right" | "tie"; reason?: string; cases?: CaseResult[] };
 };
 type Variants = { left: Ref; right: Ref };
-type Delivery = { operation: string; receipt: Receipt; variants?: Variants };
+type Delivery = { operation: string; receipt: Receipt; variants?: Variants; attached?: boolean };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
@@ -44,7 +44,7 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
   const [project, setProject] = useState<Ref>({ uri: "", revision: "" });
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState(false);
+  const [sendError, setSendError] = useState("");
   const [focusReceipt, setFocusReceipt] = useState<string>();
   const historyRef = useRef<HTMLUListElement>(null);
   const left = material?.replies.find((reply) => reply.id === leftId);
@@ -74,15 +74,22 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
     }
   }
 
-  async function deliver(endpoint: string, data: unknown) {
+  async function deliver(endpoint: string, data: unknown, attaching = false) {
     setSending(true);
-    setSendError(false);
+    setSendError("");
     try {
       const receipt = await api<Receipt>(endpoint, data);
       await load();
       setFocusReceipt(receipt.request_id);
-    } catch {
-      setSendError(true);
+    } catch (error) {
+      if (attaching) {
+        const code = error instanceof Error ? error.message : "";
+        setSendError(code === "comparison_revision_unavailable"
+          ? t("La revisión del archivo del juicio ya no está disponible.", "This revision of the judgment file is no longer available.")
+          : t("No se pudo adjuntar el juicio guardado.", "Could not attach the saved judgment."));
+      } else {
+        setSendError(t("No se pudo preparar el envío.", "Could not prepare the delivery."));
+      }
     } finally {
       setSending(false);
     }
@@ -102,16 +109,23 @@ export function CardComparisons({ api, cardId }: { api: API; cardId: string }) {
       )}
       {material && (
         <>
-          {sending && <p role="status">{t("Enviando comparación…", "Sending comparison…")}</p>}
-          {sendError && <p role="alert">{t("No se pudo preparar el envío.", "Could not prepare the delivery.")}</p>}
+          {sending && <p role="status">{t("Actualizando comparación…", "Updating comparison…")}</p>}
+          {sendError && <p role="alert">{sendError}</p>}
           {material.deliveries.length > 0 && (
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ operation, receipt, variants }) => (
+                {material.deliveries.map(({ operation, receipt, variants, attached }) => (
                   <li key={operation + receipt.request_id} tabIndex={-1} data-request-id={receipt.request_id}>
                     <ComparisonResult api={api} operation={operation} receipt={receipt} sending={sending}
                       retry={() => deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/resume", {})} />
+                    {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
+                      attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : (
+                        <button type="button" className="secondary small" disabled={sending} onClick={() =>
+                          deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/attach", {}, true)
+                        }>{t("Adjuntar juicio a la ficha", "Attach judgment to card")}</button>
+                      )
+                    )}
                     {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
                   </li>
                 ))}

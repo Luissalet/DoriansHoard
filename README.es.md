@@ -90,6 +90,8 @@ Desde ese mismo panel se abren las comparaciones de estilo recibidas para la fic
 
 Tras elegir dos respuestas y el proyecto de Atlas, **Comparar estilo en Hyde** envía los ejemplos de la ficha y las dos respuestas en el orden elegido. El panel conserva el envío y permite consultar o abrir su resultado.
 
+**Adjuntar juicio a la ficha** guarda la elección y el motivo del resultado en la ficha que lo envió. El adjunto conserva la dirección, revisión y localizador de Atlas y se reutiliza al repetir la acción.
+
 **Buscar proyectos en Atlas** permite elegir por nombre y rellena la dirección. La revisión se toma del catálogo o de un envío anterior de la ficha cuando está disponible. Si falta, se puede escribir junto con la dirección.
 
 En un envío guardado, **Ver variantes enviadas** muestra las respuestas locales de la revisión remitida y enlaza con sus turnos.
