@@ -2,9 +2,29 @@ from fastapi.testclient import TestClient
 
 from selfhoard.api import create_app
 from selfhoard.hoard_link import fam_know, family
+from selfhoard.models import Archive
+from selfhoard.store import Store
 
 
 ORIGIN = 'hoard://fixture/document/lighthouse'
+
+
+def test_source_family_links_survive_backup_and_can_be_removed(tmp_path):
+    with TestClient(create_app(tmp_path / 'original', test_mode=True)) as client:
+        client.get('/api/session')
+        client.headers.update({'X-Hoard-Request': '1'})
+        source = client.post('/api/sources', json={'title': 'Synthetic reference', 'text': 'Original passage.'}).json()
+        endpoint = '/api/sources/' + source['id'] + '/family-links'
+        link = {'uri': ORIGIN + '#page:3', 'title': 'Synthetic companion'}
+        assert client.put(endpoint, json=link).json() == [link]
+        assert client.get(endpoint).json() == [link]
+        backup = client.get('/api/export?format=json').json()
+        assert client.request('DELETE', endpoint, json={'uri': link['uri']}).json() == []
+    restored = Store(tmp_path / 'restored.db')
+    restored.restore(Archive.model_validate(backup))
+    assert restored.family_links(source['id']) == [link]
+    restored.delete_source(source['id'])
+    assert 'family_links' not in restored.snapshot()
 
 
 def test_imports_saved_text_directly_from_original_apps(tmp_path, monkeypatch):

@@ -3,6 +3,8 @@ import { ExternalLink, Search } from "lucide-react";
 import { refreshOpenViews } from "./copilot-context";
 import { API, Source, useText } from "./shared";
 import { familyUri } from "./open-uri";
+import { openFamilyItem } from "./Family";
+import { SourceFamilyLinks } from "./SourceFamilyLinks";
 import "./family-sources.css";
 
 type Reference = {
@@ -13,15 +15,6 @@ type Reference = {
   snippet: string;
 };
 type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
-type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
-
-async function openFamilyItem(api: API, uri: string, locator: string | null = null) {
-  const result = await api<OpenResult>("/family/open", { uri, locator, start: true });
-  if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
-  if (!result.opened && result.url) window.location.assign(result.url);
-  return result;
-}
-
 export function FileFamilyQuote({ api, claimId }: { api: API; claimId: string }) {
   const t = useText();
   const [document, setDocument] = useState("");
@@ -186,6 +179,7 @@ export function RelatedSources({ api, source }: { api: API; source: Source }) {
   const t = useText();
   const [results, setResults] = useState<Results | null>(null);
   const [searching, setSearching] = useState(false);
+  const [opened, setOpened] = useState(false);
 
   async function load() {
     setSearching(true);
@@ -212,9 +206,13 @@ export function RelatedSources({ api, source }: { api: API; source: Source }) {
 
   return (
     <details className="family-sources" onToggle={(event) => {
-      if (event.currentTarget.open && !results && !searching) void load();
+      if (event.currentTarget.open && !opened) {
+        setOpened(true);
+        void load();
+      }
     }}>
       <summary>{t("Relacionado en la familia", "Related across the family")}</summary>
+      {opened && <SourceFamilyLinks api={api} sourceId={source.id} />}
       {message && <p role="status">{message}</p>}
       {results?.error && (
         <button type="button" className="secondary small" onClick={load}>{t("Reintentar", "Retry")}</button>

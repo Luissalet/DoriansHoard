@@ -54,6 +54,12 @@
   margin-top: 8px;
 }
 
+.source-family-links .text-button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .inbox-search {
   display: grid;
   gap: 5px;

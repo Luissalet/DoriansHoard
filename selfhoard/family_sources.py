@@ -7,7 +7,7 @@ from urllib.parse import quote
 from fastapi import Request
 
 from .hoard_link import fam_know, fam_open, fam_related, family
-from .models import SourceInput, StrictModel
+from .models import FamilyLinkInput, SourceInput, StrictModel
 from .store import DomainError
 
 
@@ -138,6 +138,28 @@ def available_document(address):
 
 
 def install(app, store, space_of):
+    @app.get('/api/sources/{source_id}/family-links')
+    def list_source_links(source_id: str, request: Request):
+        return store(request).family_links(source_id)
+
+    @app.put('/api/sources/{source_id}/family-links')
+    def save_source_link(source_id: str, data: FamilyLinkInput, request: Request):
+        address = fam_open.parse(data.uri)
+        if not address or not address['id']:
+            raise DomainError('family_link_address', 422)
+        uri = address['uri']
+        if address['locator']:
+            uri += '#' + quote(address['locator'], safe=':')
+        archive = store(request)
+        archive.save_family_link(source_id, uri, data.title.strip())
+        return archive.family_links(source_id)
+
+    @app.delete('/api/sources/{source_id}/family-links')
+    def delete_source_link(source_id: str, data: FamilyAddress, request: Request):
+        archive = store(request)
+        archive.remove_family_link(source_id, data.uri)
+        return archive.family_links(source_id)
+
     @app.get(fam_related.RELATED_PATH, include_in_schema=False)
     def related_items(request: Request, uri: str = ''):
         address = fam_open.parse(uri)

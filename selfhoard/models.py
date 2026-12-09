@@ -91,9 +91,19 @@ class EventRecord(StrictModel):
     created_at: datetime
 
 
+class FamilyLinkInput(StrictModel):
+    uri: str
+    title: str = ''
+
+
+class FamilyLinkRecord(FamilyLinkInput):
+    source_id: str
+
+
 class Archive(StrictModel):
     format: Literal['selfhoard.archive']
     version: Literal[1]
     sources: list[SourceRecord] = Field(max_length=5000)
     claims: list[ClaimRecord] = Field(max_length=20000)
     events: list[EventRecord] = Field(max_length=50000)
+    family_links: list[FamilyLinkRecord] = Field(default_factory=list)

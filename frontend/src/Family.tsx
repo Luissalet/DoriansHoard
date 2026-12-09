@@ -1,6 +1,15 @@
 import { createElement, useContext, useEffect, useRef, useState } from "react";
 import { familyUri, ItemKind, LinkedItem } from "./open-uri";
-import { Locale, useText } from "./shared";
+import { API, Locale, useText } from "./shared";
+
+type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
+
+export async function openFamilyItem(api: API, uri: string, locator: string | null = null) {
+  const result = await api<OpenResult>("/family/open", { uri, locator, start: true });
+  if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
+  if (!result.opened && result.url) window.location.assign(result.url);
+  return result;
+}
 
 export function useFamilyArrival(target: LinkedItem | null, elementId: string | null, title: string) {
   const t = useText();

@@ -58,6 +58,9 @@ class Store:
                   id TEXT PRIMARY KEY, claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
                   action TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS published_source_references (source_id TEXT PRIMARY KEY);
+                CREATE TABLE IF NOT EXISTS family_links (
+                  source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                  uri TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY(source_id,uri));
                 CREATE INDEX IF NOT EXISTS claim_source ON claims(source_id);
                 CREATE INDEX IF NOT EXISTS dependency_parent ON dependencies(parent);
                 PRAGMA user_version=1;
@@ -165,7 +168,30 @@ class Store:
                 claim['dependencies'] = [r[0] for r in db.execute(
                     'SELECT parent FROM dependencies WHERE child=? ORDER BY parent', (claim['id'],))]
             events = [dict(r) for r in db.execute('SELECT * FROM events ORDER BY created_at,id')]
-        return {'format': 'selfhoard.archive', 'version': 1, 'sources': sources, 'claims': claims, 'events': events}
+            links = [dict(r) for r in db.execute('SELECT * FROM family_links ORDER BY source_id,uri')]
+        archive = {'format': 'selfhoard.archive', 'version': 1, 'sources': sources, 'claims': claims, 'events': events}
+        if links:
+            archive['family_links'] = links
+        return archive
+
+    def family_links(self, source_id):
+        with self.connect() as db:
+            self.get(db, 'sources', source_id)
+            return [dict(row) for row in db.execute(
+                'SELECT uri,title FROM family_links WHERE source_id=? ORDER BY title,uri', (source_id,),
+            )]
+
+    def save_family_link(self, source_id, uri, title):
+        with self.connect() as db:
+            self.get(db, 'sources', source_id)
+            db.execute('''
+                INSERT INTO family_links VALUES (?,?,?)
+                ON CONFLICT(source_id,uri) DO UPDATE SET title=excluded.title
+            ''', (source_id, uri, title))
+
+    def remove_family_link(self, source_id, uri):
+        with self.connect() as db:
+            db.execute('DELETE FROM family_links WHERE source_id=? AND uri=?', (source_id, uri))
 
     def delete_source(self, source_id, dry_run=False):
         with self.connect() as db:
@@ -226,6 +252,7 @@ class Store:
         sources = {s['id']: s for s in archive['sources']}
         claims = {c['id']: c for c in archive['claims']}
         events = archive['events']
+        links = archive['family_links']
         if len(sources) != len(archive['sources']) or len(claims) != len(archive['claims']) or len({e['id'] for e in events}) != len(events):
             raise DomainError('duplicate_ids')
         if len({s['digest'] for s in sources.values()}) != len(sources):
@@ -256,7 +283,7 @@ class Store:
                     ready.append(child)
         if count != len(claims):
             raise DomainError('dependency_cycle')
-        if any(e['claim_id'] not in claims for e in events):
+        if any(e['claim_id'] not in claims for e in events) or any(link['source_id'] not in sources for link in links):
             raise DomainError('missing_reference')
         with self.connect() as db:
             if db.execute('SELECT count(*) FROM sources').fetchone()[0]:
@@ -270,6 +297,7 @@ class Store:
                 db.executemany('INSERT INTO dependencies VALUES (?,?)', [(c['id'], p) for p in set(c['dependencies'])])
             for e in events:
                 db.execute('INSERT INTO events VALUES (:id,:claim_id,:action,:reason,:created_at)', e)
+            db.executemany('INSERT OR REPLACE INTO family_links VALUES (:source_id,:uri,:title)', links)
         return {'sources': len(sources), 'claims': len(claims)}
 
     def markdown(self):

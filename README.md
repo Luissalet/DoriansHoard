@@ -73,6 +73,8 @@ In **Sources**, paste a Links or Kafka address and use **Import original** to ta
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.
 
+In the same section, add your own family links to any source. Open or remove a link from that source. The JSON archive keeps the saved links.
+
 **Publish reference to memory** indexes a family source's address with a generic title and a link back to its saved copy. You can withdraw that reference from the source detail. Deleting the source also withdraws its reference.
 
 **Schedule a review** on a saved source creates a family deadline in Kafka with a link back to the source. Scheduling the same source again updates its deadline.

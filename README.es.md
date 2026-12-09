@@ -73,6 +73,8 @@ En **Fuentes**, pega una dirección de Links o Kafka y pulsa **Importar original
 
 En una fuente con procedencia de familia, **Relacionado en la familia** consulta los vínculos del original por su dirección. El texto privado de las fuentes permanece en el archivo.
 
+En esa sección puedes añadir tus propios vínculos de familia a cualquier fuente, abrirlos o quitarlos. Los vínculos guardados se conservan en la copia JSON del archivo.
+
 **Publicar referencia en la memoria** indexa la dirección de una fuente de familia con un título genérico y un enlace de vuelta a su copia guardada. Puedes retirar la referencia desde el detalle. Al borrar la fuente también se retira su referencia.
 
 **Programar una revisión** en una fuente guardada crea un plazo en Kafka con enlace de vuelta a la fuente. Al volver a programarla se actualiza el mismo plazo.
