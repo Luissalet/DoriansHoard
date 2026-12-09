@@ -74,6 +74,10 @@
         "{DATA_DIR}"
       ]
     },
+    "open": [
+      {"uri": "hoard://dorian/claim/{id}", "path": "/#/claim/{id}"},
+      {"uri": "hoard://dorian/source/{id}", "path": "/#/source/{id}"}
+    ],
     "copilot": true,
     "agent_contract": false,
     "stack": "python",

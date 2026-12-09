@@ -38,6 +38,7 @@ import { Agents } from "./Agents";
 import { Reflection } from "./Reflection";
 import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
+import { linkedItem } from "./open-uri";
 
 type Page =
   "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
@@ -172,6 +173,54 @@ function Workspace({
     setSourceId(null);
     setNotice("");
   };
+  // Open by URI: #/claim/<id> or #/source/<id> selects that item once the archive is in. Only an item of the
+  // archive already loaded for this space is selected; the address is then removed, and nothing is requested for it.
+  const archiveRef = useRef(archive);
+  archiveRef.current = archive;
+  useEffect(() => {
+    if (!ready) return;
+    const openLinked = () => {
+      const target = linkedItem(window.location.hash);
+      if (!target) return;
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      const { claims, sources } = archiveRef.current;
+      setAdding(false);
+      setError("");
+      if (target.kind === "claim" && claims.some((c) => c.id === target.id)) {
+        setPage("archive");
+        setFilter("all");
+        setResult(null);
+        setSourceId(null);
+        setSelected(target.id);
+        setNotice("");
+      } else if (
+        target.kind === "source" &&
+        sources.some((s) => s.id === target.id)
+      ) {
+        setPage("sources");
+        setSelected(null);
+        setSourceId(target.id);
+        setNotice("");
+      } else {
+        setPage(target.kind === "claim" ? "archive" : "sources");
+        setSelected(null);
+        setSourceId(null);
+        setNotice(
+          t(
+            "Ese elemento no está en este archivo.",
+            "That item is not in this archive.",
+          ),
+        );
+      }
+    };
+    openLinked();
+    window.addEventListener("hashchange", openLinked);
+    return () => window.removeEventListener("hashchange", openLinked);
+  }, [ready]);
   const claim = archive.claims.find((c) => c.id === selected);
   const source = archive.sources.find(
     (s) => s.id === (sourceId ?? claim?.source_id),
