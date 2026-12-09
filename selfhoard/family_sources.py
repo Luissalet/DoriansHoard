@@ -198,4 +198,3 @@ def install(app, store, space_of):
     @app.delete('/api/sources/{source_id}/family-reference')
     def remove_reference(source_id: str, request: Request):
         return withdraw_reference(store(request), source_id)
-

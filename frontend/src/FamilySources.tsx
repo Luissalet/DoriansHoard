@@ -3,7 +3,6 @@ import { ExternalLink, Search } from "lucide-react";
 import { refreshOpenViews } from "./copilot-context";
 import { API, Source, useText } from "./shared";
 import { familyUri } from "./open-uri";
-import { FamilyText } from "./Family";
 import "./family-sources.css";
 
 type Reference = {
@@ -15,6 +14,13 @@ type Reference = {
 };
 type Results = { items: Reference[]; error?: string; cached?: boolean; reason?: string };
 type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
+
+async function openFamilyItem(api: API, uri: string, locator: string | null = null) {
+  const result = await api<OpenResult>("/family/open", { uri, locator, start: true });
+  if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
+  if (!result.opened && result.url) window.location.assign(result.url);
+  return result;
+}
 
 export function PublishSourceReference({ api, source }: { api: API; source: Source }) {
   const t = useText();
@@ -68,10 +74,14 @@ export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
   const [day, setDay] = useState("");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; uri?: string; reason?: string }>();
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState(false);
+  const deadline = result?.ok ? result.uri : undefined;
 
   async function save() {
     setSaving(true);
     setResult(undefined);
+    setOpenError(false);
     try {
       setResult(await api("/sources/" + encodeURIComponent(source.id) + "/review-deadline", {
         day,
@@ -81,6 +91,18 @@ export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
       setResult({ ok: false });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function openDeadline(uri: string) {
+    setOpenError(false);
+    setOpening(true);
+    try {
+      await openFamilyItem(api, uri);
+    } catch {
+      setOpenError(true);
+    } finally {
+      setOpening(false);
     }
   }
 
@@ -99,9 +121,15 @@ export function ReviewDeadline({ api, source }: { api: API; source: Source }) {
           {saving ? t("Guardando…", "Saving…") : t("Guardar plazo en Kafka", "Save deadline in Kafka")}
         </button>
       </form>
-      {result?.ok && result.uri && (
-        <p role="status">{t("Plazo guardado.", "Deadline saved.")} <FamilyText text={result.uri} /></p>
+      {deadline && (
+        <div className="family-source-actions">
+          <span role="status">{t("Plazo guardado.", "Deadline saved.")}</span>
+          <button type="button" className="text-button" disabled={opening} onClick={() => openDeadline(deadline)}>
+            {opening ? t("Abriendo…", "Opening…") : t("Abrir plazo en Kafka", "Open deadline in Kafka")}
+          </button>
+        </div>
       )}
+      {openError && <p role="alert">{t("No se ha podido abrir el plazo.", "Could not open the deadline.")}</p>}
       {result && !result.ok && <p role="alert">{result.reason === "demo"
         ? t("Abre el archivo personal para guardar un plazo de revisión.", "Open the personal archive to save a review deadline.")
         : t("No se ha podido guardar el plazo en Kafka. Vuelve a intentarlo.", "Could not save the deadline in Kafka. Try again.")}</p>}
@@ -236,12 +264,8 @@ function FamilySource({ api, item }: { api: API; item: Reference }) {
   }
 
   const open = () => run(async () => {
-    const result = await api<OpenResult>("/family/open", { uri: item.uri, locator: item.locator, start: true });
-    if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
-    if (!result.opened && result.url) {
-      window.location.assign(result.url);
-      return;
-    }
+    const result = await openFamilyItem(api, item.uri, item.locator);
+    if (!result.opened) return;
     setMessage(result.exact
       ? t("Abierto en su aplicación.", "Opened in its app.")
       : t("Abierto en la portada de su aplicación.", "Opened on its app’s home page."));
