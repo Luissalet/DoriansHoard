@@ -82,6 +82,8 @@ En **Recuerdos y expresión**, puedes buscar por título, texto, autor o tema y 
 
 En una conversación del Reflejo, **Guardar respuesta como fuente** archiva el texto generado y su nota de incertidumbre como fuente de asistente. La copia se abre al guardar y enlaza con el turno exacto.
 
+En **Ver los recuerdos que la sostienen**, pulsa una cita para abrir su ficha. **Volver al turno** te devuelve a la respuesta que la citaba.
+
 En **Fuentes**, pulsa **Importar original** desde un resultado de la familia o después de pegar su dirección. Puedes traer el texto de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People. En Kafka se importa la página del resultado o de la dirección, o la primera si no se indica ninguna. La fuente guardada se abre con el enlace al original.
 
 En una fuente con procedencia de familia, **Relacionado en la familia** consulta los vínculos del original por su dirección. El texto privado de las fuentes permanece en el archivo.

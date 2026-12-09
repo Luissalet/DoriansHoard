@@ -196,9 +196,9 @@ function Workspace({
     setSourceId(id);
     setSelected(null);
   };
-  const openReflectionCard = (id: string) => {
+  const openReflectionCard = (id: string, fromTurnId?: string) => {
     navigate("reflection");
-    setLinked({ kind: "card", id, local: true });
+    setLinked({ kind: "card", id, local: true, fromTurnId });
   };
   const archiveRef = useRef(archive);
   archiveRef.current = archive;
@@ -918,6 +918,7 @@ function Workspace({
                   refreshArchive={refresh}
                   target={linked}
                   clearTarget={() => setLinked(null)}
+                  openReflectionCard={openReflectionCard}
                   openSavedSource={(id) => {
                     navigate("sources");
                     openSource(id);

@@ -96,6 +96,7 @@ const answerKinds: Record<string, [string, string]> = {
 type Props = {
   api: API;
   openSavedSource: (id: string) => void;
+  openReflectionCard: (id: string, fromTurnId: string) => void;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
   refreshArchive: () => Promise<unknown>;
@@ -103,7 +104,9 @@ type Props = {
   clearTarget: () => void;
 };
 
-export function Reflection({ api, busy, act, refreshArchive, target, clearTarget, openSavedSource }: Props) {
+export function Reflection({
+  api, busy, act, refreshArchive, target, clearTarget, openSavedSource, openReflectionCard,
+}: Props) {
   const t = useText(),
     lang = useContext(Locale);
   const [data, setData] = useState<State | null>(null),
@@ -409,7 +412,15 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                               </summary>
                               {turn.evidence.map((e) => (
                                 <blockquote key={e.id}>
-                                  <strong>{e.title}</strong>
+                                  <strong>
+                                    {e.kind === "statement" ? e.title : (
+                                      <a href={`#/card/${encodeURIComponent(e.id)}`} onClick={(event) => {
+                                        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                                        event.preventDefault();
+                                        openReflectionCard(e.id, turn.id);
+                                      }}>{e.title}</a>
+                                    )}
+                                  </strong>
                                   <p><FamilyText text={e.text} /></p>
                                   <small>
                                     {t(
@@ -749,6 +760,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
               cards={data.cards}
               discuss={discuss}
               targetCardId={targetCard?.id}
+              returnTurnId={targetCard ? target?.fromTurnId : undefined}
               clearTarget={clearTarget}
               api={api}
               busy={busy}
@@ -910,6 +922,7 @@ function Memories({
   cards,
   discuss,
   targetCardId,
+  returnTurnId,
   clearTarget,
   api,
   busy,
@@ -919,6 +932,7 @@ function Memories({
   cards: Card[];
   discuss: (card: Card) => void;
   targetCardId?: string;
+  returnTurnId?: string;
   clearTarget: () => void;
   api: API;
   busy: boolean;
@@ -1389,6 +1403,11 @@ function Memories({
             </div>
             <p className="reflection-answer"><FamilyText text={c.text} /></p>
             <CopyFamilyAddress kind="card" id={c.id} />
+            {c.id === targetCardId && returnTurnId && (
+              <a className="text-button" href={`#/turn/${encodeURIComponent(returnTurnId)}`}>
+                {t("Volver al turno", "Back to the turn")}
+              </a>
+            )}
             {c.source_id && (
               <a className="text-button" href={`#/source/${encodeURIComponent(c.source_id)}`}>
                 {t("Ver fuente original", "View original source")}

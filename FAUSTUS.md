@@ -28,6 +28,8 @@ En **Recuerdos y expresión** se pueden buscar fichas por título, texto, autor 
 
 **Guardar respuesta como fuente** archiva una respuesta del Reflejo y su nota de incertidumbre como fuente de asistente, disponible en `read_evidence`. Su dirección `hoard://dorian/turn/<id>` abre el turno exacto.
 
+Las citas de recuerdos en un turno enlazan con la ficha que aporta la evidencia. La ficha ofrece un enlace de regreso al turno cuando se abre desde esa cita.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.

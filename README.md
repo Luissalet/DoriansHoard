@@ -82,6 +82,8 @@ In **Memories and expression**, search by title, text, author or topic and combi
 
 In a reflection conversation, **Save reply as a source** files the generated text and its uncertainty note as an assistant source. The saved source opens with a link back to the exact turn.
 
+In **See the supporting memories**, select a citation to open its card. **Back to the turn** returns to the reply that cited it.
+
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.

@@ -21,7 +21,7 @@ CASES = [
     ('hoard://dorian/source/s_1#chars:0-120', '/#/source/s_1'),
     ('hoard://dorian/source-reference/fixture', '/#/source/fixture'),
 ]
-for kind in ('review', 'subject', 'persona', 'person', 'card', 'conversation',
+for kind in ('review', 'subject', 'persona', 'person', 'card', 'conversation', 'turn',
              'trial', 'decision-example', 'decision-trial'):
     CASES.append((f'hoard://dorian/{kind}/synthetic', f'/#/{kind}/synthetic'))
 

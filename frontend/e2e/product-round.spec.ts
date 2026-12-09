@@ -87,6 +87,36 @@ test("shares related family items and saved links between a reflection card and 
   expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
 });
 
+test("opens cited memories from a conversation and returns to the exact turn on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = {
+    id: "synthetic-cited-memory", kind: "memory", title: "Visita ficticia al faro",
+    text: "Un recuerdo inventado.", state: "confirmed", attribution: "attributed",
+  };
+  const statement = { id: "synthetic-statement", kind: "statement", title: "Afirmación de prueba", text: "Un hecho de prueba." };
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic-citation", profile: { name: "Synthetic profile", consent: true }, cards: [card],
+    conversations: [{
+      id: "synthetic-citing-conversation", title: "Un paseo inventado", turns: [
+        { id: "first", question: "Un paseo inventado", answer: { text: "Primera respuesta." }, evidence: [] },
+        { id: "second", question: "¿Dónde estaba?", answer: { text: "Una respuesta con recuerdos." }, evidence: [card, statement] },
+      ],
+    }],
+  } }));
+  await page.goto("/#/turn/second");
+  const turn = page.locator("#reflection-turn-second");
+  await expect(turn).toBeFocused();
+  await turn.getByText("Ver los recuerdos que la sostienen", { exact: true }).click();
+  await expect(turn.getByText(statement.title, { exact: true })).toBeVisible();
+  await expect(turn.getByRole("link", { name: statement.title })).toHaveCount(0);
+  await turn.getByRole("link", { name: card.title }).click();
+  const memory = page.locator("#reflection-card-" + card.id);
+  await expect(memory).toBeFocused();
+  await memory.getByRole("link", { name: "Volver al turno", exact: true }).click();
+  await expect(turn).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("filters reflection cards by content and type and still opens an addressed card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.request.get("/api/session");
