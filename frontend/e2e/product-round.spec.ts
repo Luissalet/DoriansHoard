@@ -25,6 +25,34 @@ test("turns a selection in the original source into a literal claim", async ({ p
   await expect(input).toBeFocused();
   await page.getByRole("button", { name: "Enviar a revisión" }).click();
   await expect(page.getByText("Propuesta guardada.", { exact: false })).toBeVisible();
+  const removed = await page.request.delete("/api/sources/" + source.id, { headers: owner });
+  expect(removed.ok()).toBe(true);
+});
+
+test("finds local sources and focuses the selected original on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.request.get("/api/session");
+  for (const data of [
+    { title: "Álbum de muestra", author: "Cartógrafa ficticia", text: "Contiene un péndulo inventado." },
+    { title: "Cuaderno inventado", author: "Otro autor", text: "Contiene una brújula inventada." },
+  ]) {
+    await page.request.post("/api/sources", { headers: owner, data });
+  }
+  await page.goto("/");
+  await page.getByRole("button", { name: "Fuentes", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Buscar en tus fuentes" });
+  const result = page.getByRole("button", { name: /^Álbum de muestra/ });
+  await search.fill("sin coincidencias");
+  await expect(page.getByText("No hay fuentes que coincidan.")).toBeVisible();
+  for (const query of ["album de muestra", "cartografa ficticia", "pendulo"]) {
+    await search.fill(query);
+    await expect(result).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Cuaderno inventado/ })).toHaveCount(0);
+  }
+  await result.click();
+  await expect(page.locator("#source-detail")).toBeFocused();
+  await expect(page.locator(".source-original")).toHaveText("Contiene un péndulo inventado.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test("turns an attributed claim into a linked reflection card", async ({ page }) => {

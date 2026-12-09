@@ -637,6 +637,9 @@ main {
   margin-left: 8px;
   font-size: 13px;
 }
+.source-search {
+  margin-bottom: 12px;
+}
 .source-row {
   display: flex;
   align-items: center;

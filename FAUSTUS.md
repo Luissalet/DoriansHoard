@@ -16,6 +16,8 @@ La pantalla Conexiones IA busca en la memoria central del ámbito personal y arc
 
 **Importar original** desde Fuentes lee el texto guardado de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People mediante el Hub. La fuente atribuida conserva la dirección de familia y queda disponible en `read_evidence`. En el detalle de una fuente, **Usar selección como cita** rellena la cita literal al proponer una afirmación.
 
+En Fuentes se puede buscar en el archivo local por título, autor o texto y abrir el original guardado desde los resultados.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.

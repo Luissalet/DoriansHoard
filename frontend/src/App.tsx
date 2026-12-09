@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Archive as ArchiveIcon,
   BookOpen,
@@ -58,6 +58,9 @@ export default function App() {
     </Locale.Provider>
   );
 }
+
+const foldSourceText = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 function Workspace({
   lang,
   setLang,
@@ -79,6 +82,7 @@ function Workspace({
     [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<string | null>(null),
     [sourceId, setSourceId] = useState<string | null>(null),
+    [sourceQuery, setSourceQuery] = useState(""),
     [adding, setAdding] = useState(false),
     [filter, setFilter] = useState("all"),
     [query, setQuery] = useState(""),
@@ -141,6 +145,7 @@ function Workspace({
     setReviewing(false);
     setSelected(null);
     setSourceId(null);
+    setSourceQuery("");
     setResult(null);
     setQuery("");
     setAdding(false);
@@ -213,6 +218,13 @@ function Workspace({
   }, [ready]);
   const claim = archive.claims.find((c) => c.id === selected);
   const source = archive.sources.find((s) => s.id === (sourceId ?? claim?.source_id));
+  const sourceResults = useMemo(() => {
+    const term = foldSourceText(sourceQuery.trim());
+    if (page !== "sources" || !term) return archive.sources;
+    return archive.sources.filter((entry) =>
+      foldSourceText(entry.title + "\n" + entry.author + "\n" + entry.text).includes(term),
+    );
+  }, [page, sourceQuery, archive.sources]);
   const ownerArchiveTarget = linked && ["claim", "source", "review", "subject"].includes(linked.kind);
   const review = linked?.kind === "review" && archive.events.find((event) => event.id === linked.id);
   const otherSubject = linked?.kind === "subject" && linked.id === "other"
@@ -806,6 +818,18 @@ function Workspace({
                             ? t("Se ha guardado el texto que ofrece el original.", "Saved the text available from the original.")
                             : t("Fuente importada.", "Source imported."));
                         }} />
+                        {archive.sources.length > 0 && (
+                          <label className="searchbox source-search">
+                            <Search size={20} aria-hidden="true" />
+                            <input
+                              type="search"
+                              aria-label={t("Buscar en tus fuentes", "Search your sources")}
+                              placeholder={t("Título, autor o texto", "Title, author or text")}
+                              value={sourceQuery}
+                              onChange={(event) => setSourceQuery(event.target.value)}
+                            />
+                          </label>
+                        )}
                         {!archive.sources.length ? (
                           <div className="empty">
                             <Files size={36} />
@@ -828,8 +852,10 @@ function Workspace({
                               {t("Nueva fuente", "New source")}
                             </button>
                           </div>
+                        ) : !sourceResults.length ? (
+                          <p className="muted" role="status">{t("No hay fuentes que coincidan.", "No sources match.")}</p>
                         ) : (
-                          archive.sources.map((s) => (
+                          sourceResults.map((s) => (
                             <button
                               className={
                                 "source-row " +
@@ -837,7 +863,7 @@ function Workspace({
                               }
                               key={s.id}
                               onClick={() => {
-                                setLinked(null);
+                                setLinked({ kind: "source", id: s.id, local: true });
                                 setSourceId(s.id);
                                 setSelected(null);
                               }}
