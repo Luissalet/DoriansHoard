@@ -1379,6 +1379,25 @@ function SourceDetail({
       preference_models?: number;
     } | null>(null),
     [saved, setSaved] = useState(false);
+  const originalRef = useRef<HTMLPreElement>(null);
+  const quoteRef = useRef<HTMLTextAreaElement>(null);
+  const [selectedQuote, setSelectedQuote] = useState("");
+
+  useEffect(() => {
+    function readSelection() {
+      const selection = window.getSelection();
+      if (!selection?.rangeCount || selection.isCollapsed) return;
+      const range = selection.getRangeAt(0);
+      const text = range.toString();
+      setSelectedQuote(
+        originalRef.current?.contains(range.commonAncestorContainer) &&
+          text.trim() && text.length <= 2000 && source.text.includes(text) ? text : "",
+      );
+    }
+    document.addEventListener("selectionchange", readSelection);
+    return () => document.removeEventListener("selectionchange", readSelection);
+  }, [source.text]);
+
   useEditorContext(() =>
     editorSnapshot(
       "claim-new",
@@ -1398,7 +1417,7 @@ function SourceDetail({
       {["attributed", "assistant"].includes(source.kind) && (
         <PublishSourceReference key={source.id} source={source} api={api} />
       )}
-      <pre className="source-original" data-hoard-links="on"><FamilyText text={source.text} /></pre>
+      <pre ref={originalRef} className="source-original" data-hoard-links="on"><FamilyText text={source.text} /></pre>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1421,9 +1440,18 @@ function SourceDetail({
         }}
       >
         <h3>{t("Proponer una afirmación", "Propose a claim")}</h3>
+        <button type="button" className="secondary small" disabled={!selectedQuote} onClick={() => {
+          setQuote(selectedQuote);
+          setSelectedQuote("");
+          setSaved(false);
+          quoteRef.current?.focus();
+        }}>
+          {t("Usar selección como cita", "Use selection as quote")}
+        </button>
         <label>
           {t("Cita literal de esta fuente", "Verbatim quote from this source")}
           <textarea
+            ref={quoteRef}
             required
             maxLength={2000}
             value={quote}

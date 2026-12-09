@@ -2,6 +2,31 @@ import { expect, test } from "@playwright/test";
 
 const owner = { "X-Hoard-Request": "1", "X-Hoard-Space": "personal" };
 
+test("turns a selection in the original source into a literal claim", async ({ page }) => {
+  await page.request.get("/api/session");
+  const quote = "A painted lighthouse.";
+  const source = await (await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic sketchbook", text: quote + "\nA different invented sketch.",
+  } })).json();
+  await page.goto("/#/source/" + source.id);
+  const useSelection = page.getByRole("button", { name: "Usar selección como cita" });
+  await expect(useSelection).toBeDisabled();
+  await page.locator(".source-original").evaluate((original, length) => {
+    const range = document.createRange();
+    range.setStart(original.firstChild!, 0);
+    range.setEnd(original.firstChild!, length);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }, quote.length);
+  await useSelection.click();
+  const input = page.getByRole("textbox", { name: "Cita literal de esta fuente" });
+  await expect(input).toHaveValue(quote);
+  await expect(input).toBeFocused();
+  await page.getByRole("button", { name: "Enviar a revisión" }).click();
+  await expect(page.getByText("Propuesta guardada.", { exact: false })).toBeVisible();
+});
+
 test("turns an attributed claim into a linked reflection card", async ({ page }) => {
   await page.goto("/");
   await page.request.get("/api/session");
