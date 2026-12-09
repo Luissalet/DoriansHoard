@@ -70,7 +70,7 @@ Desde **Conexiones IA** puedes guardar una aportación en el archivo como fuente
 
 **Buscar fuentes en la familia** consulta la memoria central del ámbito personal por palabras o por dirección de familia. Desde un resultado puedes abrir el original o guardar en el archivo su referencia y el extracto disponible como evidencia atribuida.
 
-En **Fuentes**, busca por título, autor o texto para abrir directamente el original guardado. En el detalle, selecciona un fragmento y pulsa **Usar selección como cita** para llevarlo a la propuesta de afirmación.
+En **Fuentes**, busca por título, autor o texto para abrir directamente el original guardado. Al guardar una fuente nueva se abre su detalle, donde **Volver a tus fuentes** recupera el buscador con la consulta anterior. Selecciona un fragmento y pulsa **Usar selección como cita** para llevarlo a la propuesta de afirmación.
 
 En **Afirmaciones de esta fuente** puedes consultar el estado de cada afirmación y abrir su revisión. La propuesta recién guardada enlaza con su revisión y cada afirmación permite volver a la fuente.
 

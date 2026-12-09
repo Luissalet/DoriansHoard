@@ -81,6 +81,29 @@ test("finds local sources and focuses the selected original on a phone", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test("opens a new source and returns to the preserved search on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.request.get("/api/session");
+  await page.request.post("/api/sources", { headers: owner, data: {
+    title: "Synthetic previous note", text: "A fabricated telescope.",
+  } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Fuentes", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Buscar en tus fuentes" });
+  await search.fill("telescope");
+  await page.getByRole("button", { name: "Nueva fuente", exact: true }).click();
+  await page.getByRole("textbox", { name: "Título", exact: true }).fill("Synthetic new note");
+  await page.getByRole("textbox", { name: "Texto original" }).fill("An invented garden archive.");
+  await page.getByRole("button", { name: "Guardar fuente", exact: true }).click();
+  const detail = page.locator("#source-detail");
+  await expect(detail).toBeFocused();
+  await expect(detail.getByRole("heading", { name: "Synthetic new note" })).toBeVisible();
+  await detail.getByRole("button", { name: "Volver a tus fuentes" }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("telescope");
+  await expect(page.getByRole("button", { name: /^Synthetic previous note/ })).toBeVisible();
+});
+
 test("turns an attributed claim into a linked reflection card", async ({ page }) => {
   await page.goto("/");
   await page.request.get("/api/session");

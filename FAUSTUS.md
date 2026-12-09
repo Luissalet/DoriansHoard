@@ -16,7 +16,7 @@ La pantalla Conexiones IA busca en la memoria central del ámbito personal y arc
 
 **Importar original** desde Fuentes lee el texto guardado de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People mediante el Hub. Se puede importar desde una dirección o desde el resultado de búsqueda, que conserva su localizador. La fuente atribuida queda disponible en `read_evidence`. En el detalle de una fuente, **Usar selección como cita** rellena la cita literal al proponer una afirmación.
 
-En Fuentes se puede buscar en el archivo local por título, autor o texto y abrir el original guardado desde los resultados.
+En Fuentes se puede buscar en el archivo local por título, autor o texto y abrir el original guardado desde los resultados. El detalle se abre al guardar una fuente nueva y permite regresar a la consulta local.
 
 El detalle de la fuente lista las afirmaciones que la citan con su estado y su dirección. Desde una afirmación se vuelve a la fuente original.
 

@@ -70,7 +70,7 @@ Save a report from **AI connections** to the archive to work with it as an assis
 
 **Find sources across the family** searches personal central memory by words or a family address. From a result you can open the original or save its reference and available excerpt to the archive as attributed evidence.
 
-In **Sources**, search by title, author or text to open the saved original. In the detail, select a passage and choose **Use selection as quote** to fill the proposed claim's verbatim quote.
+In **Sources**, search by title, author or text to open the saved original. A newly saved source opens its detail, where **Back to your sources** returns to the search with the previous query. Select a passage and choose **Use selection as quote** to fill the proposed claim's verbatim quote.
 
 In **Claims from this source**, check each claim's status and open its review. A newly saved proposal links to its review, and each claim links back to the source.
 

@@ -673,6 +673,9 @@ main {
 .source-detail > .muted {
   margin-top: 8px;
 }
+.source-back {
+  margin-bottom: 12px;
+}
 .source-original {
   font-family: inherit;
   font-size: 13px;

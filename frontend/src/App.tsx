@@ -6,6 +6,7 @@ import {
   Search,
   ShieldCheck,
   FlaskConical,
+  ArrowLeft,
   ArrowUpRight,
   ArrowRight,
   Files,
@@ -91,6 +92,7 @@ function Workspace({
     );
   const detailRef = useRef<HTMLElement>(null);
   const emptyPendingRef = useRef<HTMLHeadingElement>(null);
+  const sourceSearchRef = useRef<HTMLInputElement>(null);
   const [linked, setLinked] = useState<LinkedItem | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const api: API = async (path, data, method) => {
@@ -188,6 +190,11 @@ function Workspace({
     setSelected(null);
     setSourceId(null);
     setNotice("");
+  };
+  const openSource = (id: string) => {
+    setLinked({ kind: "source", id, local: true });
+    setSourceId(id);
+    setSelected(null);
   };
   const archiveRef = useRef(archive);
   archiveRef.current = archive;
@@ -784,7 +791,7 @@ function Workspace({
                       cancel={() => setAdding(false)}
                       saved={async (id) => {
                         await refresh();
-                        setSourceId(id);
+                        openSource(id);
                         setAdding(false);
                         setNotice(
                           t(
@@ -811,9 +818,7 @@ function Workspace({
                           </button>
                         </div>
                         <FamilySources api={api} onImported={(imported) => {
-                          setSelected(null);
-                          setSourceId(imported.id);
-                          setLinked({ kind: "source", id: imported.id, local: true });
+                          openSource(imported.id);
                           setNotice(imported.partial
                             ? t("Se ha guardado el texto que ofrece el original.", "Saved the text available from the original.")
                             : t("Fuente importada.", "Source imported."));
@@ -822,6 +827,7 @@ function Workspace({
                           <label className="searchbox source-search">
                             <Search size={20} aria-hidden="true" />
                             <input
+                              ref={sourceSearchRef}
                               type="search"
                               aria-label={t("Buscar en tus fuentes", "Search your sources")}
                               placeholder={t("Título, autor o texto", "Title, author or text")}
@@ -862,11 +868,7 @@ function Workspace({
                                 (sourceId === s.id ? "is-selected" : "")
                               }
                               key={s.id}
-                              onClick={() => {
-                                setLinked({ kind: "source", id: s.id, local: true });
-                                setSourceId(s.id);
-                                setSelected(null);
-                              }}
+                              onClick={() => openSource(s.id)}
                             >
                               <Files size={21} />
                               <div>
@@ -889,6 +891,11 @@ function Workspace({
                           busy={busy}
                           act={act}
                           refresh={refresh}
+                          backToSources={() => {
+                            setLinked(null);
+                            setSourceId(null);
+                            sourceSearchRef.current?.focus();
+                          }}
                           removed={(message) => {
                             navigate("sources");
                             if (message) setNotice(message);
@@ -1389,8 +1396,9 @@ function SourceDetail({
   busy,
   act,
   refresh,
+  backToSources,
   removed,
-}: Actions & { source: Source; archive: Archive; removed: (message?: string) => void }) {
+}: Actions & { source: Source; archive: Archive; backToSources: () => void; removed: (message?: string) => void }) {
   const t = useText(),
     [quote, setQuote] = useState(""),
     [interpret, setInterpret] = useState(""),
@@ -1436,6 +1444,10 @@ function SourceDetail({
   );
   return (
     <section className="source-detail" id="source-detail" tabIndex={-1} aria-labelledby="source-title">
+      <button type="button" className="text-button source-back" onClick={backToSources}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        {t("Volver a tus fuentes", "Back to your sources")}
+      </button>
       <h2 id="source-title">{source.title}</h2>
       <CopyFamilyAddress kind="source" id={source.id} />
       <p className="muted">
