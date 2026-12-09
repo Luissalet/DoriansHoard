@@ -23,6 +23,7 @@ Self Hoard makes those ingredients inspectable. A memory keeps its source; an in
 3. **Ask a situated question.** "Would they enjoy this?", "Which option would they choose?", "How would they analyse it?" or "Tell me an anecdote." **Discuss this memory** opens a new conversation and prioritizes the selected memory in its preview.
 4. **Inspect the exact model input.** Evidence, instructions, destination and configured limits are previewed before sending. Local inference is the default.
 5. **Read an attributed simulation.** The app requires evidence citations for responses returned as documented memories, predictions, simulated analyses or simulated advice. Predictions and simulated analyses must express uncertainty. Withdrawing evidence invalidates the context and dialogue that depend on it.
+   Search the conversation history by question or answer to open the matching turn.
 
 **Areas**
 

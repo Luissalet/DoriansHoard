@@ -59,3 +59,26 @@ test("reviews the pending queue without returning to the list on a phone", async
   await expect(page.getByRole("heading", { name: "No quedan afirmaciones por revisar" })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test("finds a saved response and opens its exact turn from the phone history", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic-history", profile: { name: "Synthetic profile", consent: true },
+    cards: [],
+    conversations: [{
+      id: "synthetic-conversation", title: "Recordar un paseo", turns: [
+        { id: "first", question: "Recordar un paseo", answer: { text: "Una elección inventada." }, evidence: [] },
+        { id: "second", question: "¿Dónde estaba?", answer: { text: "En un jardín botánico." }, evidence: [] },
+      ],
+    }],
+  } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ir al historial" }).click();
+  const query = page.getByRole("searchbox", { name: "Buscar en preguntas y respuestas" });
+  await expect(query).toBeFocused();
+  await query.fill("ausente");
+  await expect(page.getByText("No hay conversaciones que coincidan.")).toBeVisible();
+  await query.fill("jardin botanico");
+  await page.getByRole("button", { name: /^Recordar un paseo/ }).click();
+  await expect(page.locator("#reflection-turn-second")).toBeFocused();
+});

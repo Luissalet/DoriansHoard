@@ -1,6 +1,6 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { LinkedItem } from "./open-uri";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -62,6 +62,7 @@ type Turn = {
   };
 };
 type Conversation = { id: string; title: string; turns: Turn[] };
+const searchText = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 type State = { revision: string; profile: Persona; cards: Card[]; conversations: Conversation[] };
 type Packet = {
   id: string;
@@ -111,6 +112,9 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     [conversationId, setConversationId] = useState<string>();
   const [packet, setPacket] = useState<Packet | null>(null);
   const [preferredCard, setPreferredCard] = useState<Pick<Card, "id" | "title"> | null>(null);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyTurn, setHistoryTurn] = useState<string | null>(null);
+  const historySearch = useRef<HTMLInputElement>(null);
   const reload = async () => {
     const state = await api<State>("/reflection");
     setData(state);
@@ -154,6 +158,20 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
     setPacket(null);
   };
   const selected = data?.conversations.find((c) => c.id === conversationId);
+  const historyNeedle = searchText(historyQuery.trim());
+  const history = (data?.conversations ?? []).map((conversation) => ({
+    conversation,
+    turn: historyNeedle ? conversation.turns.find((turn) =>
+      searchText(turn.question).includes(historyNeedle) || searchText(turn.answer.text).includes(historyNeedle),
+    ) : undefined,
+  })).filter((item) => !historyNeedle || item.turn);
+  useEffect(() => {
+    if (!historyTurn) return;
+    const turn = document.getElementById("reflection-turn-" + historyTurn);
+    turn?.focus({ preventScroll: true });
+    turn?.scrollIntoView({ block: "center" });
+    setHistoryTurn(null);
+  }, [historyTurn]);
   const targetSection = target?.kind === "card" ? "memories"
     : target?.kind === "conversation" ? "conversation" : target ? "portrait" : null;
   const targetCard = target?.kind === "card" ? data?.cards.find((card) => card.id === target.id) : undefined;
@@ -272,6 +290,12 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                   <MessageCircle size={24} />
                 </div>
                 {selected && data.profile.consent && <CopyFamilyAddress key={selected.id} kind="conversation" id={selected.id} />}
+                {data.conversations.length > 0 && (
+                  <button type="button" className="text-button reflection-history-jump"
+                    onClick={() => historySearch.current?.focus()}>
+                    {t("Ir al historial", "Go to conversation history")}
+                  </button>
+                )}
                 {!data.profile.consent ? (
                   <div className="reflection-start">
                     <h3>
@@ -325,7 +349,7 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                     )}
                     <div className="reflection-turns" aria-live="polite">
                       {selected?.turns.map((turn) => (
-                        <article className="reflection-turn" key={turn.id}>
+                        <article className="reflection-turn" key={turn.id} id={"reflection-turn-" + turn.id} tabIndex={-1}>
                           <h3>{turn.question}</h3>
                           <span className="status">
                             {t(
@@ -628,7 +652,17 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                     )}
                   </p>
                 )}
-                {data.conversations.map((c) => (
+                {data.conversations.length > 0 && (
+                  <label className="reflection-history-search">
+                    {t("Buscar en preguntas y respuestas", "Search questions and answers")}
+                    <input type="search" ref={historySearch} value={historyQuery}
+                      onChange={(event) => setHistoryQuery(event.target.value)} />
+                  </label>
+                )}
+                {historyNeedle && !history.length && (
+                  <p role="status">{t("No hay conversaciones que coincidan.", "No matching conversations.")}</p>
+                )}
+                {history.map(({ conversation: c, turn }) => (
                   <div className="reflection-history-row" key={c.id}>
                     <button
                       aria-current={
@@ -640,9 +674,11 @@ export function Reflection({ api, busy, act, refreshArchive, target, clearTarget
                         setConversationId(c.id);
                         setPreferredCard(null);
                         setPacket(null);
+                        setHistoryTurn(turn?.id ?? null);
                       }}
                     >
                       {c.title}
+                      {turn && turn.question !== c.title && <small>{turn.question}</small>}
                     </button>
                     <button
                       disabled={busy}
