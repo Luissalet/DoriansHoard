@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
     AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, attach_style_result, comparison_projects,
-    family, list_comparison_deliveries, material, read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
+    family, list_comparison_deliveries, material, read_comparison_input, read_procedure_evaluation, read_style_judgment,
+    resume, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
@@ -315,7 +316,10 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
 
     payload = {
         'variants': {'left': ref('procedure-a'), 'right': ref('procedure-b')},
-        'cases': [{'key': 'synthetic', 'input': ref('case'), 'expected': ref('expected')}],
+        'cases': [
+            {'key': 'unreported', 'input': ref('another-case'), 'expected': ref('another-expected')},
+            {'key': 'synthetic', 'input': ref('case'), 'expected': ref('expected')},
+        ],
         'success': [{'key': 'result', 'field': '/error', 'op': 'eq', 'expected': None}],
     }
     data = ProcedureInput(project=Ref(uri='hoard://atlas/project/example', revision='project-r1'), **payload)
@@ -324,11 +328,20 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     assert calls[0][2]['payload'] == payload
     assert receipt['result'] == output and receipt['details']['cases'][0]['right_pass'] is False
     delivery = list_comparison_deliveries(memory)['deliveries'][0]
+    evaluation = {
+        'cases': [
+            {**payload['cases'][0], 'left_pass': None, 'right_pass': None, 'left_output': None, 'right_output': None},
+            {**payload['cases'][1], 'left_pass': True, 'right_pass': False, 'left_output': output, 'right_output': output},
+        ],
+        'left_passes': 1, 'right_passes': 0, 'unreported': 1,
+    }
     assert material(memory, item['id'])['deliveries'] == [
         {'id': delivery['id'], 'operation': 'evaluate_procedure_pair', 'receipt': receipt, 'variants': payload['variants'],
+         'evaluation': evaluation,
          'configuration': {'project': data.project.model_dump(exclude_none=True),
                            'cases': payload['cases'], 'success': payload['success']}},
     ]
+    assert read_procedure_evaluation(memory, item['id'], receipt['request_id'])['evaluation'] == evaluation
 
 
 def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):

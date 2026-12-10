@@ -56,7 +56,7 @@ class ComparisonInputQuery(DeliveryQuery):
     ref: Ref
 
 
-class StyleJudgmentQuery(DeliveryQuery):
+class CardDeliveryQuery(DeliveryQuery):
     card_id: str
 
 
@@ -138,11 +138,54 @@ def reply_ref(turn_id, question, answer):
 def outgoing_delivery(row):
     envelope = json.loads(row['envelope'])
     payload = envelope['payload']
+    receipt = json.loads(row['receipt'])
     keys = ('prompt',) if row['operation'] == 'compare_style_pair' else ('cases', 'success')
-    return {
+    delivery = {
         'id': comparison_id(row['card_id'], row['operation'], '', row['request_id']),
-        'operation': row['operation'], 'receipt': json.loads(row['receipt']), 'variants': payload['variants'],
+        'operation': row['operation'], 'receipt': receipt, 'variants': payload['variants'],
         'configuration': {'project': envelope['project'], **{key: payload[key] for key in keys}},
+    }
+    if row['operation'] == 'evaluate_procedure_pair' and receipt['status'] == 'done':
+        delivery['evaluation'] = evaluation_summary(payload['cases'], receipt.get('details'))
+    return delivery
+
+
+def evaluation_summary(sent_cases, details):
+    results = details.get('cases') if isinstance(details, dict) else []
+    by_key = {}
+    if isinstance(results, list):
+        by_key = {row['key']: row for row in results if isinstance(row, dict) and isinstance(row.get('key'), str)}
+    cases = []
+    for case in sent_cases:
+        received = by_key.get(case['key'], {})
+        row = dict(case)
+        for side in ('left', 'right'):
+            passed = received.get(side + '_pass')
+            row[side + '_pass'] = passed if isinstance(passed, bool) else None
+            row[side + '_output'] = received.get(side + '_output')
+        cases.append(row)
+    return {
+        'cases': cases,
+        'left_passes': sum(case['left_pass'] is True for case in cases),
+        'right_passes': sum(case['right_pass'] is True for case in cases),
+        'unreported': sum(case['left_pass'] is None or case['right_pass'] is None for case in cases),
+    }
+
+
+def read_procedure_evaluation(archive, card_id, request_id):
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT d.*, json_extract(c.payload, '$.title') AS title
+            FROM outgoing_comparisons d JOIN cards c ON c.id=d.card_id
+            WHERE d.card_id=? AND d.request_id=? AND d.operation='evaluate_procedure_pair'
+        """, (card_id, request_id)).fetchone()
+    if not row:
+        raise DomainError('not_found', 404)
+    delivery = outgoing_delivery(row)
+    return {
+        **delivery,
+        'card_title': row['title'],
+        'ref': reference('comparison', delivery['id'], revision(delivery['receipt'])),
     }
 
 

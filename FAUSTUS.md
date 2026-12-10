@@ -50,7 +50,7 @@ Desde un recuerdo confirmado citado en la conversación, **Comparar esta respues
 
 Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencias y argumentos al formulario para reutilizarlos como borrador.
 
-**Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las salidas de cada caso. Para preparar referencias de fichero, el formulario consulta `atlas_files_search` en el proyecto elegido y usa `atlas_file_resolve` al seleccionar. Un agente puede consultar ambas herramientas en Atlas a través del Hub.
+**Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las entradas y salidas de cada caso. `read_procedure_evaluation(card_id, request_id)` devuelve por MCP los criterios, los casos en el orden de envío y sus resultados. El resumen distingue los casos sin resultado de los fallos. Para preparar referencias de fichero, el formulario consulta `atlas_files_search` en el proyecto elegido y usa `atlas_file_resolve` al seleccionar. Un agente puede consultar ambas herramientas en Atlas a través del Hub.
 
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 

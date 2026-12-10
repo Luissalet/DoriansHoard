@@ -88,6 +88,11 @@ def make_server(url: str, token: str):
         return await call('read_style_judgment', {'card_id': card_id, 'request_id': request_id})
 
     @server.tool(annotations=read)
+    async def read_procedure_evaluation(card_id: str, request_id: str) -> dict:
+        """Read a procedure evaluation, including sent cases, criteria and reported outcomes in case order."""
+        return await call('read_procedure_evaluation', {'card_id': card_id, 'request_id': request_id})
+
+    @server.tool(annotations=read)
     async def list_comparison_deliveries() -> dict:
         """List saved comparison receipts across cards, with pending and failed deliveries first."""
         return await call('list_comparison_deliveries', {})

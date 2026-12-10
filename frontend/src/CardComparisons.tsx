@@ -7,7 +7,11 @@ import { LinkedItem } from "./open-uri";
 
 export type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
-type CaseResult = { key: string; left_pass: boolean; right_pass: boolean; left_output: Ref; right_output: Ref };
+type CaseResult = {
+  key: string; input?: Ref; expected?: Ref; left_pass: boolean | null; right_pass: boolean | null;
+  left_output?: Ref | null; right_output?: Ref | null;
+};
+type Evaluation = { cases: CaseResult[]; left_passes: number; right_passes: number; unreported: number };
 type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
 export type Receipt = {
   request_id: string;
@@ -19,7 +23,8 @@ export type Receipt = {
 type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
 type Delivery = {
-  id?: string; operation: string; receipt: Receipt; variants?: Variants; attached?: boolean; configuration?: Configuration;
+  id?: string; operation: string; receipt: Receipt; variants?: Variants; attached?: boolean;
+  configuration?: Configuration; evaluation?: Evaluation;
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
@@ -164,10 +169,10 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration }) => (
+                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation }) => (
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
-                    <ComparisonResult api={api} path={path} operation={operation} receipt={receipt} sending={sending}
+                    <ComparisonResult api={api} path={path} operation={operation} receipt={receipt} evaluation={evaluation} sending={sending}
                       retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
                       attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : !historyOnly && (
@@ -499,8 +504,8 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
   );
 }
 
-function ComparisonResult({ api, path, operation, receipt, sending, retry }: {
-  api: API; path: string; operation: string; receipt: Receipt; sending: boolean; retry: () => void;
+function ComparisonResult({ api, path, operation, receipt, evaluation, sending, retry }: {
+  api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; sending: boolean; retry: () => void;
 }) {
   const t = useText();
   const labels = deliveryLabels[operation];
@@ -538,21 +543,54 @@ function ComparisonResult({ api, path, operation, receipt, sending, retry }: {
       <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
         {destination.locator && ` · ${destination.locator}`}
       </p>
-      {!!receipt.details?.cases?.length && (
-        <ul className="family-source-results">
-          {receipt.details.cases.map((item) => (
-            <li key={item.key}>
-              <p>{item.key} · A {item.left_pass ? t("cumple", "passes") : t("no cumple", "fails")}
-                {" · "}B {item.right_pass ? t("cumple", "passes") : t("no cumple", "fails")}
-              </p>
-              <div className="family-source-actions">
-                <OpenComparisonRef api={api} destination={item.left_output} label={t("Abrir salida A", "Open output A")} />
-                <OpenComparisonRef api={api} destination={item.right_output} label={t("Abrir salida B", "Open output B")} />
-              </div>
-            </li>
-          ))}
-        </ul>
+      {(evaluation || !!receipt.details?.cases?.length) && (
+        <EvaluationResults api={api} evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
       )}
+    </>
+  );
+}
+
+function EvaluationResults({ api, evaluation, cases }: { api: API; evaluation?: Evaluation; cases: CaseResult[] }) {
+  const t = useText();
+  const [issuesOnly, setIssuesOnly] = useState(false);
+  const shown = issuesOnly ? cases.filter((item) => item.left_pass !== true || item.right_pass !== true) : cases;
+  const outcome = (passed: boolean | null) => passed === true ? t("cumple", "passes")
+    : passed === false ? t("no cumple", "fails") : t("sin resultado", "no result");
+  return (
+    <>
+      {evaluation && (
+        <p>
+          <strong>{t("A cumple", "A passes")} {evaluation.left_passes} {t("de", "of")} {cases.length}</strong>
+          {" · "}
+          <strong>{t("B cumple", "B passes")} {evaluation.right_passes} {t("de", "of")} {cases.length}</strong>
+          {evaluation.unreported > 0 && (
+            <span> · {t("Casos sin resultado", "Cases missing an outcome")} {evaluation.unreported}</span>
+          )}
+        </p>
+      )}
+      <button type="button" className="text-button" aria-pressed={issuesOnly} onClick={() => setIssuesOnly((only) => !only)}>
+        {t("Solo incidencias", "Issues only")}
+      </button>
+      {shown.length === 0 && <p role="status">{cases.length
+        ? t("No hay incidencias.", "No issues.") : t("No hay casos guardados.", "No cases have been saved.")}</p>}
+      {shown.length > 0 && <ul className="family-source-results">
+        {shown.map((item) => (
+          <li key={item.key}>
+            <p><strong>{item.key}</strong> · A {outcome(item.left_pass)} · B {outcome(item.right_pass)}</p>
+            <div className="family-source-actions">
+              {item.left_output && <OpenComparisonRef api={api} destination={item.left_output} label={t("Abrir salida A", "Open output A")} />}
+              {item.right_output && <OpenComparisonRef api={api} destination={item.right_output} label={t("Abrir salida B", "Open output B")} />}
+            </div>
+            {item.input && item.expected && <details>
+              <summary>{t("Datos del caso", "Case references")}</summary>
+              <div className="family-source-actions">
+                <OpenComparisonRef api={api} destination={item.input} label={t("Abrir entrada", "Open input")} />
+                <OpenComparisonRef api={api} destination={item.expected} label={t("Abrir resultado esperado", "Open expected output")} />
+              </div>
+            </details>}
+          </li>
+        ))}
+      </ul>}
     </>
   );
 }

@@ -14,8 +14,8 @@ from .models import StrictModel
 from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
 from .card_comparisons import (
-    AttachRequest, ComparisonInputQuery, DeliveryQuery, StyleJudgmentQuery,
-    attach, delivery_get, list_comparison_deliveries, read_comparison_input, read_style_judgment,
+    AttachRequest, CardDeliveryQuery, ComparisonInputQuery, DeliveryQuery,
+    attach, delivery_get, list_comparison_deliveries, read_comparison_input, read_procedure_evaluation, read_style_judgment,
 )
 
 Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read']
@@ -76,7 +76,8 @@ TOOLS = {
     'read_reflection': ('reflection.read', ContextInput),
     'read_evidence': ('evidence.read', IdInput),
     'read_comparison_input': ('evidence.read', ComparisonInputQuery),
-    'read_style_judgment': ('evidence.read', StyleJudgmentQuery),
+    'read_style_judgment': ('evidence.read', CardDeliveryQuery),
+    'read_procedure_evaluation': ('evidence.read', CardDeliveryQuery),
     'list_comparison_deliveries': ('evidence.read', StrictModel),
     'get_changes': ('context.read', RevisionInput),
     'submit_update': ('updates.write', UpdateInput),
@@ -241,6 +242,8 @@ class AgentHub(Store):
             return read_comparison_input(store, data)
         if action == 'read_style_judgment':
             return read_style_judgment(store, data.card_id, data.request_id)
+        if action == 'read_procedure_evaluation':
+            return read_procedure_evaluation(store, data.card_id, data.request_id)
         if action == 'list_comparison_deliveries':
             return list_comparison_deliveries(store)
         if action == 'connection_status':
