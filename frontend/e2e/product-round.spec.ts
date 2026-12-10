@@ -117,7 +117,7 @@ test("finds comparisons across cards and returns to the filtered result on a pho
     .getByRole("button", { name: "Comparaciones", exact: true }).click();
   const overview = page.getByRole("region", { name: "Comparaciones guardadas" });
   await expect(overview.getByRole("heading")).toHaveText([left.title, right.title]);
-  const query = overview.getByRole("searchbox", { name: "Buscar por ficha, tipo o caso" });
+  const query = overview.getByRole("searchbox", { name: "Buscar por nombre, ficha, tipo o caso" });
   await query.fill("lampara");
   await expect(overview.getByRole("heading")).toHaveText([left.title]);
   const status = overview.getByRole("combobox", { name: "Estado" });

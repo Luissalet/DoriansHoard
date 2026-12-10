@@ -37,7 +37,7 @@ type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
 type Delivery = {
   id?: string; operation: string; receipt: Receipt; variants?: Variants; attached?: boolean;
-  configuration?: Configuration; evaluation?: Evaluation; archive_uri?: string;
+  configuration?: Configuration; evaluation?: Evaluation; archive_uri?: string; evaluation_name?: string;
   related_receipts?: { id: string; ref: Ref }[];
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
@@ -208,7 +208,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation, archive_uri, related_receipts }) => (
+                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation, archive_uri, related_receipts, evaluation_name }) => (
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
                     {backToComparisons && target?.id === id && (
@@ -219,7 +219,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt}
                       deliveryId={id} targetCaseKey={targetDelivery?.id === id ? targetCase?.key : undefined}
                       previousRequestId={targetDelivery?.id === id ? target?.previousRequestId : undefined}
-                      evaluation={evaluation} archiveUri={archive_uri} sending={sending}
+                      evaluation={evaluation} archiveUri={archive_uri} sending={sending} evaluationName={evaluation_name}
                       prepareCases={evaluation && !historyOnly && variants && configuration?.cases && configuration.success
                         ? (keys) => restore(variants, configuration, keys) : undefined}
                       retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />
@@ -669,14 +669,14 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
 }
 
 function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCaseKey,
-  evaluation, archiveUri, sending, retry, prepareCases, previousRequestId }: {
+  evaluation, archiveUri, sending, retry, prepareCases, previousRequestId, evaluationName }: {
   api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; archiveUri?: string;
-  deliveryId?: string; targetCaseKey?: string; previousRequestId?: string;
+  deliveryId?: string; targetCaseKey?: string; previousRequestId?: string; evaluationName?: string;
   sending: boolean; retry: () => void; prepareCases?: (keys: ReadonlySet<string>) => void;
 }) {
   const t = useText();
   const labels = deliveryLabels[operation];
-  const heading = labels ? t(...labels.heading) : t("Comparación", "Comparison");
+  const heading = evaluationName || (labels ? t(...labels.heading) : t("Comparación", "Comparison"));
   const openLabel = labels ? t(...labels.open) : t("Abrir resultado", "Open result");
   if (receipt.status !== "done") {
     const pending = receipt.status === "pending";

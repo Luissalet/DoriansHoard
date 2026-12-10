@@ -152,6 +152,9 @@ class Reflection(Store):
               CREATE TABLE IF NOT EXISTS comparison_reports(
                 request_id TEXT PRIMARY KEY REFERENCES outgoing_comparisons(request_id) ON DELETE CASCADE,
                 uri TEXT NOT NULL);
+              CREATE TABLE IF NOT EXISTS evaluation_names(
+                request_id TEXT PRIMARY KEY REFERENCES outgoing_comparisons(request_id) ON DELETE CASCADE,
+                name TEXT NOT NULL);
               CREATE TABLE IF NOT EXISTS procedure_progress_reports(
                 request_id TEXT NOT NULL REFERENCES outgoing_comparisons(request_id) ON DELETE CASCADE,
                 previous_request_id TEXT NOT NULL REFERENCES outgoing_comparisons(request_id) ON DELETE CASCADE,

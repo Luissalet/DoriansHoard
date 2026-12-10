@@ -14,6 +14,7 @@ type Delivery = {
   destination?: Ref | null;
   case_counts?: Receipt["case_counts"];
   case_keys?: string[];
+  evaluation_name?: string;
   archived_contrasts?: { previous_request_id: string; archive_uri: string; ref: Ref }[];
 };
 
@@ -65,7 +66,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
   })).filter((item) => (!status || item.receipt.status === status)
     && (!issuesOnly || (item.case_counts?.issues ?? 0) > 0)
     && (!archivedOnly || !!item.archived_contrasts?.length)
-    && (item.matchingCases.length > 0 || searchText(item.card_title + " " + item.title).includes(needle)))
+    && (item.matchingCases.length > 0 || searchText([item.evaluation_name, item.card_title, item.title].join(" ")).includes(needle)))
     .sort((left, right) => priority[left.receipt.status] - priority[right.receipt.status]);
 
   function updateReceipt(item: Delivery, receipt: Receipt) {
@@ -92,7 +93,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
       ) : (
         <>
           <div className="family-source-search">
-            <label>{t("Buscar por ficha, tipo o caso", "Search by card, type or case")}
+            <label>{t("Buscar por nombre, ficha, tipo o caso", "Search by name, card, type or case")}
               <input ref={search} type="search" value={query} onChange={(event) => changeFilters({ ...filters, query: event.target.value })} />
             </label>
             <label>{t("Estado", "Status")}
@@ -114,7 +115,10 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
           {matches.length === 0 && <p role="status">{t("No hay comparaciones con estos filtros.", "No comparisons match these filters.")}</p>}
           {matches.length > 0 && (
             <ul className="family-source-results">
-              {matches.map((item) => <ComparisonHistoryRow key={item.id} api={api} item={item} update={updateReceipt} openReceipt={openReceipt} />)}
+              {matches.map((item) => <ComparisonHistoryRow key={item.id} api={api} item={item}
+                update={updateReceipt} openReceipt={openReceipt} saveName={(name) => {
+                  setDeliveries((current) => current?.map((row) => row.id === item.id ? { ...row, evaluation_name: name } : row));
+                }} />)}
             </ul>
           )}
         </>
@@ -123,8 +127,9 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
   );
 }
 
-function ComparisonHistoryRow({ api, item, update, openReceipt }: {
-  api: API; item: Delivery & { title: string; matchingCases: string[] }; update: (item: Delivery, receipt: Receipt) => void; openReceipt: OpenReceipt;
+function ComparisonHistoryRow({ api, item, update, openReceipt, saveName }: {
+  api: API; item: Delivery & { title: string; matchingCases: string[] }; update: (item: Delivery, receipt: Receipt) => void;
+  openReceipt: OpenReceipt; saveName: (name: string) => void;
 }) {
   const t = useText();
   const [busy, setBusy] = useState(false);
@@ -155,7 +160,8 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
 
   return (
     <li id={"comparison-list-" + item.id} tabIndex={-1}>
-      <h3>{item.card_title}</h3>
+      <h3>{item.evaluation_name || item.card_title}</h3>
+      {item.evaluation_name && <p className="muted">{item.card_title}</p>}
       <p>{item.title} · {t(...states[receipt.status])}</p>
       {item.case_counts && (
         <p>{t("Casos con incidencias", "Cases with issues")} {item.case_counts.issues} {t("de", "of")} {item.case_counts.cases}</p>
@@ -180,6 +186,8 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
           </a>
         ))}
       </div>}
+      {item.operation === "evaluate_procedure_pair" &&
+        <EvaluationNameEditor api={api} item={item} saved={saveName} />}
       {!!item.archived_contrasts?.length && <details>
         <summary>{t("Contrastes archivados", "Archived comparisons")} · {item.archived_contrasts.length}</summary>
         {item.archived_contrasts.map(({ previous_request_id, archive_uri }, index, contrasts) => (
@@ -195,5 +203,45 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
       </details>}
       {error && <p role="alert">{t("No se pudo actualizar este envío.", "Could not update this delivery.")}</p>}
     </li>
+  );
+}
+
+
+function EvaluationNameEditor({ api, item, saved }: { api: API; item: Delivery; saved: (name: string) => void }) {
+  const t = useText();
+  const [name, setName] = useState(item.evaluation_name ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const path = "/reflection/cards/" + encodeURIComponent(item.card_id) + "/comparisons/" +
+    encodeURIComponent(item.receipt.request_id) + "/evaluation-name";
+
+  async function save() {
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await api<{ evaluation_name: string }>(path, { name });
+      setName(result.evaluation_name);
+      saved(result.evaluation_name);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary>{item.evaluation_name ? t("Cambiar nombre", "Rename evaluation") : t("Poner nombre", "Name evaluation")}</summary>
+      <form className="family-source-search" onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}>
+        <label>{t("Nombre de la evaluación", "Evaluation name")}
+          <input value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <button type="submit" className="secondary small" disabled={busy}>{t("Guardar nombre", "Save name")}</button>
+      </form>
+      {error && <p role="alert">{t("No se pudo guardar el nombre.", "Could not save the name.")}</p>}
+    </details>
   );
 }

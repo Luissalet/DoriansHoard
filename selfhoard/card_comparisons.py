@@ -160,6 +160,8 @@ def outgoing_delivery(row):
         delivery['evaluation'] = evaluation_summary(payload['cases'], receipt.get('details'))
     if row['archive_uri']:
         delivery['archive_uri'] = row['archive_uri']
+    if row['evaluation_name']:
+        delivery['evaluation_name'] = row['evaluation_name']
     return delivery
 
 
@@ -187,9 +189,10 @@ def evaluation_summary(sent_cases, details):
 
 def outgoing_comparison(db, card_id, request_id, operation):
     row = db.execute("""
-        SELECT d.*, json_extract(c.payload, '$.title') AS title, r.uri AS archive_uri
+        SELECT d.*, json_extract(c.payload, '$.title') AS title, r.uri AS archive_uri, n.name AS evaluation_name
         FROM outgoing_comparisons d JOIN cards c ON c.id=d.card_id
         LEFT JOIN comparison_reports r ON r.request_id=d.request_id
+        LEFT JOIN evaluation_names n ON n.request_id=d.request_id
         WHERE d.card_id=? AND d.request_id=? AND d.operation=?
     """, (card_id, request_id, operation)).fetchone()
     if not row:
@@ -249,12 +252,13 @@ def procedure_case_counts(archive, card_id, request_id, receipt):
 def list_comparison_deliveries(archive):
     with archive.connect() as db:
         rows = db.execute("""
-            SELECT d.*, json_extract(c.payload, '$.title') AS title
+            SELECT d.*, json_extract(c.payload, '$.title') AS title, n.name AS evaluation_name
             FROM (
                 SELECT card_id, operation, origin, request_id, receipt, NULL AS envelope, rowid AS sequence FROM card_comparisons
                 UNION ALL
                 SELECT card_id, operation, '', request_id, receipt, envelope, rowid FROM outgoing_comparisons
             ) d JOIN cards c ON c.id=d.card_id
+            LEFT JOIN evaluation_names n ON d.operation='evaluate_procedure_pair' AND n.request_id=d.request_id
             ORDER BY CASE json_extract(d.receipt, '$.status') WHEN 'pending' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,
                      c.created_at DESC, d.sequence DESC, d.operation, d.request_id
         """).fetchall()
@@ -285,6 +289,8 @@ def list_comparison_deliveries(archive):
             'receipt': {key: receipt[key] for key in ('request_id', 'status', 'result', 'retryable') if key in receipt},
         }
         if row['operation'] == 'evaluate_procedure_pair':
+            if row['evaluation_name']:
+                item['evaluation_name'] = row['evaluation_name']
             item['case_keys'] = [case['key'] for case in json.loads(row['envelope'])['payload']['cases']]
             if receipt['status'] == 'done':
                 item['case_counts'] = case_counts(row['envelope'], receipt)
@@ -355,8 +361,9 @@ def material(archive, card_id):
         deliveries.extend(
             outgoing_delivery(entry)
             for entry in db.execute("""
-                SELECT d.*, r.uri AS archive_uri
+                SELECT d.*, r.uri AS archive_uri, n.name AS evaluation_name
                 FROM outgoing_comparisons d LEFT JOIN comparison_reports r ON r.request_id=d.request_id
+                LEFT JOIN evaluation_names n ON n.request_id=d.request_id
                 WHERE d.card_id=? ORDER BY d.rowid DESC
             """, (card_id,))
         )

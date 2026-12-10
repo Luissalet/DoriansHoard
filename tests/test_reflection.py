@@ -14,7 +14,7 @@ from selfhoard.card_comparisons import (
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.procedure_archive import archive_procedure_evaluation, archive_procedure_progress
-from selfhoard.procedure_results import read_evaluation_file_preview, read_procedure_progress
+from selfhoard.procedure_results import read_evaluation_file_preview, read_procedure_progress, set_evaluation_name
 from selfhoard.style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
 from selfhoard.store import DomainError
@@ -592,6 +592,14 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     delivery = list_comparison_deliveries(memory)['deliveries'][0]
     assert delivery['case_counts'] == {'cases': 2, 'issues': 2}
     assert delivery['case_keys'] == [case['key'] for case in payload['cases']]
+    assert set_evaluation_name(memory, item['id'], receipt['request_id'], '  Fictional baseline  ') == {
+        'evaluation_name': 'Fictional baseline',
+    }
+    named = list_comparison_deliveries(memory)['deliveries'][0]
+    assert named['evaluation_name'] == 'Fictional baseline' and named['ref'] == delivery['ref']
+    assert read_procedure_evaluation(memory, item['id'], receipt['request_id'])['evaluation_name'] == 'Fictional baseline'
+    set_evaluation_name(memory, item['id'], receipt['request_id'], '')
+    assert 'evaluation_name' not in list_comparison_deliveries(memory)['deliveries'][0]
     evaluation = {
         'cases': [
             {**payload['cases'][0], 'left_pass': None, 'right_pass': None, 'left_output': None, 'right_output': None},

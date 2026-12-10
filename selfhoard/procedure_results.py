@@ -2,9 +2,28 @@
 
 from typing import Literal
 
-from .card_comparisons import CardDeliveryQuery, canonical, outgoing_delivery, read_procedure_evaluation, reference, revision
+from .card_comparisons import CardDeliveryQuery, canonical, outgoing_comparison, outgoing_delivery, read_procedure_evaluation, reference, revision
 from .hoard_link import fam_open, family
+from .models import StrictModel
 from .store import DomainError
+
+
+class EvaluationNameInput(StrictModel):
+    name: str
+
+
+def set_evaluation_name(archive, card_id, request_id, name):
+    name = name.strip()
+    with archive.connect() as db:
+        outgoing_comparison(db, card_id, request_id, 'evaluate_procedure_pair')
+        if name:
+            db.execute("""
+                INSERT INTO evaluation_names(request_id, name) VALUES (?, ?)
+                ON CONFLICT(request_id) DO UPDATE SET name=excluded.name
+            """, (request_id, name))
+        else:
+            db.execute('DELETE FROM evaluation_names WHERE request_id=?', (request_id,))
+    return {'evaluation_name': name}
 
 
 class ProcedureProgressQuery(CardDeliveryQuery):
@@ -75,7 +94,7 @@ def read_procedure_progress(archive, card_id, request_id, previous_request_id=No
     configuration = current['configuration']
     with archive.connect() as db:
         rows = db.execute("""
-            SELECT d.*, NULL AS archive_uri, r.uri AS progress_archive_uri FROM outgoing_comparisons d
+            SELECT d.*, NULL AS archive_uri, NULL AS evaluation_name, r.uri AS progress_archive_uri FROM outgoing_comparisons d
             LEFT JOIN procedure_progress_reports r ON r.request_id=? AND r.previous_request_id=d.request_id
             WHERE d.card_id=? AND d.operation='evaluate_procedure_pair'
               AND d.rowid < (SELECT rowid FROM outgoing_comparisons WHERE request_id=?)
