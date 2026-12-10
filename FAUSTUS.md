@@ -56,6 +56,8 @@ Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencia
 
 Desde el recibo, **Archivar evaluación en Kafka** usa `doc_add_text` para guardar el informe en castellano con enlaces al recibo y a la evaluación original. Tras el alta, `read_procedure_evaluation` incluye la dirección del documento en `archive_uri`.
 
+**Repetir casos con incidencias** prepara un borrador con los casos fallidos o sin resultado. El identificador de borrador distingue el nuevo envío en Dorian. El receptor sigue recibiendo el proyecto, los procedimientos, los casos y los criterios en el formato de E38.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.

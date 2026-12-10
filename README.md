@@ -108,6 +108,8 @@ In **Evaluate procedures in Pygmalion**, enter the two procedure references, cas
 
 **File evaluation in Kafka** files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.
 
+**Rerun cases with issues** prepares an editable draft with the failed and unreported cases, in their original order. It retains the procedures, project and criteria. Sending the draft creates a new evaluation.
+
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.

@@ -344,6 +344,13 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     ]
     assert read_procedure_evaluation(memory, item['id'], receipt['request_id'])['evaluation'] == evaluation
 
+    rerun = data.model_copy(update={'draft_id': 'synthetic-new-draft'})
+    fresh = send_procedures(memory, item['id'], rerun, 'personal')
+    assert fresh['request_id'] != receipt['request_id']
+    assert calls[1][2]['payload'] == payload
+    assert send_procedures(memory, item['id'], rerun, 'personal') == fresh
+    assert len(calls) == 2
+
 
 def test_archived_evaluation_keeps_the_report_and_source_addresses(memory, monkeypatch):
     item = card(memory)

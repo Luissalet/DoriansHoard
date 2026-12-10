@@ -100,6 +100,7 @@ class ProcedureInput(StrictModel):
     cases: list[ProcedureCase]
     variants: Pair
     success: list[ProcedureCheck]
+    draft_id: str | None = None
 
 
 DESTINATIONS = {'compare_style_pair': 'hyde', 'evaluate_procedure_pair': 'pygmalion'}
@@ -586,17 +587,20 @@ def send_style(archive, card_id, data, sphere):
 def send_procedures(archive, card_id, data, sphere):
     with archive.connect() as db:
         origin = card_ref(card_row(db, card_id))
-    payload = data.model_dump(exclude={'project'}, exclude_none=True)
+    payload = data.model_dump(exclude={'project', 'draft_id'}, exclude_none=True)
     for check, values in zip(data.success, payload['success']):
         values['expected'] = check.expected
-    return send(archive, card_id, origin, data.project, sphere, 'evaluate_procedure_pair', payload)
+    return send(archive, card_id, origin, data.project, sphere, 'evaluate_procedure_pair', payload, draft_id=data.draft_id)
 
 
-def send(archive, card_id, origin, project, sphere, operation, payload):
+def send(archive, card_id, origin, project, sphere, operation, payload, draft_id=None):
     scope = {'sphere': sphere, 'project': unquote(project.uri.rsplit('/', 1)[-1])}
     envelope = {'v': 1, 'origin': origin, 'scope': scope,
                 'project': project.model_dump(exclude_none=True), 'payload': payload}
-    request_id = revision([operation, envelope])
+    identity = [operation, envelope]
+    if draft_id:
+        identity.append(draft_id)
+    request_id = revision(identity)
     envelope.update(request_id=request_id, flow_id=request_id)
     pending = {'status': 'pending', 'request_id': request_id}
     with archive.connect() as db:

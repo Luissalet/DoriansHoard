@@ -12,6 +12,7 @@ type CaseResult = {
   left_output?: Ref | null; right_output?: Ref | null;
 };
 type Evaluation = { cases: CaseResult[]; left_passes: number; right_passes: number; unreported: number };
+const hasEvaluationIssue = (item: CaseResult) => item.left_pass !== true || item.right_pass !== true;
 type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
 export type Receipt = {
   request_id: string;
@@ -95,10 +96,15 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
     setFocusPair(false);
   }, [focusPair, material]);
 
-  function restore(variants: Variants, configuration: Configuration) {
+  function restore(variants: Variants, configuration: Configuration, outcomes?: CaseResult[]) {
     setProject(configuration.project);
     if (configuration.cases && configuration.success) {
-      const draft = { variants, cases: configuration.cases, success: configuration.success };
+      const draft: ProcedureFormData = { variants, cases: configuration.cases, success: configuration.success };
+      if (outcomes) {
+        const issues = new Set(outcomes.filter(hasEvaluationIssue).map((outcome) => outcome.key));
+        draft.cases = configuration.cases.filter((item) => issues.has(item.key));
+        draft.draft_id = crypto.getRandomValues(new Uint32Array(4)).join("-");
+      }
       setRestoredProcedure((current) => ({ version: (current?.version ?? 0) + 1, draft }));
     } else {
       const findReply = (ref: Ref) => material?.replies.find((reply) =>
@@ -189,9 +195,17 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     )}
                     {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
                     {!historyOnly && variants && configuration && (
-                      <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>
-                        {t("Reutilizar configuración", "Reuse settings")}
-                      </button>
+                      <div className="family-source-actions">
+                        <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>
+                          {t("Reutilizar configuración", "Reuse settings")}
+                        </button>
+                        {evaluation?.cases.some(hasEvaluationIssue) && configuration.cases && (
+                          <button type="button" className="text-button" disabled={sending}
+                            onClick={() => restore(variants, configuration, evaluation.cases)}>
+                            {t("Repetir casos con incidencias", "Rerun cases with issues")}
+                          </button>
+                        )}
+                      </div>
                     )}
                     {id && <CopyFamilyAddress kind="comparison" id={id} />}
                   </li>
@@ -403,6 +417,7 @@ type ProcedureFormData = {
   variants: { left: Ref; right: Ref };
   cases: ProcedureCase[];
   success: ProcedureCheck[];
+  draft_id?: string;
 };
 const emptyRef: Ref = { uri: "", revision: "" };
 
@@ -459,8 +474,10 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
         void send({
           variants: { left, right }, cases,
           success: checks.map(({ value, ...check }) => ({ ...check, expected: criterionValue(value) })),
+          draft_id: draft?.draft_id,
         });
       }}>
+        {draft?.draft_id && <p role="status">{t("Borrador de repetición de incidencias.", "Draft for rerunning cases with issues.")}</p>}
         <RefFields label={t("Procedimiento A", "Procedure A")} value={left} change={setLeft} locator catalogue={catalogue} />
         <RefFields label={t("Procedimiento B", "Procedure B")} value={right} change={setRight} locator catalogue={catalogue} />
         {cases.map((item, index) => (
@@ -596,7 +613,7 @@ function EvaluationArchive({ api, path, savedUri }: { api: API; path: string; sa
 function EvaluationResults({ api, evaluation, cases }: { api: API; evaluation?: Evaluation; cases: CaseResult[] }) {
   const t = useText();
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const shown = issuesOnly ? cases.filter((item) => item.left_pass !== true || item.right_pass !== true) : cases;
+  const shown = issuesOnly ? cases.filter(hasEvaluationIssue) : cases;
   const outcome = (passed: boolean | null) => passed === true ? t("cumple", "passes")
     : passed === false ? t("no cumple", "fails") : t("sin resultado", "no result");
   return (
