@@ -9,7 +9,7 @@ from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
     AttachRequest, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, Ref, StyleInput, attach, attach_style_result,
     comparison_projects, family, list_comparison_deliveries, material, read_comparison_input, read_owner_style_review,
-    read_procedure_evaluation, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
+    read_procedure_evaluation, read_style_contrast, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
@@ -193,6 +193,50 @@ def test_owner_style_review_stays_on_its_card_with_ordered_sources(memory, provi
     assert list_comparison_deliveries(memory)['deliveries'][0]['ref'] == review['ref']
     assert len(material(memory, item['id'])['deliveries']) == 1
     assert material(memory, sibling['id'])['deliveries'] == []
+
+
+def test_style_contrast_aligns_reversed_choices_and_matches_only_the_same_pair(memory, provider, monkeypatch):
+    item = card(memory)
+    first, second, unrelated = [
+        complete(memory, preview(memory, provider[1], preferred_card_id=item['id']))
+        for _ in range(3)
+    ]
+    owner = save_owner_style_review(memory, item['id'], OwnerStyleInput(
+        chosen='right', reason='Owner reason.', left_id=first['id'], right_id=second['id'], prompt='Owner prompt.',
+    ))
+    assert read_style_contrast(memory, item['id'], owner['request_id'])['matches'] == []
+
+    def call(app, tool, args, **options):
+        assert (app, tool) == ('hyde', 'compare_style_pair')
+        return {'ok': True, 'result': {
+            'status': 'done', 'request_id': args['request_id'],
+            'result': {'uri': 'hoard://atlas/file/' + args['request_id'], 'revision': 'fictional-r1'},
+            'details': {'chosen': 'left', 'reason': 'External reason.'},
+        }}
+
+    monkeypatch.setattr(family, 'call', call)
+    project = Ref(uri='hoard://atlas/project/example', revision='project-r1')
+    reversed_result = send_style(memory, item['id'], StyleInput(
+        project=project, left_id=second['id'], right_id=first['id'], prompt='Reversed pair.',
+    ), 'personal')
+    normal_result = send_style(memory, item['id'], StyleInput(
+        project=project, left_id=first['id'], right_id=second['id'], prompt='Original order.',
+    ), 'personal')
+    send_style(memory, item['id'], StyleInput(
+        project=project, left_id=first['id'], right_id=unrelated['id'], prompt='Other pair.',
+    ), 'personal')
+
+    latest = read_style_contrast(memory, item['id'], owner['request_id'])
+    contrast = read_style_contrast(memory, item['id'], owner['request_id'], reversed_result['request_id'])
+    assert [match['request_id'] for match in contrast['matches']] == [
+        normal_result['request_id'], reversed_result['request_id'],
+    ]
+    assert latest['external']['chosen'] == 'left' and latest['agreement'] is False
+    assert contrast['external']['chosen'] == 'right' and contrast['agreement'] is True
+    assert contrast['external']['reversed'] is True
+    assert contrast['external']['ref']['uri'].startswith('hoard://dorian/comparison/')
+    assert contrast['external']['reason'] == 'External reason.'
+    assert contrast['owner'] == {'chosen': 'right', 'reason': 'Owner reason.', 'prompt': 'Owner prompt.'}
 
 
 def test_archived_owner_review_keeps_the_receipt_reply_and_source_links(memory, provider, monkeypatch):

@@ -90,6 +90,8 @@ The same panel opens style comparisons received for that card. Each entry keeps 
 
 After choosing two replies, **Record my judgment** saves your A, B or tie decision on the card with its reason and source examples. The owner's judgment opens from the comparison list with the replies in their original order.
 
+**Compare with an external judgment** shows the two choices and reasons for the same pair on the card. It aligns the choice when the external comparison received the replies in reverse order and links to the external receipt.
+
 **File judgment in Kafka** saves that judgment in an attributed report with links to the receipt, replies and source. **Open report in Kafka** remains available after reopening the receipt.
 
 **Find replies** filters the reply selectors by question or answer text. Replies already chosen stay selected.

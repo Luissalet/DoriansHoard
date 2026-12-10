@@ -11,7 +11,7 @@ from .card_comparisons import (
     AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, StyleInput,
     attach, attach_style_result, comparison_file, comparison_files, comparison_projects, delivery_get,
     list_comparison_deliveries, material, procedure_case_counts,
-    read_comparison_input, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
+    read_comparison_input, read_style_contrast, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
 )
 
 
@@ -114,6 +114,10 @@ def install(app, store, space_of, providers, vaults):
     @app.get('/api/reflection/cards/{card_id}/comparisons/{request_id}/judgment')
     def comparison_judgment(card_id: str, request_id: str, request: Request):
         return read_style_judgment(store(request), card_id, request_id)
+
+    @app.get('/api/reflection/cards/{card_id}/comparisons/{request_id}/style-contrast')
+    def style_contrast(card_id: str, request_id: str, request: Request, external_request_id: str | None = None):
+        return read_style_contrast(store(request), card_id, request_id, external_request_id)
 
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/archive')
     def archive_evaluation(card_id: str, request_id: str, request: Request):

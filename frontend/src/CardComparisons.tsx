@@ -15,6 +15,13 @@ type Evaluation = { cases: CaseResult[]; left_passes: number; right_passes: numb
 const hasEvaluationIssue = (item: CaseResult) => item.left_pass !== true || item.right_pass !== true;
 const caseElementId = (deliveryId: string, caseKey: string) => "comparison-case-" + deliveryId + "-" + encodeURIComponent(caseKey);
 type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
+type StyleMatch = { id: string; request_id: string; prompt: string; reversed: boolean };
+type StyleContrastResult = {
+  owner: Judgment & { prompt: string };
+  matches: StyleMatch[];
+  external?: StyleMatch & Partial<Judgment> & { error?: string };
+  agreement?: boolean;
+};
 type StyleExample = { source: Ref; excerpt: string };
 export type Receipt = {
   request_id: string;
@@ -644,6 +651,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
           </p>
         </>
       )}
+      {ownerReview && <StyleContrast api={api} path={receiptPath + "/style-contrast"} />}
       {(ownerReview || evaluation) && (
         <ComparisonArchive api={api} path={receiptPath + (ownerReview ? "/archive-style-review" : "/archive")}
           savedUri={archiveUri} ownerReview={ownerReview} />
@@ -746,6 +754,87 @@ function JudgmentSummary({ chosen, reason }: Judgment) {
   const t = useText();
   const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };
   return <p className="comparison-judgment"><strong>{choices[chosen]}</strong>{reason && <> · {reason}</>}</p>;
+}
+
+function StyleContrast({ api, path }: { api: API; path: string }) {
+  const t = useText();
+  const [contrast, setContrast] = useState<StyleContrastResult>();
+  const [selected, setSelected] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const external = contrast?.external;
+
+  async function load(requestId = "") {
+    setSelected(requestId);
+    setLoading(true);
+    setError(false);
+    try {
+      const result = await api<StyleContrastResult>(path +
+        (requestId ? "?external_request_id=" + encodeURIComponent(requestId) : ""));
+      setContrast(result);
+      setSelected(result.external?.request_id ?? "");
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <details onToggle={(event) => {
+      if (event.currentTarget.open && !contrast && !error && !loading) void load();
+    }}>
+      <summary>{t("Contrastar con un juicio externo", "Compare with an external judgment")}</summary>
+      {contrast && contrast.matches.length > 1 && (
+        <label>
+          {t("Juicio externo", "External judgment")}
+          <select value={selected} disabled={loading} onChange={(event) => void load(event.target.value)}>
+            {contrast.matches.map((item, index) => (
+              <option key={item.request_id} value={item.request_id}>
+                {index + 1}. {item.prompt || t("Juicio externo", "External judgment")}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {loading && <p role="status">{t("Leyendo los juicios…", "Reading judgments…")}</p>}
+      {!loading && !error && contrast?.matches.length === 0 &&
+        <p>{t("No hay juicios externos de estas respuestas.", "There are no external judgments for these replies.")}</p>}
+      {!loading && !error && contrast && external && (
+        <>
+          <div className="form-two">
+            <div>
+              <strong>{t("Tu juicio", "Your judgment")}</strong>
+              {contrast.owner.prompt && <p>{contrast.owner.prompt}</p>}
+              <JudgmentSummary {...contrast.owner} />
+            </div>
+            <div>
+              <strong>{t("Juicio externo", "External judgment")}</strong>
+              {external.prompt && <p>{external.prompt}</p>}
+              {external.chosen && <JudgmentSummary chosen={external.chosen} reason={external.reason ?? ""} />}
+              <a className="text-button" href={"#/comparison/" + encodeURIComponent(external.id)}>
+                {t("Abrir recibo externo", "Open external receipt")}
+              </a>
+            </div>
+          </div>
+          {external.reversed &&
+            <p className="muted">{t("El juicio externo recibió las respuestas en orden inverso.",
+              "The external judgment received the replies in reverse order.")}</p>}
+          {contrast.agreement !== undefined &&
+            <p role="status">{contrast.agreement ? t("La elección coincide.", "The choices agree.")
+              : t("La elección difiere.", "The choices differ.")}</p>}
+        </>
+      )}
+      {!loading && (error || external?.error) && (
+        <div className="family-source-actions">
+          <span role="alert">{t("No se pudo leer el juicio externo.", "Could not read the external judgment.")}</span>
+          <button type="button" className="secondary small" onClick={() => void load(selected)}>
+            {t("Reintentar", "Retry")}
+          </button>
+        </div>
+      )}
+    </details>
+  );
 }
 
 function StyleJudgment({ api, path }: { api: API; path: string }) {

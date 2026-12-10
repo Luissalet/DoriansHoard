@@ -60,6 +60,10 @@ class CardDeliveryQuery(DeliveryQuery):
     card_id: str
 
 
+class StyleContrastQuery(CardDeliveryQuery):
+    external_request_id: str | None = None
+
+
 class ComparisonFileSearch(StrictModel):
     project_uri: str
     query: str = ''
@@ -675,6 +679,56 @@ def read_owner_style_review(archive, card_id, request_id):
     delivery = stored_delivery(row, card_id)
     ref = reference('comparison', delivery['id'], revision(delivery['receipt']))
     return {**delivery, 'card_title': row['title'], 'ref': ref}
+
+
+def read_style_contrast(archive, card_id, request_id, external_request_id=None):
+    owner = read_owner_style_review(archive, card_id, request_id)
+    details = owner['receipt']['details']
+    pair = owner['variants']
+    reversed_pair = {'left': pair['right'], 'right': pair['left']}
+    with archive.connect() as db:
+        rows = db.execute("""
+            SELECT request_id, envelope, receipt FROM outgoing_comparisons
+            WHERE card_id=? AND operation='compare_style_pair' AND json_extract(receipt, '$.status')='done'
+            ORDER BY rowid DESC
+        """, (card_id,)).fetchall()
+
+    matches = []
+    for row in rows:
+        payload = json.loads(row['envelope'])['payload']
+        variants = payload['variants']
+        if variants not in (pair, reversed_pair):
+            continue
+        receipt_id = comparison_id(card_id, 'compare_style_pair', '', row['request_id'])
+        matches.append({
+            'id': receipt_id, 'request_id': row['request_id'], 'prompt': payload['prompt'],
+            'ref': reference('comparison', receipt_id, revision(json.loads(row['receipt']))),
+            'reversed': variants == reversed_pair,
+        })
+
+    result = {'owner': {key: details[key] for key in ('chosen', 'reason', 'prompt')}, 'matches': matches}
+    if external_request_id is not None:
+        selected = next((match for match in matches if match['request_id'] == external_request_id), None)
+        if selected is None:
+            raise DomainError('not_found', 404)
+    elif matches:
+        selected = matches[0]
+    else:
+        return result
+
+    try:
+        judgment = read_style_judgment(archive, card_id, selected['request_id'])
+    except DomainError as exc:
+        return {**result, 'external': {**selected, 'error': exc.code}}
+
+    chosen = judgment['chosen']
+    if selected['reversed']:
+        chosen = {'left': 'right', 'right': 'left', 'tie': 'tie'}[chosen]
+    return {
+        **result,
+        'external': {**selected, 'chosen': chosen, 'reason': judgment['reason']},
+        'agreement': chosen == details['chosen'],
+    }
 
 
 def send_style(archive, card_id, data, sphere):

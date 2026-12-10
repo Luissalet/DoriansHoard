@@ -34,6 +34,8 @@ Las citas de recuerdos en un turno enlazan con la ficha que aporta la evidencia.
 
 **Anotar mi juicio** guarda una valoración del propietario con la elección, el motivo, las dos respuestas ordenadas y los ejemplos. `read_owner_style_review(card_id, request_id)` devuelve la anotación atribuida al propietario. Sus referencias se recuperan mediante `read_comparison_input`.
 
+**Contrastar con un juicio externo** compara las elecciones y los motivos del mismo par y ficha, alineando A y B con el orden del propietario. `read_style_contrast(card_id, request_id, external_request_id?)` devuelve los recibos externos disponibles y el contraste con el seleccionado o el más reciente.
+
 **Archivar juicio en Kafka** usa `doc_add_text` con los enlaces al recibo, la fuente y el par de respuestas. La lectura del juicio por MCP incluye la dirección del informe en `archive_uri` después del alta.
 
 En el selector de respuestas, **Buscar respuestas** filtra por pregunta o texto y conserva A y B si ya se han elegido.

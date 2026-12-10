@@ -90,6 +90,8 @@ Desde ese mismo panel se abren las comparaciones de estilo recibidas para la fic
 
 Tras elegir dos respuestas, **Anotar mi juicio** guarda en la ficha tu elección entre A, B o empate, con su motivo y los ejemplos de la fuente. El juicio del propietario se abre desde el listado de comparaciones con las respuestas en su orden original.
 
+**Contrastar con un juicio externo** muestra las dos elecciones y sus motivos para el mismo par de la ficha. Ajusta la elección si la comparación externa recibió las respuestas en orden inverso y enlaza con su recibo.
+
 **Archivar juicio en Kafka** guarda la valoración atribuida en un informe con enlaces al recibo, las respuestas y la fuente. **Abrir informe en Kafka** sigue disponible al volver al recibo.
 
 **Buscar respuestas** filtra los selectores por la pregunta o el texto de la respuesta. Las respuestas elegidas se conservan al cambiar la búsqueda.
