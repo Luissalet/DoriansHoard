@@ -265,9 +265,10 @@ def list_comparison_deliveries(archive):
         """).fetchall()
         reports = {}
         for report in db.execute("""
-            SELECT r.request_id, r.previous_request_id, r.uri
+            SELECT r.request_id, r.previous_request_id, r.uri, n.name AS previous_name
             FROM procedure_progress_reports r
             JOIN outgoing_comparisons previous ON previous.request_id=r.previous_request_id
+            LEFT JOIN evaluation_names n ON n.request_id=r.previous_request_id
             ORDER BY previous.rowid DESC
         """):
             reports.setdefault(report['request_id'], []).append(report)
@@ -300,7 +301,8 @@ def list_comparison_deliveries(archive):
                 if archived := reports.get(row['request_id']):
                     item['archived_contrasts'] = [
                         {'previous_request_id': report['previous_request_id'], 'archive_uri': report['uri'],
-                         'ref': {**item['ref'], 'locator': 'against:' + report['previous_request_id']}}
+                         'ref': {**item['ref'], 'locator': 'against:' + report['previous_request_id']},
+                         **({'previous_name': report['previous_name']} if report['previous_name'] else {})}
                         for report in archived
                     ]
         deliveries.append(item)

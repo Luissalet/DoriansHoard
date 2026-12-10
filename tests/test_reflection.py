@@ -660,12 +660,14 @@ def test_archived_procedure_progress_keeps_each_baseline_and_exact_case_links(me
     different = archive_procedure_progress(memory, item['id'], current, second)
     assert initial['uri'] != different['uri'] and len(filings) == 2
 
+    set_evaluation_name(memory, item['id'], first, 'Fictional baseline')
     overview = list_comparison_deliveries(memory)['deliveries']
     assert [item['receipt']['request_id'] for item in overview if 'archived_contrasts' in item] == [current]
     listed = next(item for item in overview if item['receipt']['request_id'] == current)
     assert listed['archived_contrasts'] == [
         {'previous_request_id': baseline, 'archive_uri': expected['uri'],
-         'ref': {**listed['ref'], 'locator': 'against:' + baseline}}
+         'ref': {**listed['ref'], 'locator': 'against:' + baseline},
+         **({'previous_name': 'Fictional baseline'} if baseline == first else {})}
         for baseline, expected in ((second, different), (first, initial))
     ]
 
@@ -674,6 +676,7 @@ def test_archived_procedure_progress_keeps_each_baseline_and_exact_case_links(me
         progress = read_procedure_progress(memory, item['id'], current, baseline)
         previous_uri = progress['baseline']['ref']['uri']
         assert progress['baseline']['archive_uri'] == expected['uri']
+        assert progress['baseline'].get('evaluation_name') == ('Fictional baseline' if baseline == first else None)
         assert report.endswith(current_ref)
         assert progress['ref']['locator'] == 'against:' + baseline
         assert current_ref + '#against:' + baseline in report

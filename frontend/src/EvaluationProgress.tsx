@@ -6,7 +6,9 @@ import { API, useText } from "./shared";
 type Outcome = { left: boolean | null; right: boolean | null };
 const changeTypes = ["improved", "regressed", "reported", "unreported"] as const;
 type Change = typeof changeTypes[number];
-type PreviousEvaluation = { id: string; request_id: string; common_cases: number; archive_uri?: string };
+type PreviousEvaluation = {
+  id: string; request_id: string; common_cases: number; archive_uri?: string; evaluation_name?: string;
+};
 type Progress = {
   id: string; total_cases: number; changed_cases: number;
   matches: PreviousEvaluation[]; baseline: PreviousEvaluation | null;
@@ -70,7 +72,8 @@ export function EvaluationProgress({
           <select disabled={loading} value={selected} onChange={(event) => void load(event.target.value)}>
             {progress.matches.map((item, index) => (
               <option key={item.request_id} value={item.request_id}>
-                {t("Evaluación", "Evaluation")} {index + 1} · {item.common_cases} {t("casos en común", "matching cases")}
+                {item.evaluation_name || t("Evaluación", "Evaluation") + " " + (index + 1)}
+                {" · "}{item.common_cases} {item.common_cases === 1 ? t("caso en común", "matching case") : t("casos en común", "matching cases")}
               </option>
             ))}
           </select>
@@ -124,7 +127,10 @@ function EvaluationChanges({
       <p role="status">{t("Casos comparables", "Comparable cases")} {progress.cases.length} {t("de", "of")} {progress.total_cases}
         {" · "}{t("Casos con cambios", "Cases that changed")} {progress.changed_cases}</p>
       <div className="family-source-actions">
-        <a className="text-button" href={comparisonHref(baseline.id)}>{t("Abrir evaluación anterior", "Open earlier evaluation")}</a>
+        <a className="text-button" href={comparisonHref(baseline.id)}>
+          {t("Abrir evaluación anterior", "Open earlier evaluation")}
+          {baseline.evaluation_name && " · " + baseline.evaluation_name}
+        </a>
         <button type="button" className="text-button" aria-pressed={changesOnly} onClick={toggleChanges}>
           {t("Solo cambios", "Changes only")}
         </button>

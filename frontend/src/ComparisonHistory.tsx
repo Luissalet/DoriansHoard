@@ -16,7 +16,7 @@ type Delivery = {
   case_keys?: string[];
   evaluation_name?: string;
   archive_uri?: string;
-  archived_contrasts?: { previous_request_id: string; archive_uri: string; ref: Ref }[];
+  archived_contrasts?: { previous_request_id: string; archive_uri: string; ref: Ref; previous_name?: string }[];
 };
 
 const states: Record<DeliveryStatus, [string, string]> = {
@@ -197,11 +197,12 @@ function ComparisonHistoryRow({ api, item, update, openReceipt, saveName }: {
         <EvaluationNameEditor api={api} item={item} saved={saveName} />}
       {!!item.archived_contrasts?.length && <details>
         <summary>{t("Contrastes archivados", "Archived comparisons")} · {item.archived_contrasts.length}</summary>
-        {item.archived_contrasts.map(({ previous_request_id, archive_uri }, index, contrasts) => (
+        {item.archived_contrasts.map(({ previous_request_id, archive_uri, previous_name }, index, contrasts) => (
           <div className="family-source-actions" key={previous_request_id}>
             <a className="text-button" href={comparisonHref(item.id, undefined, previous_request_id)}
               onClick={(event) => followReceipt(event, { previousRequestId: previous_request_id })}>
-              {t("Abrir contraste", "Open comparison")}{contrasts.length > 1 && " " + (index + 1)}
+              {t("Abrir contraste", "Open comparison")}
+              {previous_name ? " · " + previous_name : contrasts.length > 1 && " " + (index + 1)}
             </a>
             <OpenComparisonRef api={api} destination={{ uri: archive_uri }}
               label={t("Abrir informe en Kafka", "Open report in Kafka")} />

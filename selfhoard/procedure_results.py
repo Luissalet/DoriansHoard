@@ -94,8 +94,9 @@ def read_procedure_progress(archive, card_id, request_id, previous_request_id=No
     configuration = current['configuration']
     with archive.connect() as db:
         rows = db.execute("""
-            SELECT d.*, NULL AS archive_uri, NULL AS evaluation_name, r.uri AS progress_archive_uri FROM outgoing_comparisons d
+            SELECT d.*, NULL AS archive_uri, n.name AS evaluation_name, r.uri AS progress_archive_uri FROM outgoing_comparisons d
             LEFT JOIN procedure_progress_reports r ON r.request_id=? AND r.previous_request_id=d.request_id
+            LEFT JOIN evaluation_names n ON n.request_id=d.request_id
             WHERE d.card_id=? AND d.operation='evaluate_procedure_pair'
               AND d.rowid < (SELECT rowid FROM outgoing_comparisons WHERE request_id=?)
               AND json_extract(d.receipt, '$.status')='done'
@@ -116,6 +117,8 @@ def read_procedure_progress(archive, card_id, request_id, previous_request_id=No
             continue
         earlier_ref = reference('comparison', other['id'], revision(other['receipt']))
         match = {'id': other['id'], 'request_id': row['request_id'], 'ref': earlier_ref, 'common_cases': len(shared)}
+        if other.get('evaluation_name'):
+            match['evaluation_name'] = other['evaluation_name']
         if row['progress_archive_uri']:
             match['archive_uri'] = row['progress_archive_uri']
         matches.append(match)
