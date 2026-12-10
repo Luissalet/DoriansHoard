@@ -272,6 +272,8 @@ def stored_delivery(row, card_id):
     }
     if row['operation'] == 'review_style_pair':
         result['variants'] = receipt['details']['variants']
+    if row['archive_uri']:
+        result['archive_uri'] = row['archive_uri']
     return result
 
 
@@ -281,7 +283,10 @@ def material(archive, card_id):
         deliveries = [
             stored_delivery(entry, card_id)
             for entry in db.execute("""
-                SELECT operation, origin, request_id, receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC
+                SELECT d.operation, d.origin, d.request_id, d.receipt, r.uri AS archive_uri
+                FROM card_comparisons d LEFT JOIN style_review_reports r
+                  ON d.operation='review_style_pair' AND r.card_id=d.card_id AND r.request_id=d.request_id
+                WHERE d.card_id=? ORDER BY d.rowid DESC
             """, (card_id,))
         ]
         attached = [
@@ -660,8 +665,9 @@ def save_owner_style_review(archive, card_id, data):
 def read_owner_style_review(archive, card_id, request_id):
     with archive.connect() as db:
         row = db.execute("""
-            SELECT d.*, json_extract(c.payload, '$.title') AS title
+            SELECT d.*, json_extract(c.payload, '$.title') AS title, r.uri AS archive_uri
             FROM card_comparisons d JOIN cards c ON c.id=d.card_id
+            LEFT JOIN style_review_reports r ON r.card_id=d.card_id AND r.request_id=d.request_id
             WHERE d.card_id=? AND d.request_id=? AND d.operation='review_style_pair'
         """, (card_id, request_id)).fetchone()
     if not row:

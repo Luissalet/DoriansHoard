@@ -34,6 +34,8 @@ Las citas de recuerdos en un turno enlazan con la ficha que aporta la evidencia.
 
 **Anotar mi juicio** guarda una valoración del propietario con la elección, el motivo, las dos respuestas ordenadas y los ejemplos. `read_owner_style_review(card_id, request_id)` devuelve la anotación atribuida al propietario. Sus referencias se recuperan mediante `read_comparison_input`.
 
+**Archivar juicio en Kafka** usa `doc_add_text` con los enlaces al recibo, la fuente y el par de respuestas. La lectura del juicio por MCP incluye la dirección del informe en `archive_uri` después del alta.
+
 El MCP permite recibir una comparación con `attach_style_comparison` y recuperar su recibo con `family_delivery_get` mediante el permiso existente de aportaciones. El juicio y el enlace de Atlas aparecen solo en la ficha indicada. El recibo conserva la revisión y el localizador del archivo.
 
 Desde la ficha se puede enviar a Hyde `compare_style_pair` con dos respuestas guardadas y sus ejemplos literales. Dorian guarda la entrega y consulta al receptor con la misma clave al recuperar el resultado.

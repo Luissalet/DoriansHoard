@@ -14,6 +14,7 @@ from selfhoard.card_comparisons import (
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.procedure_archive import archive_procedure_evaluation
+from selfhoard.style_review_archive import archive_owner_style_review
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
 from selfhoard.store import DomainError
 
@@ -192,6 +193,34 @@ def test_owner_style_review_stays_on_its_card_with_ordered_sources(memory, provi
     assert list_comparison_deliveries(memory)['deliveries'][0]['ref'] == review['ref']
     assert len(material(memory, item['id'])['deliveries']) == 1
     assert material(memory, sibling['id'])['deliveries'] == []
+
+
+def test_archived_owner_review_keeps_the_receipt_reply_and_source_links(memory, provider, monkeypatch):
+    item = card(memory)
+    first = complete(memory, preview(memory, provider[1], preferred_card_id=item['id']))
+    second = complete(memory, preview(memory, provider[1], preferred_card_id=item['id']))
+    saved = save_owner_style_review(memory, item['id'], OwnerStyleInput(
+        chosen='right', reason='A fictional preference.', left_id=first['id'], right_id=second['id'],
+    ))
+    calls = []
+
+    def call(app, tool, args, **options):
+        assert (app, tool) == ('kafka', 'doc_add_text')
+        calls.append(args)
+        return {'ok': True, 'result': {'documents': [{'id': 'synthetic-owner-judgment'}]}}
+
+    monkeypatch.setattr(family, 'call', call)
+    expected = {'ok': True, 'uri': 'hoard://kafka/document/synthetic-owner-judgment'}
+    assert archive_owner_style_review(memory, item['id'], saved['request_id']) == expected
+    assert archive_owner_style_review(memory, item['id'], saved['request_id']) == expected
+    assert len(calls) == 1
+    review = read_owner_style_review(memory, item['id'], saved['request_id'])
+    assert review['archive_uri'] == expected['uri']
+    report = calls[0]['text']
+    assert report.endswith(review['ref']['uri'])
+    assert report.index('hoard://dorian/turn/' + first['id']) < report.index('hoard://dorian/turn/' + second['id'])
+    assert review['receipt']['details']['examples'][0]['source']['uri'] in report
+    assert 'A fictional preference.' in report
 
 
 def test_attach_returned_style_judgment_once_to_the_originating_card(memory, provider, monkeypatch):

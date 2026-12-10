@@ -217,6 +217,14 @@ def available_document(address):
     return person_profile(object_id)
 
 
+def describe_report_ref(ref):
+    uri = ref['uri']
+    if ref.get('locator'):
+        uri += '#' + quote(ref['locator'], safe=':')
+    revision = ref.get('revision')
+    return f'{uri} (revisión {revision})' if revision else uri
+
+
 def file_document(title, text, reference, reason):
     answer = family.call('kafka', 'doc_add_text', {
         'title': title[:160],

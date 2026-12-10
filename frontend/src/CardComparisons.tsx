@@ -631,7 +631,10 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
           </p>
         </>
       )}
-      {evaluation && <EvaluationArchive api={api} path={receiptPath + "/archive"} savedUri={archiveUri} />}
+      {(ownerReview || evaluation) && (
+        <ComparisonArchive api={api} path={receiptPath + (ownerReview ? "/archive-style-review" : "/archive")}
+          savedUri={archiveUri} ownerReview={ownerReview} />
+      )}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
           evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
@@ -640,7 +643,9 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
   );
 }
 
-function EvaluationArchive({ api, path, savedUri }: { api: API; path: string; savedUri?: string }) {
+function ComparisonArchive({ api, path, savedUri, ownerReview }: {
+  api: API; path: string; savedUri?: string; ownerReview: boolean;
+}) {
   const t = useText();
   const [created, setCreated] = useState("");
   const [busy, setBusy] = useState(false);
@@ -665,11 +670,12 @@ function EvaluationArchive({ api, path, savedUri }: { api: API; path: string; sa
     <div className="family-source-actions">
       {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
         <button type="button" className="secondary small" disabled={busy} onClick={() => void archive()}>
-          {busy ? t("Archivando evaluación…", "Filing evaluation…") : t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
+          {busy ? t("Archivando informe…", "Filing report…")
+            : ownerReview ? t("Archivar juicio en Kafka", "File judgment in Kafka") : t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
         </button>
       )}
       {created && <span role="status">{t("Informe archivado.", "Report filed.")}</span>}
-      {error && <span role="alert">{t("No se pudo archivar la evaluación.", "Could not file the evaluation.")}</span>}
+      {error && <span role="alert">{t("No se pudo archivar el informe.", "Could not file the report.")}</span>}
     </div>
   );
 }

@@ -152,6 +152,9 @@ class Reflection(Store):
               CREATE TABLE IF NOT EXISTS comparison_reports(
                 request_id TEXT PRIMARY KEY REFERENCES outgoing_comparisons(request_id) ON DELETE CASCADE,
                 uri TEXT NOT NULL);
+              CREATE TABLE IF NOT EXISTS style_review_reports(
+                card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE, request_id TEXT NOT NULL,
+                uri TEXT NOT NULL, PRIMARY KEY(card_id,request_id));
               CREATE TABLE IF NOT EXISTS card_claims(card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
                 claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE, PRIMARY KEY(card_id,claim_id));
               CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, audience TEXT NOT NULL, created_at TEXT NOT NULL);

@@ -90,6 +90,8 @@ Desde ese mismo panel se abren las comparaciones de estilo recibidas para la fic
 
 Tras elegir dos respuestas, **Anotar mi juicio** guarda en la ficha tu elección entre A, B o empate, con su motivo y los ejemplos de la fuente. El juicio del propietario se abre desde el listado de comparaciones con las respuestas en su orden original.
 
+**Archivar juicio en Kafka** guarda la valoración atribuida en un informe con enlaces al recibo, las respuestas y la fuente. **Abrir informe en Kafka** sigue disponible al volver al recibo.
+
 Tras elegir dos respuestas y el proyecto de Atlas, **Comparar estilo en Hyde** envía los ejemplos de la ficha y las dos respuestas en el orden elegido. El panel conserva el envío y permite consultar o abrir su resultado.
 
 **Ver juicio aquí** recupera la elección y el motivo de la revisión guardada en Atlas cuando el recibo solo incluye el enlace al archivo. **Adjuntar juicio a la ficha** guarda la elección y el motivo del resultado en la ficha que lo envió. El adjunto conserva la dirección, revisión y localizador de Atlas y se reutiliza al repetir la acción.

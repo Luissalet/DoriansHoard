@@ -1,19 +1,9 @@
 """Archive completed procedure evaluations as linked family documents."""
 
 import json
-from urllib.parse import quote
-
 from .card_comparisons import read_procedure_evaluation
-from .family_sources import file_document
+from .family_sources import describe_report_ref, file_document
 from .store import DomainError
-
-
-def describe_ref(ref):
-    uri = ref['uri']
-    if ref.get('locator'):
-        uri += '#' + quote(ref['locator'], safe=':')
-    revision = ref.get('revision')
-    return f'{uri} (revisión {revision})' if revision else uri
 
 
 def outcome_label(passed):
@@ -27,10 +17,10 @@ def report_text(delivery):
     cases = evaluation['cases']
     sent = delivery['configuration']
     lines = [
-        'Evaluación original · ' + describe_ref(delivery['receipt']['result']),
-        'Proyecto · ' + describe_ref(sent['project']),
-        'Procedimiento A · ' + describe_ref(delivery['variants']['left']),
-        'Procedimiento B · ' + describe_ref(delivery['variants']['right']),
+        'Evaluación original · ' + describe_report_ref(delivery['receipt']['result']),
+        'Proyecto · ' + describe_report_ref(sent['project']),
+        'Procedimiento A · ' + describe_report_ref(delivery['variants']['left']),
+        'Procedimiento B · ' + describe_report_ref(delivery['variants']['right']),
         '',
         f"A cumple {evaluation['left_passes']} de {len(cases)}",
         f"B cumple {evaluation['right_passes']} de {len(cases)}",
@@ -45,14 +35,14 @@ def report_text(delivery):
         lines.extend([
             '',
             f"{case['key']} · A {outcome_label(case['left_pass'])} · B {outcome_label(case['right_pass'])}",
-            'Caso del recibo · ' + describe_ref(case['ref']),
-            'Entrada · ' + describe_ref(case['input']),
-            'Resultado esperado · ' + describe_ref(case['expected']),
+            'Caso del recibo · ' + describe_report_ref(case['ref']),
+            'Entrada · ' + describe_report_ref(case['input']),
+            'Resultado esperado · ' + describe_report_ref(case['expected']),
         ])
         for side, label in (('left', 'A'), ('right', 'B')):
             output = case[side + '_output']
             if output:
-                lines.append(f'Salida {label} · ' + describe_ref(output))
+                lines.append(f'Salida {label} · ' + describe_report_ref(output))
     return '\n'.join(lines)
 
 
