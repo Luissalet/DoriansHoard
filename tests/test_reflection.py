@@ -553,6 +553,8 @@ def test_procedure_progress_compares_only_cases_with_the_same_inputs_and_criteri
     assert shared['key'] == 'shared case'
     assert shared['before'] == {'left': False, 'right': True}
     assert shared['after'] == {'left': True, 'right': None}
+    assert shared['changes'] == {'left': 'improved', 'right': 'unreported'}
+    assert earlier['change_counts'] == {'improved': 1, 'regressed': 0, 'reported': 0, 'unreported': 1}
     assert shared['before_ref']['locator'] == shared['after_ref']['locator'] == 'case:shared case'
     assert shared['before_ref']['uri'] != shared['after_ref']['uri']
 

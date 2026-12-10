@@ -3,11 +3,14 @@ import { comparisonHref } from "./open-uri";
 import { API, useText } from "./shared";
 
 type Outcome = { left: boolean | null; right: boolean | null };
+const changeTypes = ["improved", "regressed", "reported", "unreported"] as const;
+type Change = typeof changeTypes[number];
 type PreviousEvaluation = { id: string; request_id: string; common_cases: number; archive_uri?: string };
 type Progress = {
   id: string; total_cases: number; changed_cases: number;
   matches: PreviousEvaluation[]; baseline: PreviousEvaluation | null;
-  cases: { key: string; before: Outcome; after: Outcome }[];
+  cases: { key: string; before: Outcome; after: Outcome; changes?: Partial<Record<keyof Outcome, Change>> }[];
+  change_counts?: Record<Change, number>;
 };
 
 export function EvaluationProgress({ api, path, renderArchive }: {
@@ -19,6 +22,7 @@ export function EvaluationProgress({ api, path, renderArchive }: {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [changesOnly, setChangesOnly] = useState(false);
+  const [changeType, setChangeType] = useState<Change | "">("");
 
   async function load(requestId = "") {
     setSelected(requestId);
@@ -64,7 +68,8 @@ export function EvaluationProgress({ api, path, renderArchive }: {
         <>
           {renderArchive(progress.baseline)}
           <EvaluationChanges progress={progress} baseline={progress.baseline}
-            changesOnly={changesOnly} toggleChanges={() => setChangesOnly((current) => !current)} />
+            changesOnly={changesOnly} toggleChanges={() => setChangesOnly((current) => !current)}
+            changeType={changeType} selectChange={setChangeType} />
         </>
       ) : <p>{t("No hay una evaluación anterior con los mismos procedimientos, criterios y algún caso en común.",
         "There is no earlier evaluation with the same procedures, criteria and a matching case.")}</p>)}
@@ -72,15 +77,23 @@ export function EvaluationProgress({ api, path, renderArchive }: {
   );
 }
 
-function EvaluationChanges({ progress, baseline, changesOnly, toggleChanges }: {
+function EvaluationChanges({ progress, baseline, changesOnly, toggleChanges, changeType, selectChange }: {
   progress: Progress; baseline: PreviousEvaluation; changesOnly: boolean; toggleChanges: () => void;
+  changeType: Change | ""; selectChange: (value: Change | "") => void;
 }) {
   const t = useText();
   const label = (passed: boolean | null) => passed === true ? t("cumple", "passes")
     : passed === false ? t("no cumple", "fails") : t("sin resultado", "no result");
   const outcomes = ({ left, right }: Outcome) => <>A {label(left)} · B {label(right)}</>;
-  const cases = changesOnly ? progress.cases.filter(({ before, after }) =>
-    before.left !== after.left || before.right !== after.right
+  const changes = {
+    improved: t("Empieza a cumplir", "Starts passing"),
+    regressed: t("Deja de cumplir", "Stops passing"),
+    reported: t("Aparece un resultado", "Outcome reported"),
+    unreported: t("Se pierde el resultado", "Outcome missing"),
+  };
+  const cases = changesOnly ? progress.cases.filter(({ before, after, changes: bySide }) =>
+    changeType ? Object.values(bySide ?? {}).includes(changeType)
+      : before.left !== after.left || before.right !== after.right
   ) : progress.cases;
   return (
     <>
@@ -91,13 +104,28 @@ function EvaluationChanges({ progress, baseline, changesOnly, toggleChanges }: {
         <button type="button" className="text-button" aria-pressed={changesOnly} onClick={toggleChanges}>
           {t("Solo cambios", "Changes only")}
         </button>
+        {changesOnly && <label>
+          {t("Tipo de cambio", "Change type")}
+          <select value={changeType} onChange={(event) => selectChange(event.target.value as Change | "")}>
+            <option value="">{t("Todos los cambios", "All changes")}</option>
+            {changeTypes.map((change) => (
+              <option key={change} value={change}>{changes[change]} · {progress.change_counts?.[change] ?? 0}</option>
+            ))}
+          </select>
+        </label>}
       </div>
-      {!cases.length && <p role="status">{t("No hay cambios entre las dos evaluaciones en los casos comparados.",
-        "No outcomes changed between the two evaluations.")}</p>}
+      {!cases.length && <p role="status">{changeType && progress.changed_cases > 0
+        ? t("No hay casos con este tipo de cambio.", "No cases have this type of change.")
+        : t("No hay cambios entre las dos evaluaciones en los casos comparados.",
+          "No outcomes changed between the two evaluations.")}</p>}
       {cases.length > 0 && <ul className="family-source-results">
-        {cases.map(({ key, before, after }) => (
+        {cases.map(({ key, before, after, changes: bySide }) => (
           <li key={key}>
             <strong>{key}</strong>
+            <div className="family-source-actions">
+              {bySide?.left && <span>A · {changes[bySide.left]}</span>}
+              {bySide?.right && <span>B · {changes[bySide.right]}</span>}
+            </div>
             <div className="form-two">
               <div>
                 <p>{t("Antes", "Before")} · {outcomes(before)}</p>
