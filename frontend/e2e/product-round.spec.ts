@@ -317,6 +317,19 @@ test("reuses all cases or a filtered selection from a saved evaluation", async (
       },
     }],
   } }));
+  await page.route("**/procedure-progress*", (route) => {
+    const matches = ["recent", "older"].map((id) => ({
+      id: card.id + "." + id, request_id: id, common_cases: 2,
+    }));
+    const older = new URL(route.request().url()).searchParams.get("previous_request_id") === "older";
+    const baseline = matches[older ? 1 : 0];
+    const outcome = { left: true, right: true };
+    return route.fulfill({ json: {
+      id: card.id + ".current", total_cases: 2, changed_cases: older ? 1 : 0, matches, baseline,
+      cases: [{ key: "small", before: older ? { left: false, right: true } : outcome, after: outcome },
+        { key: "large", before: outcome, after: outcome }],
+    } });
+  });
   const submissions: unknown[] = [];
   await page.route("**/procedure-comparison", (route) => {
     submissions.push(route.request().postDataJSON());
@@ -351,6 +364,17 @@ test("reuses all cases or a filtered selection from a saved evaluation", async (
   expect(submissions[1]).toEqual({
     variants, ...configuration, cases: [configuration.cases[1]], draft_id: expect.any(String),
   });
+
+  const contrastHeading = panel.getByText("Comparar con una evaluación anterior", { exact: true });
+  const contrast = contrastHeading.locator("..");
+  await contrastHeading.click();
+  const onlyChanges = contrast.getByRole("button", { name: "Solo cambios" });
+  await onlyChanges.click();
+  await expect(contrast.getByText("No hay cambios entre las dos evaluaciones en los casos comparados.")).toBeVisible();
+  await contrast.getByRole("combobox", { name: "Evaluación anterior" }).selectOption("older");
+  await expect(onlyChanges).toHaveAttribute("aria-pressed", "true");
+  await expect(contrast.getByRole("listitem")).toHaveCount(1);
+  await expect(contrast.getByRole("listitem").first()).toContainText("small");
 });
 
 test("opens both external variants at their saved locators and shows their revisions on a phone", async ({ page }) => {

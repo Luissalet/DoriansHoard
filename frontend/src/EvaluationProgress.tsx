@@ -18,6 +18,7 @@ export function EvaluationProgress({ api, path, renderArchive }: {
   const [selected, setSelected] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [changesOnly, setChangesOnly] = useState(false);
 
   async function load(requestId = "") {
     setSelected(requestId);
@@ -62,7 +63,8 @@ export function EvaluationProgress({ api, path, renderArchive }: {
       {!loading && !error && progress && (progress.baseline ? (
         <>
           {renderArchive(progress.baseline)}
-          <EvaluationChanges progress={progress} baseline={progress.baseline} />
+          <EvaluationChanges progress={progress} baseline={progress.baseline}
+            changesOnly={changesOnly} toggleChanges={() => setChangesOnly((current) => !current)} />
         </>
       ) : <p>{t("No hay una evaluación anterior con los mismos procedimientos, criterios y algún caso en común.",
         "There is no earlier evaluation with the same procedures, criteria and a matching case.")}</p>)}
@@ -70,18 +72,30 @@ export function EvaluationProgress({ api, path, renderArchive }: {
   );
 }
 
-function EvaluationChanges({ progress, baseline }: { progress: Progress; baseline: PreviousEvaluation }) {
+function EvaluationChanges({ progress, baseline, changesOnly, toggleChanges }: {
+  progress: Progress; baseline: PreviousEvaluation; changesOnly: boolean; toggleChanges: () => void;
+}) {
   const t = useText();
   const label = (passed: boolean | null) => passed === true ? t("cumple", "passes")
     : passed === false ? t("no cumple", "fails") : t("sin resultado", "no result");
   const outcomes = ({ left, right }: Outcome) => <>A {label(left)} · B {label(right)}</>;
+  const cases = changesOnly ? progress.cases.filter(({ before, after }) =>
+    before.left !== after.left || before.right !== after.right
+  ) : progress.cases;
   return (
     <>
       <p role="status">{t("Casos comparables", "Comparable cases")} {progress.cases.length} {t("de", "of")} {progress.total_cases}
         {" · "}{t("Casos con cambios", "Cases that changed")} {progress.changed_cases}</p>
-      <a className="text-button" href={comparisonHref(baseline.id)}>{t("Abrir evaluación anterior", "Open earlier evaluation")}</a>
-      <ul className="family-source-results">
-        {progress.cases.map(({ key, before, after }) => (
+      <div className="family-source-actions">
+        <a className="text-button" href={comparisonHref(baseline.id)}>{t("Abrir evaluación anterior", "Open earlier evaluation")}</a>
+        <button type="button" className="text-button" aria-pressed={changesOnly} onClick={toggleChanges}>
+          {t("Solo cambios", "Changes only")}
+        </button>
+      </div>
+      {!cases.length && <p role="status">{t("No hay cambios entre las dos evaluaciones en los casos comparados.",
+        "No outcomes changed between the two evaluations.")}</p>}
+      {cases.length > 0 && <ul className="family-source-results">
+        {cases.map(({ key, before, after }) => (
           <li key={key}>
             <strong>{key}</strong>
             <div className="form-two">
@@ -100,7 +114,7 @@ function EvaluationChanges({ progress, baseline }: { progress: Progress; baselin
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
     </>
   );
 }

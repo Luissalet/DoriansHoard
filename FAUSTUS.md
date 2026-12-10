@@ -66,7 +66,7 @@ Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencia
 
 **Vista previa de archivos del caso** pide a Atlas la revisión guardada de una de sus referencias. `read_evaluation_file_preview(card_id, request_id, case_key, file_role)` ofrece la misma lectura por MCP. Los roles son `input`, `expected`, `left_output` y `right_output`.
 
-**Comparar con una evaluación anterior** coteja el resultado de A y B para los casos equivalentes. `read_procedure_progress(card_id, request_id, previous_request_id?)` devuelve los recibos anteriores compatibles y los resultados de cada caso comparable con sus referencias exactas. **Archivar comparación en Kafka** guarda un informe por pareja de recibos con los resultados antes y después y los enlaces a los casos. Tras el alta, la referencia aparece en `baseline.archive_uri` al consultar esa pareja por MCP.
+**Comparar con una evaluación anterior** coteja el resultado de A y B para los casos equivalentes. `read_procedure_progress(card_id, request_id, previous_request_id?)` devuelve los recibos anteriores compatibles y los resultados de cada caso comparable con sus referencias exactas. **Archivar comparación en Kafka** guarda un informe por pareja de recibos con los resultados antes y después y los enlaces a los casos. Tras el alta, la referencia aparece en `baseline.archive_uri` al consultar esa pareja por MCP. **Solo cambios** filtra la vista por los casos cuyo resultado A o B ha cambiado.
 
 Desde el recibo, **Archivar evaluación en Kafka** usa `doc_add_text` para guardar el informe en castellano con enlaces al recibo y a la evaluación original. Tras el alta, `read_procedure_evaluation` incluye la dirección del documento en `archive_uri`.
 
