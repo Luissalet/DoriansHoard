@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { comparisonResumePath, OpenComparisonRef, type Receipt, type Ref } from "./CardComparisons";
 import { deliveryLabels } from "./comparison-labels";
 import { comparisonHref } from "./open-uri";
@@ -13,6 +13,7 @@ type Delivery = {
   receipt: Receipt;
   destination?: Ref | null;
   case_counts?: Receipt["case_counts"];
+  case_keys?: string[];
 };
 
 const states: Record<DeliveryStatus, [string, string]> = {
@@ -22,11 +23,14 @@ const states: Record<DeliveryStatus, [string, string]> = {
 };
 const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 2 };
 
+export type ComparisonLocation = { caseKey?: string };
+type OpenReceipt = (id: string, location?: ComparisonLocation) => void;
+
 export type ComparisonFilters = { query: string; status: string; issuesOnly: boolean };
 
 export function ComparisonHistory({ api, filters, changeFilters, openReceipt, focusId, onFocusRestored }: {
   api: API; filters: ComparisonFilters; changeFilters: (next: ComparisonFilters) => void;
-  openReceipt: (id: string) => void; focusId?: string; onFocusRestored: () => void;
+  openReceipt: OpenReceipt; focusId?: string; onFocusRestored: () => void;
 }) {
   const t = useText();
   const [deliveries, setDeliveries] = useState<Delivery[]>();
@@ -56,9 +60,10 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
   const needle = searchText(query.trim());
   const matches = (deliveries ?? []).map((item) => ({
     ...item, title: t(...(deliveryLabels[item.operation]?.heading ?? ["Comparación", "Comparison"])),
+    matchingCases: needle ? (item.case_keys ?? []).filter((key) => searchText(key).includes(needle)) : [],
   })).filter((item) => (!status || item.receipt.status === status)
     && (!issuesOnly || (item.case_counts?.issues ?? 0) > 0)
-    && searchText(item.card_title + " " + item.title).includes(needle))
+    && (item.matchingCases.length > 0 || searchText(item.card_title + " " + item.title).includes(needle)))
     .sort((left, right) => priority[left.receipt.status] - priority[right.receipt.status]);
 
   function updateReceipt(item: Delivery, receipt: Receipt) {
@@ -85,7 +90,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
       ) : (
         <>
           <div className="family-source-search">
-            <label>{t("Buscar por ficha o tipo", "Search by card or type")}
+            <label>{t("Buscar por ficha, tipo o caso", "Search by card, type or case")}
               <input ref={search} type="search" value={query} onChange={(event) => changeFilters({ ...filters, query: event.target.value })} />
             </label>
             <label>{t("Estado", "Status")}
@@ -113,7 +118,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
 }
 
 function ComparisonHistoryRow({ api, item, update, openReceipt }: {
-  api: API; item: Delivery & { title: string }; update: (item: Delivery, receipt: Receipt) => void; openReceipt: (id: string) => void;
+  api: API; item: Delivery & { title: string; matchingCases: string[] }; update: (item: Delivery, receipt: Receipt) => void; openReceipt: OpenReceipt;
 }) {
   const t = useText();
   const [busy, setBusy] = useState(false);
@@ -122,6 +127,12 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
   const pending = receipt.status === "pending";
   const canRetry = receipt.status === "failed" && receipt.retryable;
   const resultLabel: [string, string] = deliveryLabels[item.operation]?.open ?? ["Abrir resultado", "Open result"];
+
+  function followReceipt(event: MouseEvent<HTMLAnchorElement>, location?: ComparisonLocation) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    openReceipt(item.id, location);
+  }
 
   async function check() {
     setBusy(true);
@@ -151,13 +162,18 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
           </button>
         )}
         {receipt.status === "done" && destination && <OpenComparisonRef api={api} destination={destination} label={t(...resultLabel)} />}
-        <a className="text-button" href={comparisonHref(item.id)} onClick={(event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-          event.preventDefault();
-          openReceipt(item.id);
-        }}>{t("Abrir recibo", "Open receipt")}</a>
+        <a className="text-button" href={comparisonHref(item.id)}
+          onClick={(event) => followReceipt(event)}>{t("Abrir recibo", "Open receipt")}</a>
         <a className="text-button" href={"#/card/" + encodeURIComponent(item.card_id)}>{t("Abrir ficha", "Open card")}</a>
       </div>
+      {receipt.status === "done" && item.matchingCases.length > 0 && <div className="family-source-actions">
+        {item.matchingCases.map((caseKey) => (
+          <a className="text-button" key={caseKey} href={comparisonHref(item.id, caseKey)}
+            onClick={(event) => followReceipt(event, { caseKey })}>
+            {t("Abrir caso", "Open case")} · {caseKey}
+          </a>
+        ))}
+      </div>}
       {error && <p role="alert">{t("No se pudo actualizar este envío.", "Could not update this delivery.")}</p>}
     </li>
   );

@@ -276,8 +276,10 @@ def list_comparison_deliveries(archive):
             'destination': destination,
             'receipt': {key: receipt[key] for key in ('request_id', 'status', 'result', 'retryable') if key in receipt},
         }
-        if row['operation'] == 'evaluate_procedure_pair' and receipt['status'] == 'done':
-            item['case_counts'] = case_counts(row['envelope'], receipt)
+        if row['operation'] == 'evaluate_procedure_pair':
+            item['case_keys'] = [case['key'] for case in json.loads(row['envelope'])['payload']['cases']]
+            if receipt['status'] == 'done':
+                item['case_counts'] = case_counts(row['envelope'], receipt)
         deliveries.append(item)
     link_style_receipts(deliveries)
     return {'deliveries': deliveries}

@@ -1,7 +1,7 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FileFamilyItem, RelatedSources } from "./FamilySources";
 import { CardComparisons } from "./CardComparisons";
-import { ComparisonHistory, type ComparisonFilters } from "./ComparisonHistory";
+import { ComparisonHistory, type ComparisonFilters, type ComparisonLocation } from "./ComparisonHistory";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -98,7 +98,7 @@ type Props = {
   api: API;
   openSavedSource: (id: string) => void;
   openReflectionCard: (id: string, fromTurnId: string, compareFromTurn?: boolean) => void;
-  openComparisonReceipt: (id: string) => void;
+  openComparisonReceipt: (id: string, location?: ComparisonLocation) => void;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
   refreshArchive: () => Promise<unknown>;
@@ -801,7 +801,7 @@ export function Reflection({
           )}
           {section === "comparisons" && <ComparisonHistory api={api} filters={comparisonFilters}
             changeFilters={setComparisonFilters} focusId={focusComparisonId} onFocusRestored={() => setFocusComparisonId(undefined)}
-            openReceipt={(id) => { setComparisonOrigin(id); openComparisonReceipt(id); }} />}
+            openReceipt={(id, location) => { setComparisonOrigin(id); openComparisonReceipt(id, location); }} />}
         </>
       )}
     </div>

@@ -102,19 +102,20 @@ test("finds comparisons across cards and returns to the filtered result on a pho
     { id: "pending-style", card_id: left.id, card_title: left.title, operation: "compare_style_pair",
       receipt: { status: "pending" } },
     { id: completedId, card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair",
-      receipt: completed, case_counts: { cases: 2, issues: 1 } },
+      receipt: completed, case_counts: { cases: 2, issues: 1 }, case_keys: ["caso mástil", "caso puente"] },
   ] } }));
   await page.route("**/comparison-material", (route) => route.fulfill({ json: {
     card: { uri: "hoard://dorian/card/" + right.id }, replies: [],
     examples: [{ source: { uri: "hoard://dorian/source/example", revision: "synthetic-r1" }, excerpt: right.text }],
-    deliveries: [{ id: completedId, operation: "evaluate_procedure_pair", receipt: completed }],
+    deliveries: [{ id: completedId, operation: "evaluate_procedure_pair", receipt: completed,
+      evaluation: { cases: [{ key: "caso mástil", left_pass: true, right_pass: false }], left_passes: 1, right_passes: 0, unreported: 0 } }],
   } }));
   await page.goto("/");
   await page.getByRole("navigation", { name: "Secciones del reflejo" })
     .getByRole("button", { name: "Comparaciones", exact: true }).click();
   const overview = page.getByRole("region", { name: "Comparaciones guardadas" });
   await expect(overview.getByRole("heading")).toHaveText([left.title, right.title]);
-  const query = overview.getByRole("searchbox", { name: "Buscar por ficha o tipo" });
+  const query = overview.getByRole("searchbox", { name: "Buscar por ficha, tipo o caso" });
   await query.fill("lampara");
   await expect(overview.getByRole("heading")).toHaveText([left.title]);
   const status = overview.getByRole("combobox", { name: "Estado" });
@@ -132,6 +133,13 @@ test("finds comparisons across cards and returns to the filtered result on a pho
   await expect(query).toHaveValue("faro");
   await expect(status).toHaveValue("done");
   await expect(issues).toHaveAttribute("aria-pressed", "true");
+  await expect(overview.getByRole("listitem")).toBeFocused();
+  await query.fill("mastil");
+  await expect(overview.getByRole("heading")).toHaveText([right.title]);
+  await overview.getByRole("link", { name: "Abrir caso · caso mástil" }).click();
+  await expect(receipt.getByRole("listitem").filter({ hasText: "caso mástil" })).toBeFocused();
+  await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
+  await expect(query).toHaveValue("mastil");
   await expect(overview.getByRole("listitem")).toBeFocused();
   await overview.getByRole("link", { name: "Abrir ficha" }).click();
   await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
