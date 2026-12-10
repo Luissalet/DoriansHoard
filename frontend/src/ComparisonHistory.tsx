@@ -14,6 +14,7 @@ type Delivery = {
   destination?: Ref | null;
   case_counts?: Receipt["case_counts"];
   case_keys?: string[];
+  archived_contrasts?: { previous_request_id: string; archive_uri: string; ref: Ref }[];
 };
 
 const states: Record<DeliveryStatus, [string, string]> = {
@@ -23,7 +24,7 @@ const states: Record<DeliveryStatus, [string, string]> = {
 };
 const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 2 };
 
-export type ComparisonLocation = { caseKey?: string };
+export type ComparisonLocation = { caseKey?: string; previousRequestId?: string };
 type OpenReceipt = (id: string, location?: ComparisonLocation) => void;
 
 export type ComparisonFilters = { query: string; status: string; issuesOnly: boolean };
@@ -174,6 +175,19 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
           </a>
         ))}
       </div>}
+      {!!item.archived_contrasts?.length && <details>
+        <summary>{t("Contrastes archivados", "Archived comparisons")} · {item.archived_contrasts.length}</summary>
+        {item.archived_contrasts.map(({ previous_request_id, archive_uri }, index, contrasts) => (
+          <div className="family-source-actions" key={previous_request_id}>
+            <a className="text-button" href={comparisonHref(item.id, undefined, previous_request_id)}
+              onClick={(event) => followReceipt(event, { previousRequestId: previous_request_id })}>
+              {t("Abrir contraste", "Open comparison")}{contrasts.length > 1 && " " + (index + 1)}
+            </a>
+            <OpenComparisonRef api={api} destination={{ uri: archive_uri }}
+              label={t("Abrir informe en Kafka", "Open report in Kafka")} />
+          </div>
+        ))}
+      </details>}
       {error && <p role="alert">{t("No se pudo actualizar este envío.", "Could not update this delivery.")}</p>}
     </li>
   );

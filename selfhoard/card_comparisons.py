@@ -258,6 +258,14 @@ def list_comparison_deliveries(archive):
             ORDER BY CASE json_extract(d.receipt, '$.status') WHEN 'pending' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,
                      c.created_at DESC, d.sequence DESC, d.operation, d.request_id
         """).fetchall()
+        reports = {}
+        for report in db.execute("""
+            SELECT r.request_id, r.previous_request_id, r.uri
+            FROM procedure_progress_reports r
+            JOIN outgoing_comparisons previous ON previous.request_id=r.previous_request_id
+            ORDER BY previous.rowid DESC
+        """):
+            reports.setdefault(report['request_id'], []).append(report)
     deliveries = []
     for row in rows:
         receipt = json.loads(row['receipt'])
@@ -280,6 +288,12 @@ def list_comparison_deliveries(archive):
             item['case_keys'] = [case['key'] for case in json.loads(row['envelope'])['payload']['cases']]
             if receipt['status'] == 'done':
                 item['case_counts'] = case_counts(row['envelope'], receipt)
+                if archived := reports.get(row['request_id']):
+                    item['archived_contrasts'] = [
+                        {'previous_request_id': report['previous_request_id'], 'archive_uri': report['uri'],
+                         'ref': {**item['ref'], 'locator': 'against:' + report['previous_request_id']}}
+                        for report in archived
+                    ]
         deliveries.append(item)
     link_style_receipts(deliveries)
     return {'deliveries': deliveries}

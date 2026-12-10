@@ -116,7 +116,7 @@ En un recuerdo confirmado citado en la conversación, **Comparar esta respuesta*
 
 En **Evaluar procedimientos en Pygmalion**, indica las referencias de los dos procedimientos, los casos y el criterio de éxito. Tras elegir un proyecto de Atlas, puedes buscar por nombre los archivos registrados para los procedimientos, las entradas y los resultados esperados. Al elegir un archivo se rellenan su dirección y revisión actual, que también se pueden editar a mano. El recibo muestra cuántos casos cumple cada variante y cuáles carecen de resultado. **Solo incidencias** muestra los casos con algún fallo o resultado sin informar. **Buscar casos** filtra por clave y mantiene visible el caso abierto desde un enlace directo. Cada caso enlaza con la entrada, el resultado esperado y las salidas devueltas.
 
-En **Comparaciones** puedes buscar por ficha, tipo de comparación o clave de caso. Si la evaluación está completada, el resultado enlaza con los casos encontrados. Al volver al listado se recuperan la búsqueda y la fila.
+En **Comparaciones** puedes buscar por ficha, tipo de comparación o clave de caso. Si la evaluación está completada, el resultado enlaza con los casos encontrados. Al volver al listado se recuperan la búsqueda y la fila. **Contrastes archivados** en cada resultado permite abrir la pareja exacta o su informe en Kafka.
 
 **Vista previa de archivos del caso** consulta la revisión guardada de una entrada, un resultado esperado o una salida registrada en Atlas. La vista indica cuando solo puede mostrar el comienzo del archivo y conserva el acceso al original.
 

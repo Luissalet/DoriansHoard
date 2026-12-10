@@ -652,6 +652,15 @@ def test_archived_procedure_progress_keeps_each_baseline_and_exact_case_links(me
     different = archive_procedure_progress(memory, item['id'], current, second)
     assert initial['uri'] != different['uri'] and len(filings) == 2
 
+    overview = list_comparison_deliveries(memory)['deliveries']
+    assert [item['receipt']['request_id'] for item in overview if 'archived_contrasts' in item] == [current]
+    listed = next(item for item in overview if item['receipt']['request_id'] == current)
+    assert listed['archived_contrasts'] == [
+        {'previous_request_id': baseline, 'archive_uri': expected['uri'],
+         'ref': {**listed['ref'], 'locator': 'against:' + baseline}}
+        for baseline, expected in ((second, different), (first, initial))
+    ]
+
     current_ref = read_procedure_evaluation(memory, item['id'], current)['ref']['uri']
     for baseline, expected, report in zip((first, second), (initial, different), filings):
         progress = read_procedure_progress(memory, item['id'], current, baseline)
