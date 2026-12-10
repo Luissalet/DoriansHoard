@@ -100,6 +100,8 @@ After choosing two replies, **Record my judgment** saves your A, B or tie decisi
 
 After choosing two replies and an Atlas project, **Compare style in Hyde** sends the card examples and the two replies in the chosen order. The panel retains the delivery and lets you check or open its result.
 
+Neither comparison needs an agent grant or extra Atlas members. Hyde and Pygmalion read the request's replies and Atlas files, and file their result in its project, through Dorian's loopback family route (`POST /family/comparisons/call`). The route answers only for the references and the project of a request Dorian sent, files with Dorian's own Atlas membership and records each call in the space's agent audit as `family.<tool>` with the calling app.
+
 **Read judgment here** retrieves the choice and reason from the saved Atlas revision when the receipt only includes a file reference. **Attach judgment to card** saves the result's choice and reason on the card that sent it. The attachment keeps its Atlas address, revision and locator and is reused if attached again. **View compared replies** opens the pair in the order saved in the received judgment, with the original Dorian text and direct links to external variants. The sent and received receipts link to each other when they refer to the same file, revision and locator on the card.
 
 **Find projects in Atlas** lets you choose by name and fills the address. It uses the revision from the catalogue or an earlier delivery from the card when available. You can enter the address and revision manually.

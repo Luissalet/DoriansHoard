@@ -14,6 +14,7 @@ from .decisions import Decisions, DecisionVault
 from .providers import ProviderManager
 from .reflection_api import install as install_reflection
 from .family_sources import install as install_family_sources, withdraw_reference
+from .comparison_route import install as install_comparison_route
 from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_backend
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
@@ -285,6 +286,8 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         lab(request).clear()
         return {'ok': True}
 
+    # The judges of the comparisons Dorian sends read the request's references and file their judgment here.
+    install_comparison_route(app, stores, agents)
     fam_open.install_fastapi(app, timeout_s=3.0)
     # The shared Faustus assistant panel: routes and launcher go before the static catch-all.
     install_copilot(app, 'dorian', str(data_dir), app_name="Dorian's Hoard")

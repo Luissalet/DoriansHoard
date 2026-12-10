@@ -100,6 +100,8 @@ Tras elegir dos respuestas, **Anotar mi juicio** guarda en la ficha tu elección
 
 Tras elegir dos respuestas y el proyecto de Atlas, **Comparar estilo en Hyde** envía los ejemplos de la ficha y las dos respuestas en el orden elegido. El panel conserva el envío y permite consultar o abrir su resultado.
 
+Ninguna de las dos comparaciones necesita una concesión de agentes ni miembros extra en Atlas. Hyde y Pygmalion leen las respuestas y los archivos de Atlas del envío, y guardan su resultado en su proyecto, a través de la ruta de familia de Dorian en local (`POST /family/comparisons/call`). La ruta solo responde por las referencias y el proyecto de un envío de Dorian, guarda con la pertenencia de Dorian al proyecto de Atlas y apunta cada llamada en la auditoría de agentes del espacio como `family.<herramienta>` con la app que llama.
+
 **Ver juicio aquí** recupera la elección y el motivo de la revisión guardada en Atlas cuando el recibo solo incluye el enlace al archivo. **Adjuntar juicio a la ficha** guarda la elección y el motivo del resultado en la ficha que lo envió. El adjunto conserva la dirección, revisión y localizador de Atlas y se reutiliza al repetir la acción. **Ver respuestas comparadas** muestra las variantes en el orden del juicio recibido, con el texto original de Dorian y enlaces directos a las variantes externas. Los recibos de envío y recepción se enlazan si apuntan al mismo archivo, revisión y localizador en la ficha.
 
 **Buscar proyectos en Atlas** permite elegir por nombre y rellena la dirección. La revisión se toma del catálogo o de un envío anterior de la ficha cuando está disponible. Si falta, se puede escribir junto con la dirección.
