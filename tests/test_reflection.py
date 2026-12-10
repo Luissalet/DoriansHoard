@@ -14,7 +14,7 @@ from selfhoard.card_comparisons import (
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.procedure_archive import archive_procedure_evaluation
-from selfhoard.style_review_archive import archive_owner_style_review
+from selfhoard.style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
 from selfhoard.store import DomainError
 
@@ -265,6 +265,45 @@ def test_archived_owner_review_keeps_the_receipt_reply_and_source_links(memory, 
     assert report.index('hoard://dorian/turn/' + first['id']) < report.index('hoard://dorian/turn/' + second['id'])
     assert review['receipt']['details']['examples'][0]['source']['uri'] in report
     assert 'A fictional preference.' in report
+
+
+def test_archive_external_style_judgment_attributes_and_links_the_exact_result(memory, provider, monkeypatch):
+    item = card(memory)
+    first, second = [
+        complete(memory, preview(memory, provider[1], preferred_card_id=item['id']))
+        for _ in range(2)
+    ]
+    calls = []
+    artifact = {'uri': 'hoard://atlas/file/fictional-judgment', 'revision': 'fictional-r1', 'locator': 'section:choice'}
+
+    def call(app, tool, args, **options):
+        if (app, tool) == ('hyde', 'compare_style_pair'):
+            return {'ok': True, 'result': {
+                'status': 'done', 'request_id': args['request_id'], 'result': artifact,
+                'details': {'chosen': 'left', 'reason': 'Fictional external reason.'},
+            }}
+        assert (app, tool) == ('kafka', 'doc_add_text')
+        calls.append(args)
+        return {'ok': True, 'result': {'documents': [{'id': 'fictional-external-report'}]}}
+
+    monkeypatch.setattr(family, 'call', call)
+    sent = send_style(memory, item['id'], StyleInput(
+        project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        left_id=first['id'], right_id=second['id'], prompt='Fictional external question.',
+    ), 'personal')
+    expected = {'ok': True, 'uri': 'hoard://kafka/document/fictional-external-report'}
+    assert archive_external_style_judgment(memory, item['id'], sent['request_id']) == expected
+    assert archive_external_style_judgment(memory, item['id'], sent['request_id']) == expected
+    assert len(calls) == 1
+    delivery = material(memory, item['id'])['deliveries'][0]
+    assert delivery['archive_uri'] == expected['uri']
+    report = calls[0]['text']
+    assert report.startswith('Juicio externo\n')
+    assert report.endswith('hoard://dorian/comparison/' + delivery['id'])
+    assert 'hoard://atlas/file/fictional-judgment#section:choice (revisión fictional-r1)' in report
+    assert report.index('hoard://dorian/turn/' + first['id']) < report.index('hoard://dorian/turn/' + second['id'])
+    assert item['text'] in report
+    assert 'Fictional external question.' in report and 'Fictional external reason.' in report
 
 
 def test_attach_returned_style_judgment_once_to_the_originating_card(memory, provider, monkeypatch):

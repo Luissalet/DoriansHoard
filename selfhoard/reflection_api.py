@@ -5,7 +5,7 @@ from .models import StrictModel
 from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, SendInput
 from .providers import ProviderInput
 from .procedure_archive import archive_procedure_evaluation
-from .style_review_archive import archive_owner_style_review
+from .style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
     AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, StyleInput,
@@ -122,6 +122,10 @@ def install(app, store, space_of, providers, vaults):
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/archive')
     def archive_evaluation(card_id: str, request_id: str, request: Request):
         return archive_procedure_evaluation(store(request), card_id, request_id)
+
+    @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/archive-style-comparison')
+    def archive_style_comparison(card_id: str, request_id: str, request: Request):
+        return archive_external_style_judgment(store(request), card_id, request_id)
 
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/archive-style-review')
     def archive_style_review(card_id: str, request_id: str, request: Request):

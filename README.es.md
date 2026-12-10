@@ -92,7 +92,7 @@ Tras elegir dos respuestas, **Anotar mi juicio** guarda en la ficha tu elección
 
 **Contrastar con un juicio externo** muestra las dos elecciones y sus motivos para el mismo par de la ficha. Ajusta la elección si la comparación externa recibió las respuestas en orden inverso y enlaza con su recibo.
 
-**Archivar juicio en Kafka** guarda la valoración atribuida en un informe con enlaces al recibo, las respuestas y la fuente. **Abrir informe en Kafka** sigue disponible al volver al recibo.
+**Archivar juicio en Kafka** guarda el juicio propio o externo completado en un informe con su atribución, la pregunta y enlaces al recibo, las respuestas y la fuente. El informe externo incluye el enlace al archivo original de Atlas. **Abrir informe en Kafka** sigue disponible al volver al recibo.
 
 **Buscar respuestas** filtra los selectores por la pregunta o el texto de la respuesta. Las respuestas elegidas se conservan al cambiar la búsqueda.
 

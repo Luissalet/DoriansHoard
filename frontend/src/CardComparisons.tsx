@@ -631,6 +631,8 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
   const canRead = operation === "compare_style_pair" && (!chosen || typeof reason !== "string")
     && destination.uri.startsWith("hoard://atlas/file/");
   const ownerReview = operation === "review_style_pair";
+  const externalJudgment = operation === "compare_style_pair";
+  const archivePath = ownerReview ? "/archive-style-review" : externalJudgment ? "/archive-style-comparison" : "/archive";
   const receiptPath = path + "/comparisons/" + encodeURIComponent(receipt.request_id);
   return (
     <>
@@ -652,9 +654,9 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
         </>
       )}
       {ownerReview && <StyleContrast api={api} path={receiptPath + "/style-contrast"} />}
-      {(ownerReview || evaluation) && (
-        <ComparisonArchive api={api} path={receiptPath + (ownerReview ? "/archive-style-review" : "/archive")}
-          savedUri={archiveUri} ownerReview={ownerReview} />
+      {(ownerReview || externalJudgment || evaluation) && (
+        <ComparisonArchive api={api} path={receiptPath + archivePath}
+          savedUri={archiveUri} styleJudgment={ownerReview || externalJudgment} />
       )}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
@@ -664,8 +666,8 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
   );
 }
 
-function ComparisonArchive({ api, path, savedUri, ownerReview }: {
-  api: API; path: string; savedUri?: string; ownerReview: boolean;
+function ComparisonArchive({ api, path, savedUri, styleJudgment }: {
+  api: API; path: string; savedUri?: string; styleJudgment: boolean;
 }) {
   const t = useText();
   const [created, setCreated] = useState("");
@@ -692,7 +694,7 @@ function ComparisonArchive({ api, path, savedUri, ownerReview }: {
       {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
         <button type="button" className="secondary small" disabled={busy} onClick={() => void archive()}>
           {busy ? t("Archivando informe…", "Filing report…")
-            : ownerReview ? t("Archivar juicio en Kafka", "File judgment in Kafka") : t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
+            : styleJudgment ? t("Archivar juicio en Kafka", "File judgment in Kafka") : t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
         </button>
       )}
       {created && <span role="status">{t("Informe archivado.", "Report filed.")}</span>}

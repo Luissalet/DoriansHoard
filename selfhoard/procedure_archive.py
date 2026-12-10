@@ -1,7 +1,7 @@
 """Archive completed procedure evaluations as linked family documents."""
 
 import json
-from .card_comparisons import read_procedure_evaluation
+from .card_comparisons import read_procedure_evaluation, remember_comparison_report
 from .family_sources import describe_report_ref, file_document
 from .store import DomainError
 
@@ -59,10 +59,4 @@ def archive_procedure_evaluation(archive, card_id, request_id):
     )
     if not result.get('ok'):
         return result
-    with archive.connect() as db:
-        db.execute("""
-            INSERT OR IGNORE INTO comparison_reports(request_id, uri)
-            SELECT request_id, ? FROM outgoing_comparisons WHERE card_id=? AND request_id=?
-        """, (result['uri'], card_id, request_id))
-        saved = db.execute('SELECT uri FROM comparison_reports WHERE request_id=?', (request_id,)).fetchone()
-    return {'ok': True, 'uri': saved['uri'] if saved else result['uri']}
+    return remember_comparison_report(archive, card_id, request_id, result['uri'])

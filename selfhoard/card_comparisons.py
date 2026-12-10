@@ -185,16 +185,31 @@ def evaluation_summary(sent_cases, details):
     }
 
 
-def read_procedure_evaluation(archive, card_id, request_id):
-    with archive.connect() as db:
-        row = db.execute("""
-            SELECT d.*, json_extract(c.payload, '$.title') AS title, r.uri AS archive_uri
-            FROM outgoing_comparisons d JOIN cards c ON c.id=d.card_id
-            LEFT JOIN comparison_reports r ON r.request_id=d.request_id
-            WHERE d.card_id=? AND d.request_id=? AND d.operation='evaluate_procedure_pair'
-        """, (card_id, request_id)).fetchone()
+def outgoing_comparison(db, card_id, request_id, operation):
+    row = db.execute("""
+        SELECT d.*, json_extract(c.payload, '$.title') AS title, r.uri AS archive_uri
+        FROM outgoing_comparisons d JOIN cards c ON c.id=d.card_id
+        LEFT JOIN comparison_reports r ON r.request_id=d.request_id
+        WHERE d.card_id=? AND d.request_id=? AND d.operation=?
+    """, (card_id, request_id, operation)).fetchone()
     if not row:
         raise DomainError('not_found', 404)
+    return row
+
+
+def remember_comparison_report(archive, card_id, request_id, uri):
+    with archive.connect() as db:
+        db.execute("""
+            INSERT OR IGNORE INTO comparison_reports(request_id, uri)
+            SELECT request_id, ? FROM outgoing_comparisons WHERE card_id=? AND request_id=?
+        """, (uri, card_id, request_id))
+        saved = db.execute('SELECT uri FROM comparison_reports WHERE request_id=?', (request_id,)).fetchone()
+    return {'ok': True, 'uri': saved['uri'] if saved else uri}
+
+
+def read_procedure_evaluation(archive, card_id, request_id):
+    with archive.connect() as db:
+        row = outgoing_comparison(db, card_id, request_id, 'evaluate_procedure_pair')
     delivery = outgoing_delivery(row)
     ref = reference('comparison', delivery['id'], revision(delivery['receipt']))
     if 'evaluation' in delivery:
@@ -688,9 +703,10 @@ def read_style_contrast(archive, card_id, request_id, external_request_id=None):
     reversed_pair = {'left': pair['right'], 'right': pair['left']}
     with archive.connect() as db:
         rows = db.execute("""
-            SELECT request_id, envelope, receipt FROM outgoing_comparisons
-            WHERE card_id=? AND operation='compare_style_pair' AND json_extract(receipt, '$.status')='done'
-            ORDER BY rowid DESC
+            SELECT d.request_id, d.envelope, d.receipt, r.uri AS archive_uri FROM outgoing_comparisons d
+            LEFT JOIN comparison_reports r ON r.request_id=d.request_id
+            WHERE d.card_id=? AND d.operation='compare_style_pair' AND json_extract(d.receipt, '$.status')='done'
+            ORDER BY d.rowid DESC
         """, (card_id,)).fetchall()
 
     matches = []
@@ -700,11 +716,14 @@ def read_style_contrast(archive, card_id, request_id, external_request_id=None):
         if variants not in (pair, reversed_pair):
             continue
         receipt_id = comparison_id(card_id, 'compare_style_pair', '', row['request_id'])
-        matches.append({
+        match = {
             'id': receipt_id, 'request_id': row['request_id'], 'prompt': payload['prompt'],
             'ref': reference('comparison', receipt_id, revision(json.loads(row['receipt']))),
             'reversed': variants == reversed_pair,
-        })
+        }
+        if row['archive_uri']:
+            match['archive_uri'] = row['archive_uri']
+        matches.append(match)
 
     result = {'owner': {key: details[key] for key in ('chosen', 'reason', 'prompt')}, 'matches': matches}
     if external_request_id is not None:
