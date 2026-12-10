@@ -36,6 +36,8 @@ Las citas de recuerdos en un turno enlazan con la ficha que aporta la evidencia.
 
 **Contrastar con un juicio externo** compara las elecciones y los motivos del mismo par y ficha, alineando A y B con el orden del propietario. `read_style_contrast(card_id, request_id, external_request_id?)` devuelve los recibos externos disponibles y el contraste con el seleccionado o el más reciente.
 
+**Recuperar este par** vuelve a seleccionar las respuestas por su referencia exacta y recupera la pregunta en el formulario. La selección de proyecto se conserva y el envío se inicia desde el formulario.
+
 **Archivar juicio en Kafka** usa `doc_add_text` con los enlaces al recibo, la fuente y el par de respuestas. Desde el recibo de una comparación de estilo completada, archiva también el juicio externo, con su archivo original de Atlas y la pregunta del envío. Tras guardar el informe, `read_owner_style_review` o las coincidencias de `read_style_contrast` incluyen su dirección en `archive_uri`.
 
 En el selector de respuestas, **Buscar respuestas** filtra por pregunta o texto y conserva A y B si ya se han elegido.

@@ -92,6 +92,8 @@ After choosing two replies, **Record my judgment** saves your A, B or tie decisi
 
 **Compare with an external judgment** shows the two choices and reasons for the same pair on the card. It aligns the choice when the external comparison received the replies in reverse order and links to the external receipt.
 
+**Reuse these replies** fills the comparison form from the owner's saved judgment. It restores the replies and question, keeps the selected project, and leaves the draft ready to edit.
+
 **File judgment in Kafka** saves an owner or completed external judgment in an attributed report with its question and links to the receipt, replies and source. An external report also links to the original judgment file in Atlas. **Open report in Kafka** remains available after reopening the receipt.
 
 **Find replies** filters the reply selectors by question or answer text. Replies already chosen stay selected.

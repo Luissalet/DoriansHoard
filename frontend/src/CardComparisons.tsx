@@ -29,7 +29,7 @@ export type Receipt = {
   result?: Ref;
   retryable?: boolean;
   case_counts?: { cases: number; issues: number };
-  details?: Partial<Judgment> & { comparison?: { file: Ref }; cases?: CaseResult[]; examples?: StyleExample[] };
+  details?: Partial<Judgment> & { comparison?: { file: Ref }; cases?: CaseResult[]; examples?: StyleExample[]; prompt?: string };
 };
 type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
@@ -117,6 +117,19 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
     setFocusPair(false);
   }, [focusPair, material]);
 
+  function restoreStylePair(variants: Variants, question: string) {
+    const findReply = (ref: Ref) => material?.replies.find((reply) =>
+      reply.ref.uri === ref.uri && reply.ref.revision === ref.revision && reply.ref.locator === ref.locator,
+    )?.id ?? "";
+    const left = findReply(variants.left);
+    const right = findReply(variants.right);
+    setLeftId(left);
+    setRightId(right);
+    setPrompt(question);
+    setMissingReply(!left || !right);
+    setFocusStyle(true);
+  }
+
   function restore(variants: Variants, configuration: Configuration, outcomes?: CaseResult[]) {
     setProject(configuration.project);
     if (configuration.cases && configuration.success) {
@@ -128,16 +141,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
       }
       setRestoredProcedure((current) => ({ version: (current?.version ?? 0) + 1, draft }));
     } else {
-      const findReply = (ref: Ref) => material?.replies.find((reply) =>
-        reply.ref.uri === ref.uri && reply.ref.revision === ref.revision,
-      )?.id ?? "";
-      const left = findReply(variants.left);
-      const right = findReply(variants.right);
-      setLeftId(left);
-      setRightId(right);
-      setPrompt(configuration.prompt ?? "");
-      setMissingReply(!left || !right);
-      setFocusStyle(true);
+      restoreStylePair(variants, configuration.prompt ?? "");
     }
   }
 
@@ -220,6 +224,12 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     )}
                     {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants}
                       ownerReview={operation === "review_style_pair"} />}
+                    {!historyOnly && variants && operation === "review_style_pair" && (
+                      <button type="button" className="text-button" disabled={sending}
+                        onClick={() => restoreStylePair(variants, receipt.details?.prompt ?? "")}>
+                        {t("Recuperar este par", "Reuse these replies")}
+                      </button>
+                    )}
                     {!historyOnly && variants && configuration && (
                       <div className="family-source-actions">
                         <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>

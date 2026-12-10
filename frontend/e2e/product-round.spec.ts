@@ -360,7 +360,7 @@ test("opens both external variants at their saved locators and shows their revis
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("filters style replies by question or text while keeping the selected pair", async ({ page }) => {
+test("filters style replies and recovers the exact pair and prompt from an owner judgment", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = { id: "synthetic-style-search", title: "Ficha para buscar respuestas", kind: "memory", state: "confirmed",
     attribution: "attributed", text: "Un recuerdo ficticio." };
@@ -370,14 +370,23 @@ test("filters style replies by question or text while keeping the selected pair"
   await page.route("**/api/reflection", (route) => route.fulfill({ json: {
     revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [card], conversations: [],
   } }));
+  const first = reply("first", "¿Qué ocurrió?", "Una tarde inventada.");
+  const second = reply("second", "¿Qué objeto?", "Una lámpara ficticia.");
+  const cardRef = { uri: "hoard://dorian/card/" + card.id, revision: "synthetic-r1" };
+  const receiptId = "synthetic-owner-receipt";
   await page.route("**/comparison-material", (route) => route.fulfill({ json: {
-    card: { uri: "hoard://dorian/card/" + card.id }, deliveries: [],
+    card: cardRef,
+    deliveries: [{
+      id: receiptId, operation: "review_style_pair", variants: { left: second.ref, right: first.ref },
+      receipt: { status: "done", request_id: "synthetic-owner-judgment", result: cardRef,
+        details: { chosen: "left", reason: "Motivo ficticio.", prompt: "Pregunta guardada." } },
+    }],
     examples: [{ source: { uri: "hoard://dorian/source/example", revision: "synthetic-r1" }, excerpt: card.text }],
-    replies: [
-      reply("first", "¿Qué ocurrió?", "Una tarde inventada."),
-      reply("second", "¿Qué objeto?", "Una lámpara ficticia."),
-      reply("third", "¿Dónde estaba el puente?", "Otro turno inventado."),
-    ],
+    replies: [first, second, reply("third", "¿Dónde estaba el puente?", "Otro turno inventado.")],
+  } }));
+  const project = "hoard://atlas/project/fictional";
+  await page.route("**/comparison-projects", (route) => route.fulfill({ json: {
+    projects: [{ name: "Proyecto ficticio", ref: { uri: project, revision: "project-r1" } }],
   } }));
   await page.goto("/#/card/" + card.id);
   const memory = page.locator("#reflection-card-" + card.id);
@@ -395,6 +404,22 @@ test("filters style replies by question or text while keeping the selected pair"
   await expect(memory.getByText("No hay respuestas con esa búsqueda.", { exact: true })).toBeVisible();
   await expect(left).toHaveValue("first");
   await expect(right).toHaveValue("second");
+
+  await memory.getByRole("button", { name: "Buscar proyectos en Atlas" }).click();
+  const projectPicker = memory.getByRole("combobox", { name: "Proyecto de Atlas" });
+  await projectPicker.selectOption(project);
+  const sends: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/(style-comparison|style-review)$/.test(request.url())) sends.push(request.url());
+  });
+  await memory.locator("#comparison-receipt-" + receiptId).getByRole("button", { name: "Recuperar este par" }).click();
+  const prompt = memory.getByRole("textbox", { name: "Pregunta de comparación" });
+  await expect(prompt).toHaveValue("Pregunta guardada.");
+  await expect(prompt).toBeFocused();
+  await expect(left).toHaveValue("second");
+  await expect(right).toHaveValue("first");
+  await expect(projectPicker).toHaveValue(project);
+  expect(sends).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
