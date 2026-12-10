@@ -188,7 +188,7 @@ export function Reflection({
   const targetSection = target?.kind === "card" || comparisonTarget ? "memories"
     : dialogueTarget ? "conversation" : target ? "portrait" : null;
   const targetCard = cardId ? data?.cards.find((card) => card.id === cardId) : undefined;
-  const [comparisonFilters, setComparisonFilters] = useState<ComparisonFilters>({ query: "", status: "", issuesOnly: false });
+  const [comparisonFilters, setComparisonFilters] = useState<ComparisonFilters>({ query: "", status: "", issuesOnly: false, archivedOnly: false });
   const [comparisonOrigin, setComparisonOrigin] = useState<string>();
   const [focusComparisonId, setFocusComparisonId] = useState<string>();
   const canReturnToComparisons = comparisonTarget?.local && comparisonTarget.id === comparisonOrigin;

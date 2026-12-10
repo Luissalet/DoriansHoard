@@ -27,7 +27,7 @@ const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 
 export type ComparisonLocation = { caseKey?: string; previousRequestId?: string };
 type OpenReceipt = (id: string, location?: ComparisonLocation) => void;
 
-export type ComparisonFilters = { query: string; status: string; issuesOnly: boolean };
+export type ComparisonFilters = { query: string; status: string; issuesOnly: boolean; archivedOnly: boolean };
 
 export function ComparisonHistory({ api, filters, changeFilters, openReceipt, focusId, onFocusRestored }: {
   api: API; filters: ComparisonFilters; changeFilters: (next: ComparisonFilters) => void;
@@ -39,7 +39,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
   const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const { query, status, issuesOnly } = filters;
+  const { query, status, issuesOnly, archivedOnly } = filters;
 
   useEffect(() => {
     let active = true;
@@ -64,6 +64,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
     matchingCases: needle ? (item.case_keys ?? []).filter((key) => searchText(key).includes(needle)) : [],
   })).filter((item) => (!status || item.receipt.status === status)
     && (!issuesOnly || (item.case_counts?.issues ?? 0) > 0)
+    && (!archivedOnly || !!item.archived_contrasts?.length)
     && (item.matchingCases.length > 0 || searchText(item.card_title + " " + item.title).includes(needle)))
     .sort((left, right) => priority[left.receipt.status] - priority[right.receipt.status]);
 
@@ -103,6 +104,10 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
             <button type="button" className="secondary small" aria-pressed={issuesOnly}
               onClick={() => changeFilters({ ...filters, issuesOnly: !issuesOnly })}>
               {t("Con incidencias", "With issues")}
+            </button>
+            <button type="button" className="secondary small" aria-pressed={archivedOnly}
+              onClick={() => changeFilters({ ...filters, archivedOnly: !archivedOnly })}>
+              {t("Con contrastes archivados", "With archived comparisons")}
             </button>
           </div>
           {notice && <p className="family-sr-only" role="status">{notice}</p>}

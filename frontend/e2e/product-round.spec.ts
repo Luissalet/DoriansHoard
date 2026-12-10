@@ -102,7 +102,9 @@ test("finds comparisons across cards and returns to the filtered result on a pho
     { id: "pending-style", card_id: left.id, card_title: left.title, operation: "compare_style_pair",
       receipt: { status: "pending" } },
     { id: completedId, card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair",
-      receipt: completed, case_counts: { cases: 2, issues: 1 }, case_keys: ["caso mástil", "caso puente"] },
+      receipt: completed, case_counts: { cases: 2, issues: 1 }, case_keys: ["caso mástil", "caso puente"],
+      archived_contrasts: [{ previous_request_id: "fictional-earlier", archive_uri: "hoard://kafka/document/fictional",
+        ref: { uri: "hoard://dorian/comparison/" + completedId, locator: "against:fictional-earlier" } }] },
   ] } }));
   await page.route("**/comparison-material", (route) => route.fulfill({ json: {
     card: { uri: "hoard://dorian/card/" + right.id }, replies: [],
@@ -140,6 +142,19 @@ test("finds comparisons across cards and returns to the filtered result on a pho
   await expect(receipt.getByRole("listitem").filter({ hasText: "caso mástil" })).toBeFocused();
   await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
   await expect(query).toHaveValue("mastil");
+  await expect(overview.getByRole("listitem")).toBeFocused();
+  await query.fill("");
+  await status.selectOption("");
+  await issues.click();
+  await expect(overview.getByRole("heading")).toHaveText([left.title, right.title]);
+  const archived = overview.getByRole("button", { name: "Con contrastes archivados" });
+  await archived.click();
+  await expect(overview.getByRole("heading")).toHaveText([right.title]);
+  await query.fill("mastil");
+  await overview.getByRole("link", { name: "Abrir caso · caso mástil" }).click();
+  await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
+  await expect(query).toHaveValue("mastil");
+  await expect(archived).toHaveAttribute("aria-pressed", "true");
   await expect(overview.getByRole("listitem")).toBeFocused();
   await overview.getByRole("link", { name: "Abrir ficha" }).click();
   await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
