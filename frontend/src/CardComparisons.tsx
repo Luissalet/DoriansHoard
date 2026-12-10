@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { API, searchText, useText } from "./shared";
 import { CopyFamilyAddress, openFamilyItem, useFamilyArrival } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
+import { EvaluationProgress } from "./EvaluationProgress";
 import { deliveryLabels } from "./comparison-labels";
 import { comparisonHref, LinkedItem } from "./open-uri";
 
@@ -717,6 +718,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
         <ComparisonArchive api={api} path={receiptPath + archivePath}
           savedUri={archiveUri} styleJudgment={ownerReview || externalJudgment} />
       )}
+      {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"} />}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
           evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />

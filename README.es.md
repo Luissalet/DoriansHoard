@@ -116,6 +116,8 @@ En un recuerdo confirmado citado en la conversación, **Comparar esta respuesta*
 
 En **Evaluar procedimientos en Pygmalion**, indica las referencias de los dos procedimientos, los casos y el criterio de éxito. Tras elegir un proyecto de Atlas, puedes buscar por nombre los archivos registrados para los procedimientos, las entradas y los resultados esperados. Al elegir un archivo se rellenan su dirección y revisión actual, que también se pueden editar a mano. El recibo muestra cuántos casos cumple cada variante y cuáles carecen de resultado. **Solo incidencias** muestra los casos con algún fallo o resultado sin informar. Cada caso enlaza con la entrada, el resultado esperado y las salidas devueltas.
 
+**Comparar con una evaluación anterior** muestra qué cambió en los casos que usaron el mismo proyecto, procedimientos, criterios, entradas y resultados esperados. Cada comparación enlaza con los casos exactos de las dos evaluaciones.
+
 **Archivar evaluación en Kafka** guarda un informe con los casos, criterios y resultados y con enlaces a la evaluación original y al recibo exacto. El recibo recuerda el documento guardado para poder abrirlo más tarde.
 
 **Repetir casos con incidencias** prepara un borrador editable con los casos fallidos o sin resultado, en su orden original. Conserva los procedimientos, el proyecto y los criterios. Al enviar el borrador se crea otra evaluación.

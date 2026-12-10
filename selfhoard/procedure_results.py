@@ -1,0 +1,64 @@
+"""Review the stored results of procedure evaluations on a card."""
+
+from .card_comparisons import CardDeliveryQuery, canonical, outgoing_delivery, read_procedure_evaluation, reference, revision
+from .store import DomainError
+
+
+class ProcedureProgressQuery(CardDeliveryQuery):
+    previous_request_id: str | None = None
+
+
+def case_identity(case):
+    return canonical([case['key'], case['input'], case['expected']])
+
+
+def outcome(case):
+    return {side: case[side + '_pass'] for side in ('left', 'right')}
+
+
+def read_procedure_progress(archive, card_id, request_id, previous_request_id=None):
+    current = read_procedure_evaluation(archive, card_id, request_id)
+    if 'evaluation' not in current:
+        raise DomainError('evaluation_pending', 422)
+    current_cases = current['evaluation']['cases']
+    current_by_identity = [(case_identity(case), case) for case in current_cases]
+    configuration = current['configuration']
+    with archive.connect() as db:
+        rows = db.execute("""
+            SELECT d.*, NULL AS archive_uri FROM outgoing_comparisons d
+            WHERE d.card_id=? AND d.operation='evaluate_procedure_pair'
+              AND d.rowid < (SELECT rowid FROM outgoing_comparisons WHERE request_id=?)
+              AND json_extract(d.receipt, '$.status')='done'
+            ORDER BY d.rowid DESC
+        """, (card_id, request_id)).fetchall()
+
+    matches = []
+    baseline = None
+    cases = []
+    for row in rows:
+        other = outgoing_delivery(row)
+        if (other['variants'] != current['variants'] or other['configuration']['project'] != configuration['project']
+                or other['configuration']['success'] != configuration['success']):
+            continue
+        earlier_cases = {case_identity(case): case for case in other['evaluation']['cases']}
+        shared = [(case, earlier_cases[key]) for key, case in current_by_identity if key in earlier_cases]
+        if not shared:
+            continue
+        earlier_ref = reference('comparison', other['id'], revision(other['receipt']))
+        match = {'id': other['id'], 'request_id': row['request_id'], 'ref': earlier_ref, 'common_cases': len(shared)}
+        matches.append(match)
+        if (previous_request_id is None and baseline is None) or row['request_id'] == previous_request_id:
+            baseline = match
+            cases = [
+                {
+                    'key': now['key'], 'before': outcome(before), 'after': outcome(now),
+                    'before_ref': {**earlier_ref, 'locator': 'case:' + now['key']}, 'after_ref': now['ref'],
+                }
+                for now, before in shared
+            ]
+    if previous_request_id is not None and baseline is None:
+        raise DomainError('not_found', 404)
+    return {
+        'id': current['id'], 'total_cases': len(current_cases), 'matches': matches, 'baseline': baseline,
+        'cases': cases, 'changed_cases': sum(case['before'] != case['after'] for case in cases),
+    }

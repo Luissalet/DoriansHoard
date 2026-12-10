@@ -14,6 +14,7 @@ from selfhoard.card_comparisons import (
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.procedure_archive import archive_procedure_evaluation
+from selfhoard.procedure_results import read_procedure_progress
 from selfhoard.style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
 from selfhoard.store import DomainError
@@ -472,6 +473,53 @@ def test_comparison_catalogue_resolves_the_selected_file_revision(tmp_path, monk
         assert search.json() == {'files': [{'uri': uri, 'title': 'Fictional procedure'}], 'next_offset': 1}
         selected = client.post('/api/reflection/comparison-file', json={'uri': uri})
         assert selected.json() == {'uri': uri, 'revision': 'current-revision'}
+
+
+def test_procedure_progress_compares_only_cases_with_the_same_inputs_and_criteria(memory, monkeypatch):
+    item = card(memory)
+
+    def file(name, version='r1'):
+        return {'uri': 'hoard://atlas/file/' + name, 'revision': version}
+
+    variants = {'left': file('procedure-a'), 'right': file('procedure-b')}
+    cases = [{'key': key, 'input': file('input'), 'expected': file('expected')} for key in ('shared case', 'changed')]
+    success = [{'key': 'status', 'field': 'status', 'op': 'eq', 'expected': 'ready'}]
+    outcomes = iter([(False, True), (True, False), (False, False), (True, None)])
+
+    def call(app, tool, args, **options):
+        assert (app, tool) == ('pygmalion', 'evaluate_procedure_pair')
+        left, right = next(outcomes)
+        return {'ok': True, 'result': {
+            'status': 'done', 'request_id': args['request_id'],
+            'result': {'uri': 'hoard://galton/run/fictional', 'revision': 'fictional-r1'},
+            'details': {'cases': [{'key': case['key'], 'left_pass': left, 'right_pass': right}
+                                  for case in args['payload']['cases']]},
+        }}
+
+    monkeypatch.setattr(family, 'call', call)
+    project = Ref(uri='hoard://atlas/project/example', revision='project-r1')
+
+    def evaluate(draft_id, tests, checks=None):
+        return send_procedures(memory, item['id'], ProcedureInput(
+            project=project, variants=variants, cases=tests, success=checks or success, draft_id=draft_id,
+        ), 'personal')
+
+    original = evaluate('original', cases)
+    repeated = evaluate('repeated', cases)
+    evaluate('different-criterion', cases, [{**success[0], 'expected': 'different'}])
+    current = evaluate('current', [cases[0], {**cases[1], 'input': file('input', 'r2')}])
+
+    progress = read_procedure_progress(memory, item['id'], current['request_id'])
+    assert [match['request_id'] for match in progress['matches']] == [repeated['request_id'], original['request_id']]
+    assert progress['baseline']['request_id'] == repeated['request_id']
+    assert progress['total_cases'] == 2 and progress['changed_cases'] == 1
+    earlier = read_procedure_progress(memory, item['id'], current['request_id'], original['request_id'])
+    shared, = earlier['cases']
+    assert shared['key'] == 'shared case'
+    assert shared['before'] == {'left': False, 'right': True}
+    assert shared['after'] == {'left': True, 'right': None}
+    assert shared['before_ref']['locator'] == shared['after_ref']['locator'] == 'case:shared case'
+    assert shared['before_ref']['uri'] != shared['after_ref']['uri']
 
 
 def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monkeypatch):
