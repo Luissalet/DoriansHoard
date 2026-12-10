@@ -36,6 +36,7 @@ type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; s
 type Delivery = {
   id?: string; operation: string; receipt: Receipt; variants?: Variants; attached?: boolean;
   configuration?: Configuration; evaluation?: Evaluation; archive_uri?: string;
+  related_receipts?: { id: string; ref: Ref }[];
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type ComparisonPairInputs = {
@@ -203,7 +204,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation, archive_uri }) => (
+                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation, archive_uri, related_receipts }) => (
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
                     {backToComparisons && target?.id === id && (
@@ -225,6 +226,17 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                         }>{t("Adjuntar juicio a la ficha", "Attach judgment to card")}</button>
                       )
                     )}
+                    {related_receipts?.length ? (
+                      <div className="family-source-actions">
+                        {related_receipts.map((related, index) => (
+                          <a key={related.id} className="text-button" href={"#/comparison/" + encodeURIComponent(related.id)}>
+                            {operation === "compare_style_pair" ? t("Abrir juicio adjunto", "Open attached judgment")
+                              : t("Abrir envío original", "Open original delivery")}
+                            {related_receipts.length > 1 && " " + (index + 1)}
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                     {(variants || operation === "attach_style_comparison") && (
                       <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants}
                         ownerReview={operation === "review_style_pair"}

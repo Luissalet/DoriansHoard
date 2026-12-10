@@ -111,7 +111,7 @@ def make_server(url: str, token: str):
 
     @server.tool(annotations=read)
     async def list_comparison_deliveries() -> dict:
-        """List saved comparison receipts across cards, with pending and failed deliveries first."""
+        """List saved comparison receipts, including linked sent and received style judgments."""
         return await call('list_comparison_deliveries', {})
 
     @server.tool(annotations=write)

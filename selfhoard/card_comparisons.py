@@ -279,7 +279,35 @@ def list_comparison_deliveries(archive):
         if row['operation'] == 'evaluate_procedure_pair' and receipt['status'] == 'done':
             item['case_counts'] = case_counts(row['envelope'], receipt)
         deliveries.append(item)
+    link_style_receipts(deliveries)
     return {'deliveries': deliveries}
+
+
+def link_style_receipts(deliveries, card_id=None):
+    outgoing, incoming = 'compare_style_pair', 'attach_style_comparison'
+    groups = {}
+    for delivery in deliveries:
+        operation = delivery['operation']
+        receipt = delivery['receipt']
+        if operation not in (outgoing, incoming) or receipt['status'] != 'done':
+            continue
+        file = delivery.get('destination')
+        if file is None:
+            file = receipt['details']['comparison']['file'] if operation == incoming else receipt.get('result')
+        if file:
+            group = groups.setdefault((card_id or delivery['card_id'], canonical(file)), {outgoing: [], incoming: []})
+            group[operation].append(delivery)
+
+    for group in groups.values():
+        for operation, other in ((outgoing, incoming), (incoming, outgoing)):
+            if not group[other]:
+                continue
+            links = [
+                {'id': item['id'], 'ref': item.get('ref') or reference('comparison', item['id'], revision(item['receipt']))}
+                for item in group[other]
+            ]
+            for delivery in group[operation]:
+                delivery['related_receipts'] = links
 
 
 def stored_delivery(row, card_id):
@@ -308,10 +336,6 @@ def material(archive, card_id):
                 WHERE d.card_id=? ORDER BY d.rowid DESC
             """, (card_id,))
         ]
-        attached = [
-            entry['receipt']['details']['comparison']['file']
-            for entry in deliveries if entry['operation'] == 'attach_style_comparison'
-        ]
         deliveries.extend(
             outgoing_delivery(entry)
             for entry in db.execute("""
@@ -320,9 +344,10 @@ def material(archive, card_id):
                 WHERE d.card_id=? ORDER BY d.rowid DESC
             """, (card_id,))
         )
+        link_style_receipts(deliveries, card_id)
         for delivery in deliveries:
             if delivery['operation'] == 'compare_style_pair':
-                delivery['attached'] = delivery['receipt'].get('result') in attached
+                delivery['attached'] = bool(delivery.get('related_receipts'))
         turns = db.execute("""
             SELECT t.id, t.response, p.payload
             FROM packet_sources s JOIN packets p ON p.id=s.packet_id

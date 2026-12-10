@@ -379,7 +379,13 @@ def test_attach_returned_style_judgment_once_to_the_originating_card(memory, pro
     assert attached['result']['uri'] == 'hoard://dorian/card/' + chosen['id']
     assert attach_style_result(memory, chosen['id'], sent['request_id']) == attached
     assert read_style_judgment(memory, chosen['id'], sent['request_id']) == expected
-    assert len(material(memory, chosen['id'])['deliveries']) == 2
+    attached_view, sent_view = material(memory, chosen['id'])['deliveries']
+    overview = {item['id']: item for item in list_comparison_deliveries(memory)['deliveries']}
+    for current, other in ((attached_view, sent_view), (sent_view, attached_view)):
+        linked = [{'id': other['id'], 'ref': overview[other['id']]['ref']}]
+        assert current['related_receipts'] == linked
+        assert overview[current['id']]['related_receipts'] == linked
+    assert sent_view['attached']
     assert material(memory, sibling['id'])['deliveries'] == []
     assert calls == [('hyde', 'compare_style_pair')] + [
         ('atlas', 'atlas_file_resolve'), ('atlas', 'atlas_file_preview'),
