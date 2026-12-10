@@ -4,6 +4,7 @@ from pydantic import Field
 from .models import StrictModel
 from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, SendInput
 from .providers import ProviderInput
+from .procedure_archive import archive_procedure_evaluation
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
     AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, ProcedureInput, StyleInput,
@@ -105,6 +106,10 @@ def install(app, store, space_of, providers, vaults):
     @app.get('/api/reflection/cards/{card_id}/comparisons/{request_id}/judgment')
     def comparison_judgment(card_id: str, request_id: str, request: Request):
         return read_style_judgment(store(request), card_id, request_id)
+
+    @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/archive')
+    def archive_evaluation(card_id: str, request_id: str, request: Request):
+        return archive_procedure_evaluation(store(request), card_id, request_id)
 
     @app.delete('/api/reflection/cards/{card_id}')
     def delete_card(card_id: str, request: Request):

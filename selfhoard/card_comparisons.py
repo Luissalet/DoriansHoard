@@ -147,6 +147,8 @@ def outgoing_delivery(row):
     }
     if row['operation'] == 'evaluate_procedure_pair' and receipt['status'] == 'done':
         delivery['evaluation'] = evaluation_summary(payload['cases'], receipt.get('details'))
+    if row['archive_uri']:
+        delivery['archive_uri'] = row['archive_uri']
     return delivery
 
 
@@ -175,8 +177,9 @@ def evaluation_summary(sent_cases, details):
 def read_procedure_evaluation(archive, card_id, request_id):
     with archive.connect() as db:
         row = db.execute("""
-            SELECT d.*, json_extract(c.payload, '$.title') AS title
+            SELECT d.*, json_extract(c.payload, '$.title') AS title, r.uri AS archive_uri
             FROM outgoing_comparisons d JOIN cards c ON c.id=d.card_id
+            LEFT JOIN comparison_reports r ON r.request_id=d.request_id
             WHERE d.card_id=? AND d.request_id=? AND d.operation='evaluate_procedure_pair'
         """, (card_id, request_id)).fetchone()
     if not row:
@@ -241,8 +244,9 @@ def material(archive, card_id):
         deliveries.extend(
             outgoing_delivery(entry)
             for entry in db.execute("""
-                SELECT card_id, operation, request_id, receipt, envelope
-                FROM outgoing_comparisons WHERE card_id=? ORDER BY rowid DESC
+                SELECT d.*, r.uri AS archive_uri
+                FROM outgoing_comparisons d LEFT JOIN comparison_reports r ON r.request_id=d.request_id
+                WHERE d.card_id=? ORDER BY d.rowid DESC
             """, (card_id,))
         )
         for delivery in deliveries:

@@ -106,6 +106,8 @@ From a confirmed memory cited in a conversation, **Compare this reply** opens th
 
 In **Evaluate procedures in Pygmalion**, enter the two procedure references, cases and success criterion. With an Atlas project selected, find a registered file by name for either procedure, a case input or its expected output. Selecting a file fills its address and current revision, which you can also edit manually. The receipt shows how many cases each variant passes and which cases are missing an outcome. **Issues only** shows cases with a failure or a missing result. Each case links to its input, expected output and returned outputs.
 
+**File evaluation in Kafka** files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.
+
 In **Sources**, use **Import original** on a family search result or after pasting its address. You can import the saved text of a Links article, a Kafka document page, meeting minutes stored in Talos or a People profile's description, notes and facts. Kafka imports the page from the result or address and defaults to the first page. The saved source opens with a link back to the original.
 
 On a source with a family origin, **Related across the family** looks up connections to that origin by address. Private source text stays in the archive.

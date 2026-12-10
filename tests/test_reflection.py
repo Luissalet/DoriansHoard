@@ -13,6 +13,7 @@ from selfhoard.card_comparisons import (
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
+from selfhoard.procedure_archive import archive_procedure_evaluation
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
 from selfhoard.store import DomainError
 
@@ -342,6 +343,44 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
                            'cases': payload['cases'], 'success': payload['success']}},
     ]
     assert read_procedure_evaluation(memory, item['id'], receipt['request_id'])['evaluation'] == evaluation
+
+
+def test_archived_evaluation_keeps_the_report_and_source_addresses(memory, monkeypatch):
+    item = card(memory)
+    calls = []
+    run = {'uri': 'hoard://galton/run/fictional', 'revision': 'fictional-r3', 'locator': 'case:1'}
+    document_uri = 'hoard://kafka/document/synthetic-report'
+
+    def call(app, tool, args, **options):
+        calls.append((app, tool, args))
+        if tool == 'doc_add_text':
+            return {'ok': True, 'result': {'documents': [{'id': 'synthetic-report'}]}}
+        return {'ok': True, 'result': {
+            'status': 'done', 'request_id': args['request_id'], 'result': run,
+            'details': {'cases': [{'key': 'synthetic', 'left_pass': True, 'right_pass': False}]},
+        }}
+
+    monkeypatch.setattr(family, 'call', call)
+    def file(name):
+        return {'uri': 'hoard://atlas/file/' + name, 'revision': 'example-r1'}
+
+    request = ProcedureInput(
+        project={'uri': 'hoard://atlas/project/example', 'revision': 'project-r1'},
+        variants={'left': file('procedure-a'), 'right': file('procedure-b')},
+        cases=[{'key': 'synthetic', 'input': file('input'), 'expected': file('expected')}],
+        success=[{'key': 'ready', 'field': '/ready', 'op': 'eq', 'expected': True}],
+    )
+    saved = send_procedures(memory, item['id'], request, 'personal')
+    expected = {'ok': True, 'uri': document_uri}
+    assert archive_procedure_evaluation(memory, item['id'], saved['request_id']) == expected
+    assert archive_procedure_evaluation(memory, item['id'], saved['request_id']) == expected
+    assert [(app, tool) for app, tool, _ in calls] == [('pygmalion', 'evaluate_procedure_pair'), ('kafka', 'doc_add_text')]
+    report = calls[1][2]['text']
+    delivery = read_procedure_evaluation(memory, item['id'], saved['request_id'])
+    assert delivery['archive_uri'] == document_uri
+    assert report.endswith(delivery['ref']['uri'])
+    assert 'hoard://galton/run/fictional#case:1' in report
+    assert '/ready eq true' in report and 'A cumple 1 de 1' in report
 
 
 def test_preview_prioritizes_the_memory_selected_in_the_archive(memory, provider):

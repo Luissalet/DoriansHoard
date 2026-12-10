@@ -24,7 +24,7 @@ type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
 type Delivery = {
   id?: string; operation: string; receipt: Receipt; variants?: Variants; attached?: boolean;
-  configuration?: Configuration; evaluation?: Evaluation;
+  configuration?: Configuration; evaluation?: Evaluation; archive_uri?: string;
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
 type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
@@ -169,10 +169,11 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
             <section>
               <h4>{t("Comparaciones guardadas", "Saved comparisons")}</h4>
               <ul ref={historyRef} className="family-source-results comparison-history">
-                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation }) => (
+                {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation, archive_uri }) => (
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
-                    <ComparisonResult api={api} path={path} operation={operation} receipt={receipt} evaluation={evaluation} sending={sending}
+                    <ComparisonResult api={api} path={path} operation={operation} receipt={receipt}
+                      evaluation={evaluation} archiveUri={archive_uri} sending={sending}
                       retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
                       attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : !historyOnly && (
@@ -504,8 +505,9 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
   );
 }
 
-function ComparisonResult({ api, path, operation, receipt, evaluation, sending, retry }: {
-  api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; sending: boolean; retry: () => void;
+function ComparisonResult({ api, path, operation, receipt, evaluation, archiveUri, sending, retry }: {
+  api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; archiveUri?: string;
+  sending: boolean; retry: () => void;
 }) {
   const t = useText();
   const labels = deliveryLabels[operation];
@@ -533,20 +535,56 @@ function ComparisonResult({ api, path, operation, receipt, evaluation, sending, 
   const reason = receipt.details?.reason;
   const canRead = operation === "compare_style_pair" && (!chosen || typeof reason !== "string")
     && destination.uri.startsWith("hoard://atlas/file/");
+  const receiptPath = path + "/comparisons/" + encodeURIComponent(receipt.request_id);
   return (
     <>
       <h5>{heading}</h5>
       {canRead ? (
-        <StyleJudgment key={destination.revision} api={api} path={path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/judgment"} />
+        <StyleJudgment key={destination.revision} api={api} path={receiptPath + "/judgment"} />
       ) : chosen && <JudgmentSummary chosen={chosen} reason={reason ?? ""} />}
       <OpenComparisonRef api={api} destination={destination} label={openLabel} />
       <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
         {destination.locator && ` · ${destination.locator}`}
       </p>
+      {evaluation && <EvaluationArchive api={api} path={receiptPath + "/archive"} savedUri={archiveUri} />}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
       )}
     </>
+  );
+}
+
+function EvaluationArchive({ api, path, savedUri }: { api: API; path: string; savedUri?: string }) {
+  const t = useText();
+  const [created, setCreated] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const destination = savedUri ?? created;
+
+  async function archive() {
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await api<{ ok: boolean; uri?: string }>(path, {});
+      if (!result.ok || !result.uri) throw Error("not_filed");
+      setCreated(result.uri);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="family-source-actions">
+      {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
+        <button type="button" className="secondary small" disabled={busy} onClick={() => void archive()}>
+          {busy ? t("Archivando evaluación…", "Filing evaluation…") : t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
+        </button>
+      )}
+      {created && <span role="status">{t("Informe archivado.", "Report filed.")}</span>}
+      {error && <span role="alert">{t("No se pudo archivar la evaluación.", "Could not file the evaluation.")}</span>}
+    </div>
   );
 }
 
@@ -633,7 +671,7 @@ function StyleJudgment({ api, path }: { api: API; path: string }) {
   );
 }
 
-export function OpenComparisonRef({ api, destination, label }: { api: API; destination: Ref; label: string }) {
+export function OpenComparisonRef({ api, destination, label }: { api: API; destination: Pick<Ref, "uri" | "locator">; label: string }) {
   const t = useText();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState(false);
