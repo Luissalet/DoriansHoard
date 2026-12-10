@@ -284,7 +284,7 @@ test("puts comparison receipts first and focuses the result after checking it on
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("reuses a saved evaluation as a draft with all cases and criteria", async ({ page }) => {
+test("reuses all cases or a filtered selection from a saved evaluation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {
     id: "synthetic-reusable-card", kind: "memory", title: "Ficha para reutilizar una evaluación",
@@ -311,6 +311,10 @@ test("reuses a saved evaluation as a draft with all cases and criteria", async (
     examples: [{ source: file("sample"), excerpt: card.text }],
     deliveries: [{ operation: "evaluate_procedure_pair", variants, configuration,
       receipt: { status: "done", request_id: "evaluation-fixture", result: { uri: "hoard://galton/run/fictional", revision: "run-r1" } },
+      evaluation: {
+        cases: configuration.cases.map((item) => ({ ...item, left_pass: true, right_pass: item.key === "large" })),
+        left_passes: 2, right_passes: 1, unreported: 0,
+      },
     }],
   } }));
   const submissions: unknown[] = [];
@@ -330,7 +334,23 @@ test("reuses a saved evaluation as a draft with all cases and criteria", async (
     .getByRole("textbox", { name: "Dirección" })).toHaveValue(configuration.cases[1].input.uri);
   expect(submissions).toEqual([]);
   await form.getByRole("button", { name: "Enviar evaluación" }).click();
+  await expect.poll(() => submissions.length).toBe(1);
   expect(submissions).toEqual([{ variants, ...configuration }]);
+
+  const selected = panel.getByRole("checkbox", { name: "Seleccionar caso large" });
+  await selected.check();
+  await panel.getByRole("searchbox", { name: "Buscar casos" }).fill("small");
+  await expect(selected).toHaveCount(0);
+  await panel.getByRole("button", { name: "Preparar casos seleccionados" }).click();
+  await expect(procedureA).toBeFocused();
+  await expect(form.locator(".comparison-case")).toHaveCount(1);
+  await expect(form.locator(".comparison-case")).toContainText("large");
+  expect(submissions).toHaveLength(1);
+  await form.getByRole("button", { name: "Enviar evaluación" }).click();
+  await expect.poll(() => submissions.length).toBe(2);
+  expect(submissions[1]).toEqual({
+    variants, ...configuration, cases: [configuration.cases[1]], draft_id: expect.any(String),
+  });
 });
 
 test("opens both external variants at their saved locators and shows their revisions on a phone", async ({ page }) => {

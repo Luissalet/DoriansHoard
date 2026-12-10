@@ -122,6 +122,8 @@ En **Evaluar procedimientos en Pygmalion**, indica las referencias de los dos pr
 
 **Archivar evaluación en Kafka** guarda un informe con los casos, criterios y resultados y con enlaces a la evaluación original y al recibo exacto. El recibo recuerda el documento guardado para poder abrirlo más tarde.
 
+Selecciona casos en el recibo y pulsa **Preparar casos seleccionados** para abrir un borrador editable con esos casos en su orden original. La selección se mantiene al buscar y al filtrar por incidencias.
+
 **Repetir casos con incidencias** prepara un borrador editable con los casos fallidos o sin resultado, en su orden original. Conserva los procedimientos, el proyecto y los criterios. Al enviar el borrador se crea otra evaluación.
 
 **Copiar dirección del caso** comparte una dirección de familia que abre el recibo y enfoca ese caso. Los informes nuevos también enlazan con cada caso.

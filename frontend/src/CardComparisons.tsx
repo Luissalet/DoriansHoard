@@ -136,13 +136,12 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
     setFocusStyle(true);
   }
 
-  function restore(variants: Variants, configuration: Configuration, outcomes?: CaseResult[]) {
+  function restore(variants: Variants, configuration: Configuration, caseKeys?: ReadonlySet<string>) {
     setProject(configuration.project);
     if (configuration.cases && configuration.success) {
       const draft: ProcedureFormData = { variants, cases: configuration.cases, success: configuration.success };
-      if (outcomes) {
-        const issues = new Set(outcomes.filter(hasEvaluationIssue).map((outcome) => outcome.key));
-        draft.cases = configuration.cases.filter((item) => issues.has(item.key));
+      if (caseKeys) {
+        draft.cases = configuration.cases.filter((item) => caseKeys.has(item.key));
         draft.draft_id = crypto.getRandomValues(new Uint32Array(4)).join("-");
       }
       setRestoredProcedure((current) => ({ version: (current?.version ?? 0) + 1, draft }));
@@ -217,6 +216,8 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt}
                       deliveryId={id} targetCaseKey={targetDelivery?.id === id ? targetCase?.key : undefined}
                       evaluation={evaluation} archiveUri={archive_uri} sending={sending}
+                      prepareCases={evaluation && !historyOnly && variants && configuration?.cases && configuration.success
+                        ? (keys) => restore(variants, configuration, keys) : undefined}
                       retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />
                     {targetDelivery?.id === id && target?.caseKey && !targetCase && (
                       <p role="status">{t("Este caso ya no está disponible.", "This case is no longer available.")}</p>
@@ -259,7 +260,9 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                         </button>
                         {evaluation?.cases.some(hasEvaluationIssue) && configuration.cases && (
                           <button type="button" className="text-button" disabled={sending}
-                            onClick={() => restore(variants, configuration, evaluation.cases)}>
+                            onClick={() => restore(variants, configuration, new Set(
+                              evaluation.cases.filter(hasEvaluationIssue).map(({ key }) => key),
+                            ))}>
                             {t("Repetir casos con incidencias", "Rerun cases with issues")}
                           </button>
                         )}
@@ -610,12 +613,13 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
           draft_id: draft?.draft_id,
         });
       }}>
-        {draft?.draft_id && <p role="status">{t("Borrador de repetición de incidencias.", "Draft for rerunning cases with issues.")}</p>}
+        {draft?.draft_id && <p role="status">{t("Borrador de repetición de casos.", "Draft for rerunning cases.")}</p>}
         <RefFields label={t("Procedimiento A", "Procedure A")} value={left} change={setLeft} locator catalogue={catalogue} />
         <RefFields label={t("Procedimiento B", "Procedure B")} value={right} change={setRight} locator catalogue={catalogue} />
         {cases.map((item, index) => (
           <fieldset className="comparison-case" key={item.key}>
             <legend>{t("Caso", "Case")} {index + 1}</legend>
+            {draft?.draft_id && <span className="muted">{item.key}</span>}
             <RefFields label={t("Entrada", "Input")} value={item.input}
               change={(input) => updateCase(index, { input })} locator catalogue={catalogue} />
             <RefFields label={t("Resultado esperado", "Expected output")} value={item.expected}
@@ -660,10 +664,11 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
   );
 }
 
-function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCaseKey, evaluation, archiveUri, sending, retry }: {
+function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCaseKey,
+  evaluation, archiveUri, sending, retry, prepareCases }: {
   api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; archiveUri?: string;
   deliveryId?: string; targetCaseKey?: string;
-  sending: boolean; retry: () => void;
+  sending: boolean; retry: () => void; prepareCases?: (keys: ReadonlySet<string>) => void;
 }) {
   const t = useText();
   const labels = deliveryLabels[operation];
@@ -722,6 +727,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"} />}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
+          prepareCases={prepareCases} sending={sending}
           filePreviewPath={evaluation ? receiptPath + "/procedure-file-preview" : undefined}
           evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
       )}
@@ -766,13 +772,23 @@ function ComparisonArchive({ api, path, savedUri, styleJudgment }: {
   );
 }
 
-function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, filePreviewPath }: {
+function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, filePreviewPath, prepareCases, sending }: {
   api: API; evaluation?: Evaluation; cases: CaseResult[]; deliveryId?: string;
-  targetCaseKey?: string; filePreviewPath?: string;
+  targetCaseKey?: string; filePreviewPath?: string; prepareCases?: (keys: ReadonlySet<string>) => void; sending: boolean;
 }) {
   const t = useText();
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [caseQuery, setCaseQuery] = useState("");
+  const [selectedCases, setSelectedCases] = useState<Set<string>>(() => new Set());
+
+  function selectCase(key: string, checked: boolean) {
+    setSelectedCases((selected) => {
+      const next = new Set(selected);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
   const needle = searchText(caseQuery.trim());
   const matches = cases.filter((item) => (!issuesOnly || hasEvaluationIssue(item)) && searchText(item.key).includes(needle));
   const matchingCases = new Set(matches);
@@ -799,6 +815,14 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
           {t("Solo incidencias", "Issues only")}
         </button>
       </div>}
+      {prepareCases && selectedCases.size > 0 && (
+        <div className="family-source-actions">
+          <span role="status">{t("Casos seleccionados", "Selected cases")} {selectedCases.size}</span>
+          <button type="button" className="secondary small" disabled={sending} onClick={() => prepareCases(selectedCases)}>
+            {t("Preparar casos seleccionados", "Prepare selected cases")}
+          </button>
+        </div>
+      )}
       {matches.length === 0 && <p role="status">{!cases.length ? t("No hay casos guardados.", "No cases have been saved.")
         : needle ? t("No hay casos que coincidan con la búsqueda.", "No cases match the search.")
           : t("No hay incidencias.", "No issues.")}</p>}
@@ -808,6 +832,12 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
             <p><strong>{item.key}</strong> · A {outcome(item.left_pass)} · B {outcome(item.right_pass)}</p>
             {!matchingCases.has(item) && <p className="muted">{t("Caso abierto por enlace.", "Case opened from a link.")}</p>}
             <div className="family-source-actions">
+              {prepareCases && <label className="evaluation-case-check">
+                <input type="checkbox" checked={selectedCases.has(item.key)} disabled={sending}
+                  aria-label={t("Seleccionar caso", "Select case") + " " + item.key}
+                  onChange={(event) => selectCase(item.key, event.target.checked)} />
+                {t("Seleccionar", "Select")}
+              </label>}
               {item.left_output && <OpenComparisonRef api={api} destination={item.left_output} label={t("Abrir salida A", "Open output A")} />}
               {item.right_output && <OpenComparisonRef api={api} destination={item.right_output} label={t("Abrir salida B", "Open output B")} />}
               {deliveryId && <CopyFamilyAddress kind="comparison" id={deliveryId} locator={"case:" + item.key}

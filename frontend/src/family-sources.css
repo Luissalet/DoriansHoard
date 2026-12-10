@@ -81,6 +81,19 @@
 .card-comparisons .form-two > div {
   min-width: 0;
 }
+.evaluation-case-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 4px;
+}
+
+.evaluation-case-check input {
+  width: 1em;
+  height: 1em;
+  margin: 0;
+}
+
 .evaluation-file-preview {
   max-height: 18rem;
   overflow: auto;

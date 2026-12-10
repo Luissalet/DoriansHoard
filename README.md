@@ -122,6 +122,8 @@ In **Evaluate procedures in Pygmalion**, enter the two procedure references, cas
 
 **File evaluation in Kafka** files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.
 
+Select cases from the receipt, then choose **Prepare selected cases** to open an editable draft with just those cases, in their original order. The selection survives searches and the issues filter.
+
 **Rerun cases with issues** prepares an editable draft with the failed and unreported cases, in their original order. It retains the procedures, project and criteria. Sending the draft creates a new evaluation.
 
 **Copy case address** shares a family address that opens the receipt and focuses the exact case. Newly filed reports also link to each case.

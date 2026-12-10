@@ -70,6 +70,8 @@ Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencia
 
 Desde el recibo, **Archivar evaluación en Kafka** usa `doc_add_text` para guardar el informe en castellano con enlaces al recibo y a la evaluación original. Tras el alta, `read_procedure_evaluation` incluye la dirección del documento en `archive_uri`.
 
+**Preparar casos seleccionados** recupera los casos elegidos en el recibo y prepara un nuevo borrador E38 con el proyecto, los procedimientos y los criterios guardados.
+
 **Repetir casos con incidencias** prepara un borrador con los casos fallidos o sin resultado. El identificador de borrador distingue el nuevo envío en Dorian. El receptor sigue recibiendo el proyecto, los procedimientos, los casos y los criterios en el formato de E38.
 
 `read_procedure_evaluation` devuelve en cada caso la referencia del recibo con el localizador `case:<clave>`. **Copiar dirección del caso** y los informes nuevos permiten abrir el caso exacto desde la familia.
