@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { comparisonResumePath, OpenComparisonRef, type Receipt, type Ref } from "./CardComparisons";
 import { deliveryLabels } from "./comparison-labels";
 import { API, searchText, useText } from "./shared";
@@ -20,14 +20,19 @@ const states: Record<DeliveryStatus, [string, string]> = {
 };
 const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 2 };
 
-export function ComparisonHistory({ api }: { api: API }) {
+export type ComparisonFilters = { query: string; status: string };
+
+export function ComparisonHistory({ api, filters, changeFilters, openReceipt, focusId, onFocusRestored }: {
+  api: API; filters: ComparisonFilters; changeFilters: (next: ComparisonFilters) => void;
+  openReceipt: (id: string) => void; focusId?: string; onFocusRestored: () => void;
+}) {
   const t = useText();
   const [deliveries, setDeliveries] = useState<Delivery[]>();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
   const [reload, setReload] = useState(0);
   const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const { query, status } = filters;
 
   useEffect(() => {
     let active = true;
@@ -39,6 +44,12 @@ export function ComparisonHistory({ api }: { api: API }) {
     );
     return () => { active = false; };
   }, [api, reload]);
+
+  useEffect(() => {
+    if (!focusId || !deliveries) return;
+    (document.getElementById("comparison-list-" + focusId) ?? search.current)?.focus();
+    onFocusRestored();
+  }, [deliveries, focusId, onFocusRestored]);
 
   const needle = searchText(query.trim());
   const matches = (deliveries ?? []).map((item) => ({
@@ -71,10 +82,10 @@ export function ComparisonHistory({ api }: { api: API }) {
         <>
           <div className="family-source-search">
             <label>{t("Buscar por ficha o tipo", "Search by card or type")}
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+              <input ref={search} type="search" value={query} onChange={(event) => changeFilters({ ...filters, query: event.target.value })} />
             </label>
             <label>{t("Estado", "Status")}
-              <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <select value={status} onChange={(event) => changeFilters({ ...filters, status: event.target.value })}>
                 <option value="">{t("Todos los estados", "All statuses")}</option>
                 {Object.entries(states).map(([key, label]) => <option value={key} key={key}>{t(...label)}</option>)}
               </select>
@@ -84,7 +95,7 @@ export function ComparisonHistory({ api }: { api: API }) {
           {matches.length === 0 && <p role="status">{t("No hay comparaciones con estos filtros.", "No comparisons match these filters.")}</p>}
           {matches.length > 0 && (
             <ul className="family-source-results">
-              {matches.map((item) => <ComparisonHistoryRow key={item.id} api={api} item={item} update={updateReceipt} />)}
+              {matches.map((item) => <ComparisonHistoryRow key={item.id} api={api} item={item} update={updateReceipt} openReceipt={openReceipt} />)}
             </ul>
           )}
         </>
@@ -93,8 +104,8 @@ export function ComparisonHistory({ api }: { api: API }) {
   );
 }
 
-function ComparisonHistoryRow({ api, item, update }: {
-  api: API; item: Delivery & { title: string }; update: (item: Delivery, receipt: Receipt) => void;
+function ComparisonHistoryRow({ api, item, update, openReceipt }: {
+  api: API; item: Delivery & { title: string }; update: (item: Delivery, receipt: Receipt) => void; openReceipt: (id: string) => void;
 }) {
   const t = useText();
   const [busy, setBusy] = useState(false);
@@ -118,7 +129,7 @@ function ComparisonHistoryRow({ api, item, update }: {
   }
 
   return (
-    <li>
+    <li id={"comparison-list-" + item.id} tabIndex={-1}>
       <h3>{item.card_title}</h3>
       <p>{item.title} · {t(...states[receipt.status])}</p>
       <div className="family-source-actions">
@@ -129,7 +140,11 @@ function ComparisonHistoryRow({ api, item, update }: {
           </button>
         )}
         {receipt.status === "done" && destination && <OpenComparisonRef api={api} destination={destination} label={t(...resultLabel)} />}
-        <a className="text-button" href={"#/comparison/" + encodeURIComponent(item.id)}>{t("Abrir recibo", "Open receipt")}</a>
+        <a className="text-button" href={"#/comparison/" + encodeURIComponent(item.id)} onClick={(event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          openReceipt(item.id);
+        }}>{t("Abrir recibo", "Open receipt")}</a>
         <a className="text-button" href={"#/card/" + encodeURIComponent(item.card_id)}>{t("Abrir ficha", "Open card")}</a>
       </div>
       {error && <p role="alert">{t("No se pudo actualizar este envío.", "Could not update this delivery.")}</p>}

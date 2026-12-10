@@ -34,8 +34,8 @@ export function comparisonResumePath(cardId: string, requestId: string) {
   return "/reflection/cards/" + encodeURIComponent(cardId) + "/comparisons/" + encodeURIComponent(requestId) + "/resume";
 }
 
-export function CardComparisons({ api, cardId, initialReplyId, target, historyOnly }: {
-  api: API; cardId: string; initialReplyId?: string; target: LinkedItem | null; historyOnly: boolean;
+export function CardComparisons({ api, cardId, initialReplyId, target, historyOnly, backToComparisons }: {
+  api: API; cardId: string; initialReplyId?: string; target: LinkedItem | null; historyOnly: boolean; backToComparisons?: () => void;
 }) {
   const t = useText();
   const path = "/reflection/cards/" + encodeURIComponent(cardId);
@@ -172,6 +172,11 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                 {material.deliveries.map(({ id, operation, receipt, variants, attached, configuration, evaluation, archive_uri }) => (
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
+                    {backToComparisons && target?.id === id && (
+                      <button type="button" className="text-button" onClick={backToComparisons}>
+                        {t("Volver a Comparaciones", "Back to Comparisons")}
+                      </button>
+                    )}
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt}
                       evaluation={evaluation} archiveUri={archive_uri} sending={sending}
                       retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />

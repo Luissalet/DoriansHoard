@@ -99,7 +99,8 @@
 .card-comparisons select {
   max-width: 100%;
 }
-.comparison-history > li:focus {
+.comparison-history > li:focus,
+.comparison-overview .family-source-results > li:focus {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }

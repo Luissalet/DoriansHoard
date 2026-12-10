@@ -46,6 +46,8 @@ El panel de la ficha distingue el juicio recibido, la comparación de estilo y l
 
 **Reflejo → Comparaciones** reúne los recibos de las fichas. `list_comparison_deliveries` devuelve por MCP el listado resumido y el destino del resultado cuando está disponible, con los pendientes y fallidos primero. Cada entrada devuelve una referencia `hoard://dorian/comparison/…` que abre la ficha y enfoca el recibo exacto. Desde el listado se puede consultar el estado de cada envío y abrir el resultado. La misma dirección del recibo se puede copiar desde la ficha.
 
+Al entrar en el recibo desde el listado, **Volver a Comparaciones** recupera la consulta, el filtro de estado y la fila de partida.
+
 Desde un recuerdo confirmado citado en la conversación, **Comparar esta respuesta** abre la ficha con ese turno como variante A. El envío posterior usa el mismo contrato `compare_style_pair`.
 
 Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencias y argumentos al formulario para reutilizarlos como borrador.

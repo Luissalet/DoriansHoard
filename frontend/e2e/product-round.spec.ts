@@ -87,20 +87,27 @@ test("shares related family items and saved links between a reflection card and 
   expect((await page.request.delete("/api/sources/" + source.id, { headers: owner })).ok()).toBe(true);
 });
 
-test("finds pending and completed comparisons across cards on a phone", async ({ page }) => {
+test("finds comparisons across cards and returns to the filtered result on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const left = { id: "synthetic-pending-card", title: "Lámpara de prueba", kind: "memory", state: "confirmed",
     attribution: "attributed", text: "Una lámpara ficticia." };
   const right = { ...left, id: "synthetic-completed-card", title: "Faro de prueba" };
+  const completedId = right.id + ".finished";
+  const completed = { status: "done", request_id: "finished-evaluation",
+    result: { uri: "hoard://galton/run/fictional", revision: "synthetic-r1" } };
   await page.route("**/api/reflection", (route) => route.fulfill({ json: {
     revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [left, right], conversations: [],
   } }));
   await page.route("**/api/reflection/comparisons", (route) => route.fulfill({ json: { deliveries: [
     { id: "pending-style", card_id: left.id, card_title: left.title, operation: "compare_style_pair",
       receipt: { status: "pending" } },
-    { id: "finished-evaluation", card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair",
-      receipt: { status: "done" } },
+    { id: completedId, card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair", receipt: completed },
   ] } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: { uri: "hoard://dorian/card/" + right.id }, replies: [],
+    examples: [{ source: { uri: "hoard://dorian/source/example", revision: "synthetic-r1" }, excerpt: right.text }],
+    deliveries: [{ id: completedId, operation: "evaluate_procedure_pair", receipt: completed }],
+  } }));
   await page.goto("/");
   await page.getByRole("navigation", { name: "Secciones del reflejo" })
     .getByRole("button", { name: "Comparaciones", exact: true }).click();
@@ -109,10 +116,18 @@ test("finds pending and completed comparisons across cards on a phone", async ({
   const query = overview.getByRole("searchbox", { name: "Buscar por ficha o tipo" });
   await query.fill("lampara");
   await expect(overview.getByRole("heading")).toHaveText([left.title]);
-  await overview.getByRole("combobox", { name: "Estado" }).selectOption("done");
+  const status = overview.getByRole("combobox", { name: "Estado" });
+  await status.selectOption("done");
   await expect(overview.getByRole("status")).toHaveText("No hay comparaciones con estos filtros.");
-  await query.clear();
+  await query.fill("faro");
   await expect(overview.getByRole("heading")).toHaveText([right.title]);
+  await overview.getByRole("link", { name: "Abrir recibo" }).click();
+  const receipt = page.locator('[data-request-id="finished-evaluation"]');
+  await expect(receipt).toBeFocused();
+  await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
+  await expect(query).toHaveValue("faro");
+  await expect(status).toHaveValue("done");
+  await expect(overview.getByRole("listitem")).toBeFocused();
   await overview.getByRole("link", { name: "Abrir ficha" }).click();
   await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
 });

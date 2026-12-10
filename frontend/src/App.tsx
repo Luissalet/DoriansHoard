@@ -919,6 +919,7 @@ function Workspace({
                   target={linked}
                   clearTarget={() => setLinked(null)}
                   openReflectionCard={openReflectionCard}
+                  openComparisonReceipt={(id) => setLinked({ kind: "comparison", id, local: true })}
                   openSavedSource={(id) => {
                     navigate("sources");
                     openSource(id);

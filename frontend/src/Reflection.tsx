@@ -1,7 +1,7 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FileFamilyItem, RelatedSources } from "./FamilySources";
 import { CardComparisons } from "./CardComparisons";
-import { ComparisonHistory } from "./ComparisonHistory";
+import { ComparisonHistory, type ComparisonFilters } from "./ComparisonHistory";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -98,6 +98,7 @@ type Props = {
   api: API;
   openSavedSource: (id: string) => void;
   openReflectionCard: (id: string, fromTurnId: string, compareFromTurn?: boolean) => void;
+  openComparisonReceipt: (id: string) => void;
   busy: boolean;
   act: (fn: () => Promise<void>) => Promise<void>;
   refreshArchive: () => Promise<unknown>;
@@ -106,7 +107,7 @@ type Props = {
 };
 
 export function Reflection({
-  api, busy, act, refreshArchive, target, clearTarget, openSavedSource, openReflectionCard,
+  api, busy, act, refreshArchive, target, clearTarget, openSavedSource, openReflectionCard, openComparisonReceipt,
 }: Props) {
   const t = useText(),
     lang = useContext(Locale);
@@ -187,6 +188,10 @@ export function Reflection({
   const targetSection = target?.kind === "card" || comparisonTarget ? "memories"
     : dialogueTarget ? "conversation" : target ? "portrait" : null;
   const targetCard = cardId ? data?.cards.find((card) => card.id === cardId) : undefined;
+  const [comparisonFilters, setComparisonFilters] = useState<ComparisonFilters>({ query: "", status: "" });
+  const [comparisonOrigin, setComparisonOrigin] = useState<string>();
+  const [focusComparisonId, setFocusComparisonId] = useState<string>();
+  const canReturnToComparisons = comparisonTarget?.local && comparisonTarget.id === comparisonOrigin;
   const confirmedCards = useMemo(() => new Set(data?.cards.filter((card) => card.state === "confirmed").map((card) => card.id)), [data?.cards]);
   const targetConversation = dialogueTarget && data?.profile.consent
     ? data.conversations.find((conversation) => target.kind === "turn"
@@ -777,6 +782,10 @@ export function Reflection({
               returnTurnId={targetCard ? target?.fromTurnId : undefined}
               comparisonTurnId={targetCard && target?.compareFromTurn ? target.fromTurnId : undefined}
               comparisonTarget={comparisonTarget}
+              backToComparisons={canReturnToComparisons ? () => {
+                setFocusComparisonId(comparisonOrigin);
+                changeSection("comparisons");
+              } : undefined}
               clearTarget={clearTarget}
               api={api}
               busy={busy}
@@ -790,7 +799,9 @@ export function Reflection({
           {section === "model" && (
             <ModelSettings api={api} busy={busy} act={act} changed={reload} />
           )}
-          {section === "comparisons" && <ComparisonHistory api={api} />}
+          {section === "comparisons" && <ComparisonHistory api={api} filters={comparisonFilters}
+            changeFilters={setComparisonFilters} focusId={focusComparisonId} onFocusRestored={() => setFocusComparisonId(undefined)}
+            openReceipt={(id) => { setComparisonOrigin(id); openComparisonReceipt(id); }} />}
         </>
       )}
     </div>
@@ -942,6 +953,7 @@ function Memories({
   returnTurnId,
   comparisonTurnId,
   comparisonTarget,
+  backToComparisons,
   clearTarget,
   api,
   busy,
@@ -954,6 +966,7 @@ function Memories({
   returnTurnId?: string;
   comparisonTurnId?: string;
   comparisonTarget: LinkedItem | null;
+  backToComparisons?: () => void;
   clearTarget: () => void;
   api: API;
   busy: boolean;
@@ -1445,7 +1458,8 @@ function Memories({
             )}
             {(c.state === "confirmed" || (c.id === targetCardId && comparisonTarget)) && (
               <CardComparisons api={api} cardId={c.id} initialReplyId={c.id === targetCardId ? comparisonTurnId : undefined}
-                target={c.id === targetCardId ? comparisonTarget : null} historyOnly={c.state !== "confirmed"} />
+                target={c.id === targetCardId ? comparisonTarget : null} historyOnly={c.state !== "confirmed"}
+                backToComparisons={c.id === targetCardId ? backToComparisons : undefined} />
             )}
             {!!c.supporting_claims?.length && (
               <a className="text-button" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>
