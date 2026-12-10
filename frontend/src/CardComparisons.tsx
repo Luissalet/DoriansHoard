@@ -15,13 +15,14 @@ type Evaluation = { cases: CaseResult[]; left_passes: number; right_passes: numb
 const hasEvaluationIssue = (item: CaseResult) => item.left_pass !== true || item.right_pass !== true;
 const caseElementId = (deliveryId: string, caseKey: string) => "comparison-case-" + deliveryId + "-" + encodeURIComponent(caseKey);
 type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
+type StyleExample = { source: Ref; excerpt: string };
 export type Receipt = {
   request_id: string;
   status: "done" | "pending" | "failed";
   result?: Ref;
   retryable?: boolean;
   case_counts?: { cases: number; issues: number };
-  details?: Partial<Judgment> & { comparison?: { file: Ref }; cases?: CaseResult[] };
+  details?: Partial<Judgment> & { comparison?: { file: Ref }; cases?: CaseResult[]; examples?: StyleExample[] };
 };
 type Variants = { left: Ref; right: Ref };
 type Configuration = { project: Ref; prompt?: string; cases?: ProcedureCase[]; success?: ProcedureCheck[] };
@@ -30,7 +31,7 @@ type Delivery = {
   configuration?: Configuration; evaluation?: Evaluation; archive_uri?: string;
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
-type Material = { card: Ref; examples: { source: Ref; excerpt: string }[]; replies: Reply[]; deliveries: Delivery[] };
+type Material = { card: Ref; examples: StyleExample[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
 
 export function comparisonResumePath(cardId: string, requestId: string) {
@@ -204,7 +205,8 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                         }>{t("Adjuntar juicio a la ficha", "Attach judgment to card")}</button>
                       )
                     )}
-                    {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants} />}
+                    {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants}
+                      ownerReview={operation === "review_style_pair"} />}
                     {!historyOnly && variants && configuration && (
                       <div className="family-source-actions">
                         <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>
@@ -242,6 +244,11 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                 <ReplyPicker label={t("Respuesta B", "Reply B")} replies={material.replies}
                   pickerRef={rightPicker} selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
               </div>
+            )}
+            {left && right && (
+              <OwnerStyleReview key={left.id + "/" + right.id} sending={sending} save={(judgment) => deliver(path + "/style-review", {
+                ...judgment, left_id: left.id, right_id: right.id, prompt: prompt.trim() || left.question,
+              })} />
             )}
             <ProjectPicker api={api} path={path} value={project} change={setProject} />
             {left && right && (
@@ -340,7 +347,9 @@ function ProjectPicker({ api, path, value, change }: {
   );
 }
 
-function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: string; variants: Variants }) {
+function ComparisonInputs({ api, requestId, variants, ownerReview }: {
+  api: API; requestId: string; variants: Variants; ownerReview: boolean;
+}) {
   const t = useText();
   const entries = [
     { label: t("Variante A", "Variant A"), openLabel: t("Abrir variante A", "Open variant A"), ref: variants.left },
@@ -361,7 +370,8 @@ function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: s
     <details onToggle={(event) => {
       if (event.currentTarget.open && !loading && entries.some(({ local }) => local)) void load();
     }}>
-      <summary>{t("Ver variantes enviadas", "View sent variants")}</summary>
+      <summary>{ownerReview ? t("Ver respuestas comparadas", "View compared replies")
+        : t("Ver variantes enviadas", "View sent variants")}</summary>
       <div className="form-two comparison-variants">
         {entries.map(({ label, openLabel, ref, local }, index) => {
           const result = results[index];
@@ -387,6 +397,37 @@ function ComparisonInputs({ api, requestId, variants }: { api: API; requestId: s
           );
         })}
       </div>
+    </details>
+  );
+}
+
+function OwnerStyleReview({ sending, save }: { sending: boolean; save: (judgment: Judgment) => Promise<void> }) {
+  const t = useText();
+  const [chosen, setChosen] = useState<Judgment["chosen"] | "">("");
+  const [reason, setReason] = useState("");
+
+  return (
+    <details className="family-sources">
+      <summary>{t("Anotar mi juicio", "Record my judgment")}</summary>
+      <form className="family-source-search" onSubmit={(event) => {
+        event.preventDefault();
+        if (chosen) void save({ chosen, reason });
+      }}>
+        <label>{t("Elección", "Choice")}
+          <select required value={chosen} onChange={(event) => setChosen(event.target.value as Judgment["chosen"] | "")}>
+            <option value="">{t("Elige una opción", "Choose an option")}</option>
+            <option value="left">{t("Respuesta A", "Reply A")}</option>
+            <option value="right">{t("Respuesta B", "Reply B")}</option>
+            <option value="tie">{t("Empate", "Tie")}</option>
+          </select>
+        </label>
+        <label>{t("Motivo", "Reason")}
+          <textarea value={reason} onChange={(event) => setReason(event.target.value)} />
+        </label>
+        <button type="submit" className="secondary small" disabled={sending}>
+          {t("Guardar juicio", "Save judgment")}
+        </button>
+      </form>
     </details>
   );
 }
@@ -569,6 +610,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
   const reason = receipt.details?.reason;
   const canRead = operation === "compare_style_pair" && (!chosen || typeof reason !== "string")
     && destination.uri.startsWith("hoard://atlas/file/");
+  const ownerReview = operation === "review_style_pair";
   const receiptPath = path + "/comparisons/" + encodeURIComponent(receipt.request_id);
   return (
     <>
@@ -576,10 +618,19 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       {canRead ? (
         <StyleJudgment key={destination.revision} api={api} path={receiptPath + "/judgment"} />
       ) : chosen && <JudgmentSummary chosen={chosen} reason={reason ?? ""} />}
-      <OpenComparisonRef api={api} destination={destination} label={openLabel} />
-      <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
-        {destination.locator && ` · ${destination.locator}`}
-      </p>
+      {ownerReview ? (
+        <details>
+          <summary>{t("Ejemplos guardados con el juicio", "Examples saved with the judgment")}</summary>
+          {receipt.details?.examples?.map((example, index) => <blockquote key={index}>{example.excerpt}</blockquote>)}
+        </details>
+      ) : (
+        <>
+          <OpenComparisonRef api={api} destination={destination} label={openLabel} />
+          <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
+            {destination.locator && ` · ${destination.locator}`}
+          </p>
+        </>
+      )}
       {evaluation && <EvaluationArchive api={api} path={receiptPath + "/archive"} savedUri={archiveUri} />}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}

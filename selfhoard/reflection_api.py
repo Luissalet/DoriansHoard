@@ -7,10 +7,10 @@ from .providers import ProviderInput
 from .procedure_archive import archive_procedure_evaluation
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
-    AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, ProcedureInput, StyleInput,
+    AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, StyleInput,
     attach, attach_style_result, comparison_file, comparison_files, comparison_projects, delivery_get,
     list_comparison_deliveries, material, procedure_case_counts,
-    read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
+    read_comparison_input, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
 )
 
 
@@ -90,6 +90,10 @@ def install(app, store, space_of, providers, vaults):
     @app.post('/api/reflection/cards/{card_id}/style-comparison')
     def send_style_comparison(card_id: str, data: StyleInput, request: Request):
         return send_style(store(request), card_id, data, space_of(request))
+
+    @app.post('/api/reflection/cards/{card_id}/style-review')
+    def save_style_review(card_id: str, data: OwnerStyleInput, request: Request):
+        return save_owner_style_review(store(request), card_id, data)
 
     @app.post('/api/reflection/cards/{card_id}/procedure-comparison')
     def send_procedure_comparison(card_id: str, data: ProcedureInput, request: Request):

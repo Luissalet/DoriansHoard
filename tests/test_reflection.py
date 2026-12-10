@@ -7,9 +7,9 @@ from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
-    AttachRequest, ComparisonInputQuery, ProcedureInput, Ref, StyleInput, attach, attach_style_result, comparison_projects,
-    family, list_comparison_deliveries, material, read_comparison_input, read_procedure_evaluation, read_style_judgment,
-    resume, send_procedures, send_style,
+    AttachRequest, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, Ref, StyleInput, attach, attach_style_result,
+    comparison_projects, family, list_comparison_deliveries, material, read_comparison_input, read_owner_style_review,
+    read_procedure_evaluation, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
@@ -166,6 +166,32 @@ def test_style_comparison_preserves_order_and_recovers_the_pending_receipt(memor
     assert receipt['result'] == artifact
     assert send_style(memory, item['id'], data, 'personal') == receipt
     assert calls[1:] == [('hyde', 'family_delivery_get', {'request_id': pending['request_id']})]
+
+
+def test_owner_style_review_stays_on_its_card_with_ordered_sources(memory, provider):
+    item = card(memory)
+    sibling = card(memory, source_id=item['source_id'])
+    first = complete(memory, preview(memory, provider[1], preferred_card_id=item['id']))
+    second = complete(memory, preview(memory, provider[1], preferred_card_id=sibling['id']))
+    data = OwnerStyleInput(
+        chosen='right', reason='The fictional second reply is closer.', left_id=first['id'], right_id=second['id'],
+    )
+    saved = save_owner_style_review(memory, item['id'], data)
+    assert save_owner_style_review(memory, item['id'], data) == saved
+    details = saved['details']
+    assert details['chosen'] == 'right' and details['reason'] == data.reason and details['attribution'] == 'owner'
+    assert [ref['uri'] for ref in details['variants'].values()] == [
+        'hoard://dorian/turn/' + first['id'], 'hoard://dorian/turn/' + second['id'],
+    ]
+    assert details['examples'][0]['excerpt'] == item['text']
+    review = read_owner_style_review(memory, item['id'], saved['request_id'])
+    assert review['receipt'] == saved
+    assert read_comparison_input(memory, ComparisonInputQuery(
+        request_id=saved['request_id'], ref=details['variants']['right'],
+    ))['ref'] == details['variants']['right']
+    assert list_comparison_deliveries(memory)['deliveries'][0]['ref'] == review['ref']
+    assert len(material(memory, item['id'])['deliveries']) == 1
+    assert material(memory, sibling['id'])['deliveries'] == []
 
 
 def test_attach_returned_style_judgment_once_to_the_originating_card(memory, provider, monkeypatch):

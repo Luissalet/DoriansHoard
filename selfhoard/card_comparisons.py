@@ -77,6 +77,12 @@ class StyleInput(StrictModel):
     prompt: str
 
 
+class OwnerStyleInput(Judgment):
+    left_id: str
+    right_id: str
+    prompt: str = ''
+
+
 class Pair(StrictModel):
     left: Ref
     right: Ref
@@ -240,6 +246,8 @@ def list_comparison_deliveries(archive):
         destination = receipt.get('result')
         if row['operation'] == 'attach_style_comparison':
             destination = receipt['details']['comparison']['file']
+        elif row['operation'] == 'review_style_pair':
+            destination = None
         item = {
             'id': delivery_id,
             'ref': reference('comparison', delivery_id, revision(receipt)),
@@ -255,20 +263,31 @@ def list_comparison_deliveries(archive):
     return {'deliveries': deliveries}
 
 
+def stored_delivery(row, card_id):
+    receipt = json.loads(row['receipt'])
+    result = {
+        'id': comparison_id(card_id, row['operation'], row['origin'], row['request_id']),
+        'operation': row['operation'],
+        'receipt': receipt,
+    }
+    if row['operation'] == 'review_style_pair':
+        result['variants'] = receipt['details']['variants']
+    return result
+
+
 def material(archive, card_id):
     with archive.connect() as db:
         row = card_row(db, card_id)
         deliveries = [
-            {
-                'id': comparison_id(card_id, entry['operation'], entry['origin'], entry['request_id']),
-                'operation': entry['operation'],
-                'receipt': json.loads(entry['receipt']),
-            }
+            stored_delivery(entry, card_id)
             for entry in db.execute("""
                 SELECT operation, origin, request_id, receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC
             """, (card_id,))
         ]
-        attached = [entry['receipt']['details']['comparison']['file'] for entry in deliveries]
+        attached = [
+            entry['receipt']['details']['comparison']['file']
+            for entry in deliveries if entry['operation'] == 'attach_style_comparison'
+        ]
         deliveries.extend(
             outgoing_delivery(entry)
             for entry in db.execute("""
@@ -316,14 +335,26 @@ def sent_references(envelope):
     return refs
 
 
+def comparison_references(db, request_id):
+    row = db.execute('SELECT envelope FROM outgoing_comparisons WHERE request_id=?', (request_id,)).fetchone()
+    if row:
+        return sent_references(json.loads(row['envelope']))
+    row = db.execute("""
+        SELECT receipt FROM card_comparisons WHERE request_id=? AND operation='review_style_pair'
+    """, (request_id,)).fetchone()
+    if not row:
+        return []
+    receipt = json.loads(row['receipt'])
+    return sent_references({'origin': receipt['result'], 'payload': receipt['details']})
+
+
 def read_comparison_input(archive, data):
     ref = data.ref.model_dump(exclude_none=True)
     address = fam_open.parse(data.ref.uri)
     if not address or address['app'] != 'dorian':
         raise DomainError('not_found', 404)
     with archive.connect() as db:
-        row = db.execute('SELECT envelope FROM outgoing_comparisons WHERE request_id=?', (data.request_id,)).fetchone()
-        if not row or ref not in sent_references(json.loads(row['envelope'])):
+        if ref not in comparison_references(db, data.request_id):
             raise DomainError('not_found', 404)
         kind, object_id = address['kind'], address['id']
         if kind == 'source':
@@ -362,7 +393,9 @@ def comparison_projects(archive, card_id, sphere):
         ]
         used.extend(
             json.loads(row['receipt'])['details']['project']
-            for row in db.execute('SELECT receipt FROM card_comparisons WHERE card_id=? ORDER BY rowid DESC', (card_id,))
+            for row in db.execute("""
+                SELECT receipt FROM card_comparisons WHERE card_id=? AND operation='attach_style_comparison' ORDER BY rowid DESC
+            """, (card_id,))
         )
     saved = {}
     for project in used:
@@ -598,17 +631,49 @@ def delivery_get(archive, request_id):
     return json.loads(row['receipt']) if row else {'status': 'missing', 'request_id': request_id}
 
 
-def send_style(archive, card_id, data, sphere):
-    prepared = material(archive, card_id)
+def style_payload(prepared, data):
     replies = {item['id']: item['ref'] for item in prepared['replies']}
     if data.left_id == data.right_id or not {data.left_id, data.right_id} <= replies.keys():
         raise DomainError('comparison_replies_missing', 422)
-    payload = {
+    return {
         'prompt': data.prompt,
         'examples': prepared['examples'],
         'variants': {'left': replies[data.left_id], 'right': replies[data.right_id]},
     }
-    return send(archive, card_id, prepared['card'], data.project, sphere, 'compare_style_pair', payload)
+
+
+def save_owner_style_review(archive, card_id, data):
+    prepared = material(archive, card_id)
+    operation = 'review_style_pair'
+    origin = prepared['card']
+    details = {
+        **style_payload(prepared, data),
+        'chosen': data.chosen, 'reason': data.reason, 'attribution': 'owner',
+    }
+    request_id = revision([operation, origin, details])
+    receipt = {'status': 'done', 'request_id': request_id, 'result': origin, 'details': details}
+    with archive.connect() as db:
+        save_delivery(db, card_id, operation, origin['uri'], request_id, request_id, receipt)
+    return receipt
+
+
+def read_owner_style_review(archive, card_id, request_id):
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT d.*, json_extract(c.payload, '$.title') AS title
+            FROM card_comparisons d JOIN cards c ON c.id=d.card_id
+            WHERE d.card_id=? AND d.request_id=? AND d.operation='review_style_pair'
+        """, (card_id, request_id)).fetchone()
+    if not row:
+        raise DomainError('not_found', 404)
+    delivery = stored_delivery(row, card_id)
+    ref = reference('comparison', delivery['id'], revision(delivery['receipt']))
+    return {**delivery, 'card_title': row['title'], 'ref': ref}
+
+
+def send_style(archive, card_id, data, sphere):
+    prepared = material(archive, card_id)
+    return send(archive, card_id, prepared['card'], data.project, sphere, 'compare_style_pair', style_payload(prepared, data))
 
 
 def send_procedures(archive, card_id, data, sphere):
