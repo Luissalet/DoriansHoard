@@ -3,6 +3,7 @@ import { API, searchText, useText } from "./shared";
 import { CopyFamilyAddress, openFamilyItem, useFamilyArrival } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
 import { EvaluationProgress } from "./EvaluationProgress";
+import { EvaluationFilePreview } from "./EvaluationFilePreview";
 import { deliveryLabels } from "./comparison-labels";
 import { comparisonHref, LinkedItem } from "./open-uri";
 
@@ -721,6 +722,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"} />}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
+          filePreviewPath={evaluation ? receiptPath + "/procedure-file-preview" : undefined}
           evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
       )}
     </>
@@ -764,8 +766,9 @@ function ComparisonArchive({ api, path, savedUri, styleJudgment }: {
   );
 }
 
-function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey }: {
-  api: API; evaluation?: Evaluation; cases: CaseResult[]; deliveryId?: string; targetCaseKey?: string;
+function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, filePreviewPath }: {
+  api: API; evaluation?: Evaluation; cases: CaseResult[]; deliveryId?: string;
+  targetCaseKey?: string; filePreviewPath?: string;
 }) {
   const t = useText();
   const [issuesOnly, setIssuesOnly] = useState(false);
@@ -799,6 +802,7 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey }
               {deliveryId && <CopyFamilyAddress kind="comparison" id={deliveryId} locator={"case:" + item.key}
                 label={t("Copiar dirección del caso", "Copy case address")} />}
             </div>
+            {filePreviewPath && <EvaluationFilePreview api={api} path={filePreviewPath} caseKey={item.key} files={item} />}
             {item.input && item.expected && <details>
               <summary>{t("Datos del caso", "Case references")}</summary>
               <div className="family-source-actions">

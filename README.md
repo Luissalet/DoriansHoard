@@ -116,6 +116,8 @@ From a confirmed memory cited in a conversation, **Compare this reply** opens th
 
 In **Evaluate procedures in Pygmalion**, enter the two procedure references, cases and success criterion. With an Atlas project selected, find a registered file by name for either procedure, a case input or its expected output. Selecting a file fills its address and current revision, which you can also edit manually. The receipt shows how many cases each variant passes and which cases are missing an outcome. **Issues only** shows cases with a failure or a missing result. Each case links to its input, expected output and returned outputs.
 
+**Preview case files** reads the saved revision of a case input, expected output or result registered in Atlas. Partial previews are marked, and the original file links remain available.
+
 **Compare with an earlier evaluation** shows changes for cases that used the same project, procedures, criteria, inputs and expected results. Each comparison links to the exact earlier and current cases.
 
 **File evaluation in Kafka** files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.

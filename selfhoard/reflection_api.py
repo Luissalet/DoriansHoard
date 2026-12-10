@@ -5,7 +5,7 @@ from .models import StrictModel
 from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, SendInput
 from .providers import ProviderInput
 from .procedure_archive import archive_procedure_evaluation
-from .procedure_results import read_procedure_progress
+from .procedure_results import EvaluationFileRole, read_evaluation_file_preview, read_procedure_progress
 from .style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
@@ -123,6 +123,11 @@ def install(app, store, space_of, providers, vaults):
     @app.get('/api/reflection/cards/{card_id}/comparisons/{request_id}/style-contrast')
     def style_contrast(card_id: str, request_id: str, request: Request, external_request_id: str | None = None):
         return read_style_contrast(store(request), card_id, request_id, external_request_id)
+
+    @app.get('/api/reflection/cards/{card_id}/comparisons/{request_id}/procedure-file-preview')
+    def procedure_file_preview(card_id: str, request_id: str, request: Request,
+                               case_key: str, file_role: EvaluationFileRole):
+        return read_evaluation_file_preview(store(request), card_id, request_id, case_key, file_role)
 
     @app.get('/api/reflection/cards/{card_id}/comparisons/{request_id}/procedure-progress')
     def procedure_progress(card_id: str, request_id: str, request: Request, previous_request_id: str | None = None):

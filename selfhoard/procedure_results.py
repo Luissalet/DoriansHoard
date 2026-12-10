@@ -1,11 +1,46 @@
 """Review the stored results of procedure evaluations on a card."""
 
+from typing import Literal
+
 from .card_comparisons import CardDeliveryQuery, canonical, outgoing_delivery, read_procedure_evaluation, reference, revision
+from .hoard_link import fam_open, family
 from .store import DomainError
 
 
 class ProcedureProgressQuery(CardDeliveryQuery):
     previous_request_id: str | None = None
+
+
+EvaluationFileRole = Literal['input', 'expected', 'left_output', 'right_output']
+
+
+class EvaluationFileQuery(CardDeliveryQuery):
+    case_key: str
+    file_role: EvaluationFileRole
+
+
+def read_evaluation_file_preview(archive, card_id, request_id, case_key, file_role):
+    delivery = read_procedure_evaluation(archive, card_id, request_id)
+    cases = delivery.get('evaluation', {}).get('cases', [])
+    ref = next((case.get(file_role) for case in cases if case['key'] == case_key), None)
+    if not ref:
+        raise DomainError('not_found', 404)
+    address = fam_open.parse(ref['uri'])
+    if not address or (address['app'], address['kind']) != ('atlas', 'file'):
+        return {'state': 'unavailable', 'ref': ref}
+
+    answer = family.call('atlas', 'atlas_file_preview', {
+        'file_id': address['id'], 'revision': ref['revision'],
+    }, timeout=8)
+    result = answer.get('result')
+    if not answer.get('ok') or not isinstance(result, dict):
+        raise DomainError('evaluation_preview_unavailable', 502)
+    if result.get('state') not in ('ready', 'partial') or not isinstance(result.get('text'), str):
+        return {'state': 'unavailable', 'ref': ref}
+    return {
+        'state': 'ready', 'ref': ref, 'text': result['text'],
+        'truncated': result.get('state') == 'partial' or bool(result.get('truncated')),
+    }
 
 
 def case_identity(case):

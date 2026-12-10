@@ -110,6 +110,13 @@ def make_server(url: str, token: str):
         return await call('read_procedure_evaluation', {'card_id': card_id, 'request_id': request_id})
 
     @server.tool(annotations=read)
+    async def read_evaluation_file_preview(card_id: str, request_id: str, case_key: str, file_role: str) -> dict:
+        """Read a saved case file in Atlas. Roles are input, expected, left_output and right_output."""
+        return await call('read_evaluation_file_preview', {
+            'card_id': card_id, 'request_id': request_id, 'case_key': case_key, 'file_role': file_role,
+        })
+
+    @server.tool(annotations=read)
     async def read_procedure_progress(card_id: str, request_id: str, previous_request_id: str | None = None) -> dict:
         """Compare evaluation outcomes on cases with identical inputs and expected results."""
         return await call('read_procedure_progress', {

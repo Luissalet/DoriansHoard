@@ -64,6 +64,8 @@ Desde el recibo de un envío, **Reutilizar configuración** lleva sus referencia
 
 **Evaluar procedimientos en Pygmalion** envía `evaluate_procedure_pair` con dos procedimientos, los casos y el criterio de éxito. La ficha conserva la referencia confirmada de Galton y permite abrir las entradas y salidas de cada caso. `read_procedure_evaluation(card_id, request_id)` devuelve por MCP los criterios, los casos en el orden de envío y sus resultados. El resumen distingue los casos sin resultado de los fallos. Para preparar referencias de fichero, el formulario consulta `atlas_files_search` en el proyecto elegido y usa `atlas_file_resolve` al seleccionar. Un agente puede consultar ambas herramientas en Atlas a través del Hub.
 
+**Vista previa de archivos del caso** pide a Atlas la revisión guardada de una de sus referencias. `read_evaluation_file_preview(card_id, request_id, case_key, file_role)` ofrece la misma lectura por MCP. Los roles son `input`, `expected`, `left_output` y `right_output`.
+
 **Comparar con una evaluación anterior** coteja el resultado de A y B para los casos equivalentes. `read_procedure_progress(card_id, request_id, previous_request_id?)` devuelve los recibos anteriores compatibles y los resultados de cada caso comparable con sus referencias exactas.
 
 Desde el recibo, **Archivar evaluación en Kafka** usa `doc_add_text` para guardar el informe en castellano con enlaces al recibo y a la evaluación original. Tras el alta, `read_procedure_evaluation` incluye la dirección del documento en `archive_uri`.

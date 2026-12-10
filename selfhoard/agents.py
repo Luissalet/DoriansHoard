@@ -13,7 +13,7 @@ from pydantic import Field, ValidationError, field_validator
 from .models import StrictModel
 from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
-from .procedure_results import ProcedureProgressQuery, read_procedure_progress
+from .procedure_results import EvaluationFileQuery, ProcedureProgressQuery, read_evaluation_file_preview, read_procedure_progress
 from .card_comparisons import (
     AttachRequest, CardDeliveryQuery, ComparisonInputQuery, DeliveryQuery,
     attach, delivery_get, list_comparison_deliveries, read_attached_style_pair, read_comparison_input, read_owner_style_review,
@@ -84,6 +84,7 @@ TOOLS = {
     'read_style_contrast': ('evidence.read', StyleContrastQuery),
     'read_procedure_evaluation': ('evidence.read', CardDeliveryQuery),
     'read_procedure_progress': ('evidence.read', ProcedureProgressQuery),
+    'read_evaluation_file_preview': ('evidence.read', EvaluationFileQuery),
     'list_comparison_deliveries': ('evidence.read', StrictModel),
     'get_changes': ('context.read', RevisionInput),
     'submit_update': ('updates.write', UpdateInput),
@@ -254,6 +255,8 @@ class AgentHub(Store):
             return read_style_contrast(store, data.card_id, data.request_id, data.external_request_id)
         if action == 'read_owner_style_review':
             return read_owner_style_review(store, data.card_id, data.request_id)
+        if action == 'read_evaluation_file_preview':
+            return read_evaluation_file_preview(store, data.card_id, data.request_id, data.case_key, data.file_role)
         if action == 'read_procedure_progress':
             return read_procedure_progress(store, data.card_id, data.request_id, data.previous_request_id)
         if action == 'read_procedure_evaluation':

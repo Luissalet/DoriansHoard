@@ -14,7 +14,7 @@ from selfhoard.card_comparisons import (
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
 from selfhoard.procedure_archive import archive_procedure_evaluation
-from selfhoard.procedure_results import read_procedure_progress
+from selfhoard.procedure_results import read_evaluation_file_preview, read_procedure_progress
 from selfhoard.style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
 from selfhoard.store import DomainError
@@ -473,6 +473,41 @@ def test_comparison_catalogue_resolves_the_selected_file_revision(tmp_path, monk
         assert search.json() == {'files': [{'uri': uri, 'title': 'Fictional procedure'}], 'next_offset': 1}
         selected = client.post('/api/reflection/comparison-file', json={'uri': uri})
         assert selected.json() == {'uri': uri, 'revision': 'current-revision'}
+
+
+def test_evaluation_file_preview_asks_atlas_for_the_saved_revision(memory, monkeypatch):
+    item = card(memory)
+    input_ref = {'uri': 'hoard://atlas/file/fictional-input', 'revision': 'fictional-r1', 'locator': 'section:intro'}
+    expected = {'uri': 'hoard://atlas/file/fictional-expected', 'revision': 'fictional-r2'}
+    external = {'uri': 'hoard://galton/run/fictional-output', 'revision': 'run-r1'}
+    previews = []
+
+    def call(app, tool, args, **options):
+        if (app, tool) == ('pygmalion', 'evaluate_procedure_pair'):
+            return {'ok': True, 'result': {
+                'status': 'done', 'request_id': args['request_id'], 'result': external,
+                'details': {'cases': [{'key': 'synthetic case', 'left_output': external}]},
+            }}
+        assert (app, tool) == ('atlas', 'atlas_file_preview')
+        previews.append(args)
+        result = {'state': 'partial', 'text': 'Fictional fragment.'} if args['file_id'] == 'fictional-input' else {'state': 'unavailable'}
+        return {'ok': True, 'result': result}
+
+    monkeypatch.setattr(family, 'call', call)
+    receipt = send_procedures(memory, item['id'], ProcedureInput(
+        project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        variants={'left': input_ref, 'right': expected},
+        cases=[{'key': 'synthetic case', 'input': input_ref, 'expected': expected}],
+        success=[{'key': 'status', 'field': 'status', 'op': 'eq', 'expected': 'ready'}],
+    ), 'personal')
+    identity = (memory, item['id'], receipt['request_id'], 'synthetic case')
+    assert read_evaluation_file_preview(*identity, 'input') == {
+        'state': 'ready', 'ref': input_ref, 'text': 'Fictional fragment.', 'truncated': True,
+    }
+    assert read_evaluation_file_preview(*identity, 'expected') == {'state': 'unavailable', 'ref': expected}
+    assert read_evaluation_file_preview(*identity, 'left_output') == {'state': 'unavailable', 'ref': external}
+    assert previews == [{'file_id': 'fictional-input', 'revision': 'fictional-r1'},
+                        {'file_id': 'fictional-expected', 'revision': 'fictional-r2'}]
 
 
 def test_procedure_progress_compares_only_cases_with_the_same_inputs_and_criteria(memory, monkeypatch):
