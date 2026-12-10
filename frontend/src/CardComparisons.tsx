@@ -38,6 +38,9 @@ type Delivery = {
   configuration?: Configuration; evaluation?: Evaluation; archive_uri?: string;
 };
 type SentInput = { ref: Ref; text: string; question?: string; title?: string };
+type ComparisonPairInputs = {
+  variants: Variants; inputs: Partial<Record<keyof Variants, SentInput | null>>;
+};
 type Material = { card: Ref; examples: StyleExample[]; replies: Reply[]; deliveries: Delivery[] };
 type ProjectChoices = { projects: { name: string; ref: Ref; remembered: boolean }[]; unavailable?: boolean };
 
@@ -222,8 +225,13 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                         }>{t("Adjuntar juicio a la ficha", "Attach judgment to card")}</button>
                       )
                     )}
-                    {variants && <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants}
-                      ownerReview={operation === "review_style_pair"} />}
+                    {(variants || operation === "attach_style_comparison") && (
+                      <ComparisonInputs api={api} requestId={receipt.request_id} variants={variants}
+                        ownerReview={operation === "review_style_pair"}
+                        attachmentPath={operation === "attach_style_comparison"
+                          ? path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/attached-style-pair"
+                          : undefined} />
+                    )}
                     {!historyOnly && variants && operation === "review_style_pair" && (
                       <button type="button" className="text-button" disabled={sending}
                         onClick={() => restoreStylePair(variants, receipt.details?.prompt ?? "")}>
@@ -377,48 +385,77 @@ function ProjectPicker({ api, path, value, change }: {
   );
 }
 
-function ComparisonInputs({ api, requestId, variants, ownerReview }: {
-  api: API; requestId: string; variants: Variants; ownerReview: boolean;
+function ComparisonInputs({ api, requestId, variants, ownerReview, attachmentPath }: {
+  api: API; requestId: string; variants?: Variants; ownerReview: boolean; attachmentPath?: string;
 }) {
   const t = useText();
-  const entries = [
-    { label: t("Variante A", "Variant A"), openLabel: t("Abrir variante A", "Open variant A"), ref: variants.left },
-    { label: t("Variante B", "Variant B"), openLabel: t("Abrir variante B", "Open variant B"), ref: variants.right },
-  ].map((entry) => ({ ...entry, local: entry.ref.uri.startsWith("hoard://dorian/") }));
-  const [results, setResults] = useState<PromiseSettledResult<SentInput | undefined>[]>([]);
+  const [result, setResult] = useState<ComparisonPairInputs>();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const pair = result?.variants ?? variants;
+  const sides = ["left", "right"] as const;
 
   async function load() {
     setLoading(true);
-    setResults(await Promise.allSettled(entries.map(async ({ ref, local }) =>
-      local ? api<SentInput>("/reflection/comparison-input", { request_id: requestId, ref }) : undefined,
-    )));
-    setLoading(false);
+    setError("");
+    try {
+      if (attachmentPath) {
+        setResult(await api<ComparisonPairInputs>(attachmentPath));
+      } else if (variants) {
+        const inputs = await Promise.all(sides.map(async (side) => {
+          const ref = variants[side];
+          if (!ref.uri.startsWith("hoard://dorian/")) return undefined;
+          try {
+            return await api<SentInput>("/reflection/comparison-input", { request_id: requestId, ref });
+          } catch {
+            return null;
+          }
+        }));
+        setResult({ variants, inputs: { left: inputs[0], right: inputs[1] } });
+      }
+    } catch (problem) {
+      setError(problem instanceof Error && problem.message === "comparison_pair_unavailable"
+        ? t("El archivo del juicio no incluye las dos respuestas.", "The judgment file does not include both replies.")
+        : t("No se pudieron leer las respuestas del archivo.", "Could not read the replies from the file."));
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <details onToggle={(event) => {
-      if (event.currentTarget.open && !loading && entries.some(({ local }) => local)) void load();
+      if (event.currentTarget.open && !loading && (attachmentPath
+        || sides.some((side) => variants?.[side].uri.startsWith("hoard://dorian/")))) void load();
     }}>
-      <summary>{ownerReview ? t("Ver respuestas comparadas", "View compared replies")
+      <summary>{ownerReview || attachmentPath ? t("Ver respuestas comparadas", "View compared replies")
         : t("Ver variantes enviadas", "View sent variants")}</summary>
-      <div className="form-two comparison-variants">
-        {entries.map(({ label, openLabel, ref, local }, index) => {
-          const result = results[index];
+      {attachmentPath && loading && !pair && <p role="status">{t("Cargando las respuestas…", "Loading replies…")}</p>}
+      {error && <div className="family-source-actions">
+        <span role="alert">{error}</span>
+        <button type="button" className="secondary small" onClick={() => void load()} disabled={loading}>
+          {t("Reintentar", "Retry")}
+        </button>
+      </div>}
+      {pair && <div className="form-two comparison-variants">
+        {sides.map((side) => {
+          const ref = pair[side];
+          const input = result?.inputs[side];
+          const label = side === "left" ? t("Variante A", "Variant A") : t("Variante B", "Variant B");
           return (
-            <section key={label}>
+            <section key={side}>
               <h4>{label}</h4>
               <p className="muted">{t("Revisión", "Revision")} <code>{ref.revision}</code></p>
               {ref.locator && <p className="muted">{t("Localizador", "Locator")} <code>{ref.locator}</code></p>}
-              {!local ? (
-                <OpenComparisonRef api={api} destination={ref} label={openLabel} />
+              {!ref.uri.startsWith("hoard://dorian/") ? (
+                <OpenComparisonRef api={api} destination={ref} label={side === "left"
+                  ? t("Abrir variante A", "Open variant A") : t("Abrir variante B", "Open variant B")} />
               ) : loading || !result ? (
                 <p role="status">{t("Cargando la variante…", "Loading variant…")}</p>
-              ) : result.status === "fulfilled" && result.value ? (
+              ) : input ? (
                 <>
-                  <p>{result.value.question ?? result.value.title}</p>
-                  <blockquote>{result.value.text}</blockquote>
-                  <a className="text-button" href={"#" + result.value.ref.uri.slice("hoard://dorian".length)}>
+                  <p>{input.question ?? input.title}</p>
+                  <blockquote>{input.text}</blockquote>
+                  <a className="text-button" href={"#" + input.ref.uri.slice("hoard://dorian".length)}>
                     {t("Abrir en Dorian", "Open in Dorian")}
                   </a>
                 </>
@@ -426,7 +463,7 @@ function ComparisonInputs({ api, requestId, variants, ownerReview }: {
             </section>
           );
         })}
-      </div>
+      </div>}
     </details>
   );
 }

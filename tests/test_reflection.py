@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from selfhoard.api import create_app
 from selfhoard.card_comparisons import (
-    AttachRequest, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, Ref, StyleInput, attach, attach_style_result,
+    AttachRequest, ComparisonInputQuery, OwnerStyleInput, ProcedureInput, Ref, StyleInput, attach, attach_style_result, read_attached_style_pair,
     comparison_projects, family, list_comparison_deliveries, material, read_comparison_input, read_owner_style_review,
     read_procedure_evaluation, read_style_contrast, read_style_judgment, resume, save_owner_style_review, send_procedures, send_style,
 )
@@ -304,6 +304,38 @@ def test_archive_external_style_judgment_attributes_and_links_the_exact_result(m
     assert report.index('hoard://dorian/turn/' + first['id']) < report.index('hoard://dorian/turn/' + second['id'])
     assert item['text'] in report
     assert 'Fictional external question.' in report and 'Fictional external reason.' in report
+
+
+def test_reads_ordered_variants_in_a_style_judgment_received_directly(memory, provider, monkeypatch):
+    item = card(memory)
+    sibling = card(memory, source_id=item['source_id'])
+    complete(memory, preview(memory, provider[1], preferred_card_id=item['id']))
+    prepared = material(memory, item['id'])
+    local = prepared['replies'][0]
+    external = {'uri': 'hoard://atlas/file/fictional-variant', 'revision': 'fictional-r1', 'locator': 'section:reply'}
+    pair = {'left': external, 'right': local['ref']}
+    text = json.dumps({'variants': pair, 'chosen': 'right', 'reason': 'Fictional reason.'})
+    digest = sha256(text.encode()).hexdigest()
+    document = {'uri': 'hoard://atlas/file/fictional-judgment', 'revision': 'sha256:' + digest, 'locator': 'section:choice'}
+
+    def call(app, tool, args, **options):
+        assert (app, tool, args) == ('atlas', 'atlas_file_preview', {'file_id': 'fictional-judgment'})
+        return {'ok': True, 'result': {'state': 'ready', 'truncated': False, 'text': text}}
+
+    monkeypatch.setattr(family, 'call', call)
+    receipt = attach(memory, AttachRequest(
+        v=1, request_id='fictional-incoming-judgment', flow_id='fictional-flow', origin=Ref(**document),
+        scope={'sphere': 'personal'}, project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        payload={'card': prepared['card'], 'chosen': 'right', 'reason': 'Fictional reason.',
+                 'comparison': {'file': document, 'mime': 'application/json', 'size_bytes': len(text.encode()), 'sha256': digest}},
+    ))
+    result = read_attached_style_pair(memory, item['id'], receipt['request_id'])
+    assert result['variants'] == pair
+    assert result['inputs']['right']['ref'] == local['ref']
+    assert result['inputs']['right']['text'] == local['text']
+    assert 'left' not in result['inputs']
+    with pytest.raises(DomainError, match='not_found'):
+        read_attached_style_pair(memory, sibling['id'], receipt['request_id'])
 
 
 def test_attach_returned_style_judgment_once_to_the_originating_card(memory, provider, monkeypatch):

@@ -100,7 +100,7 @@ Tras elegir dos respuestas, **Anotar mi juicio** guarda en la ficha tu elección
 
 Tras elegir dos respuestas y el proyecto de Atlas, **Comparar estilo en Hyde** envía los ejemplos de la ficha y las dos respuestas en el orden elegido. El panel conserva el envío y permite consultar o abrir su resultado.
 
-**Ver juicio aquí** recupera la elección y el motivo de la revisión guardada en Atlas cuando el recibo solo incluye el enlace al archivo. **Adjuntar juicio a la ficha** guarda la elección y el motivo del resultado en la ficha que lo envió. El adjunto conserva la dirección, revisión y localizador de Atlas y se reutiliza al repetir la acción.
+**Ver juicio aquí** recupera la elección y el motivo de la revisión guardada en Atlas cuando el recibo solo incluye el enlace al archivo. **Adjuntar juicio a la ficha** guarda la elección y el motivo del resultado en la ficha que lo envió. El adjunto conserva la dirección, revisión y localizador de Atlas y se reutiliza al repetir la acción. **Ver respuestas comparadas** muestra las variantes en el orden del juicio recibido, con el texto original de Dorian y enlaces directos a las variantes externas.
 
 **Buscar proyectos en Atlas** permite elegir por nombre y rellena la dirección. La revisión se toma del catálogo o de un envío anterior de la ficha cuando está disponible. Si falta, se puede escribir junto con la dirección.
 

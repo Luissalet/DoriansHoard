@@ -380,30 +380,34 @@ def read_comparison_input(archive, data):
     with archive.connect() as db:
         if ref not in comparison_references(db, data.request_id):
             raise DomainError('not_found', 404)
-        kind, object_id = address['kind'], address['id']
-        if kind == 'source':
-            source = archive.get(db, 'sources', object_id)
-            version = source['digest']
-            item = {key: source[key] for key in ('title', 'text', 'author')}
-            item['attribution'] = source['kind']
-        elif kind == 'turn':
-            turn = db.execute("""
-                SELECT t.response, p.payload FROM turns t JOIN packets p ON p.id=t.packet_id WHERE t.id=?
-            """, (object_id,)).fetchone()
-            if not turn:
-                raise DomainError('revision_unavailable', 404)
-            answer = json.loads(turn['response'])
-            question = json.loads(turn['payload'])['question']
-            version = reply_ref(object_id, question, answer)['revision']
-            item = {'question': question, 'text': answer['text'], 'uncertainty': answer.get('uncertainty', '')}
-        elif kind == 'card':
-            card = card_row(db, object_id)
-            version = card_ref(card)['revision']
-            payload = json.loads(card['payload'])
-            item = {key: payload[key] for key in ('title', 'text', 'author', 'attribution')}
-        else:
-            raise DomainError('not_found', 404)
-    if version != data.ref.revision:
+        return read_local_comparison_input(archive, db, address, ref)
+
+
+def read_local_comparison_input(archive, db, address, ref):
+    kind, object_id = address['kind'], address['id']
+    if kind == 'source':
+        source = archive.get(db, 'sources', object_id)
+        version = source['digest']
+        item = {key: source[key] for key in ('title', 'text', 'author')}
+        item['attribution'] = source['kind']
+    elif kind == 'turn':
+        turn = db.execute("""
+            SELECT t.response, p.payload FROM turns t JOIN packets p ON p.id=t.packet_id WHERE t.id=?
+        """, (object_id,)).fetchone()
+        if not turn:
+            raise DomainError('revision_unavailable', 404)
+        answer = json.loads(turn['response'])
+        question = json.loads(turn['payload'])['question']
+        version = reply_ref(object_id, question, answer)['revision']
+        item = {'question': question, 'text': answer['text'], 'uncertainty': answer.get('uncertainty', '')}
+    elif kind == 'card':
+        card = card_row(db, object_id)
+        version = card_ref(card)['revision']
+        payload = json.loads(card['payload'])
+        item = {key: payload[key] for key in ('title', 'text', 'author', 'attribution')}
+    else:
+        raise DomainError('not_found', 404)
+    if version != ref['revision']:
         raise DomainError('revision_unavailable', 404)
     return {'ref': ref, 'kind': kind, **item}
 
@@ -567,6 +571,8 @@ def atlas_comparison_asset(ref, details):
 
 def atlas_judgment(asset):
     address = fam_open.parse(asset.file.uri)
+    if not address or (address['app'], address['kind']) != ('atlas', 'file'):
+        raise DomainError('comparison_asset_unavailable', 422)
     answer = family.call('atlas', 'atlas_file_preview', {'file_id': address['id']}, timeout=8)
     result = answer.get('result')
     if not answer.get('ok') or not isinstance(result, dict) or result.get('state') != 'ready' or result.get('truncated'):
@@ -584,6 +590,33 @@ def atlas_judgment(asset):
     if not isinstance(record, dict):
         raise DomainError('comparison_judgment_unavailable', 422)
     return record
+
+
+def read_attached_style_pair(archive, card_id, request_id):
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT receipt FROM card_comparisons
+            WHERE card_id=? AND request_id=? AND operation='attach_style_comparison'
+        """, (card_id, request_id)).fetchone()
+    if not row:
+        raise DomainError('not_found', 404)
+    asset = Asset.model_validate(json.loads(row['receipt'])['details']['comparison'])
+    judgment = atlas_judgment(asset)
+    try:
+        variants = Pair.model_validate(judgment.get('variants')).model_dump(exclude_none=True)
+    except ValidationError:
+        raise DomainError('comparison_pair_unavailable', 422) from None
+
+    inputs = {}
+    with archive.connect() as db:
+        for side, ref in variants.items():
+            address = fam_open.parse(ref['uri'])
+            if address and address['app'] == 'dorian':
+                try:
+                    inputs[side] = read_local_comparison_input(archive, db, address, ref)
+                except DomainError:
+                    inputs[side] = None
+    return {'variants': variants, 'inputs': inputs}
 
 
 def saved_style_result(db, card_id, request_id):

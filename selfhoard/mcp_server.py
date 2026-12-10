@@ -88,6 +88,11 @@ def make_server(url: str, token: str):
         return await call('read_style_judgment', {'card_id': card_id, 'request_id': request_id})
 
     @server.tool(annotations=read)
+    async def read_attached_style_pair(card_id: str, request_id: str) -> dict:
+        """Read the exact ordered variants and available Dorian inputs of an attached judgment."""
+        return await call('read_attached_style_pair', {'card_id': card_id, 'request_id': request_id})
+
+    @server.tool(annotations=read)
     async def read_owner_style_review(card_id: str, request_id: str) -> dict:
         """Read an owner's attributed style judgment and its ordered replies and source examples."""
         return await call('read_owner_style_review', {'card_id': card_id, 'request_id': request_id})

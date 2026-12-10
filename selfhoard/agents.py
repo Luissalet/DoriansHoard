@@ -15,7 +15,7 @@ from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
 from .card_comparisons import (
     AttachRequest, CardDeliveryQuery, ComparisonInputQuery, DeliveryQuery,
-    attach, delivery_get, list_comparison_deliveries, read_comparison_input, read_owner_style_review,
+    attach, delivery_get, list_comparison_deliveries, read_attached_style_pair, read_comparison_input, read_owner_style_review,
     read_procedure_evaluation, read_style_contrast, read_style_judgment, StyleContrastQuery,
 )
 
@@ -78,6 +78,7 @@ TOOLS = {
     'read_evidence': ('evidence.read', IdInput),
     'read_comparison_input': ('evidence.read', ComparisonInputQuery),
     'read_style_judgment': ('evidence.read', CardDeliveryQuery),
+    'read_attached_style_pair': ('evidence.read', CardDeliveryQuery),
     'read_owner_style_review': ('evidence.read', CardDeliveryQuery),
     'read_style_contrast': ('evidence.read', StyleContrastQuery),
     'read_procedure_evaluation': ('evidence.read', CardDeliveryQuery),
@@ -243,6 +244,8 @@ class AgentHub(Store):
             return delivery_get(store, data.request_id)
         if action == 'read_comparison_input':
             return read_comparison_input(store, data)
+        if action == 'read_attached_style_pair':
+            return read_attached_style_pair(store, data.card_id, data.request_id)
         if action == 'read_style_judgment':
             return read_style_judgment(store, data.card_id, data.request_id)
         if action == 'read_style_contrast':
