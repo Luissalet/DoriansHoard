@@ -92,6 +92,8 @@ After choosing two replies, **Record my judgment** saves your A, B or tie decisi
 
 **File judgment in Kafka** saves that judgment in an attributed report with links to the receipt, replies and source. **Open report in Kafka** remains available after reopening the receipt.
 
+**Find replies** filters the reply selectors by question or answer text. Replies already chosen stay selected.
+
 After choosing two replies and an Atlas project, **Compare style in Hyde** sends the card examples and the two replies in the chosen order. The panel retains the delivery and lets you check or open its result.
 
 **Read judgment here** retrieves the choice and reason from the saved Atlas revision when the receipt only includes a file reference. **Attach judgment to card** saves the result's choice and reason on the card that sent it. The attachment keeps its Atlas address, revision and locator and is reused if attached again.

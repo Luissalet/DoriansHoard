@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { API, useText } from "./shared";
+import { API, searchText, useText } from "./shared";
 import { CopyFamilyAddress, openFamilyItem, useFamilyArrival } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
 import { deliveryLabels } from "./comparison-labels";
@@ -48,6 +48,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
   const [loadError, setLoadError] = useState(false);
   const [leftId, setLeftId] = useState(initialReplyId ?? "");
   const [rightId, setRightId] = useState("");
+  const [replyQuery, setReplyQuery] = useState("");
   const [project, setProject] = useState<Ref>({ uri: "", revision: "" });
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
@@ -62,8 +63,13 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
   const styleHeading = useRef<HTMLHeadingElement>(null);
   const promptRef = useRef<HTMLInputElement>(null);
   const rightPicker = useRef<HTMLSelectElement>(null);
-  const left = material?.replies.find((reply) => reply.id === leftId);
-  const right = material?.replies.find((reply) => reply.id === rightId);
+  const replies = material?.replies ?? [];
+  const left = replies.find((reply) => reply.id === leftId);
+  const right = replies.find((reply) => reply.id === rightId);
+  const needle = searchText(replyQuery.trim());
+  const matches = needle ? replies.filter((reply) => searchText(reply.question + " " + reply.text).includes(needle)) : replies;
+  const matchingIds = new Set(matches.map((reply) => reply.id));
+  const visibleReplies = needle ? replies.filter((reply) => matchingIds.has(reply.id) || reply.id === leftId || reply.id === rightId) : replies;
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
   const targetDelivery = target ? material?.deliveries.find((item) => item.id === target.id) : undefined;
   const targetCase = targetDelivery?.evaluation?.cases.find((item) => item.key === target?.caseKey);
@@ -238,12 +244,19 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
               <p role="status">{t("Aún faltan respuestas para formar un par.", "More replies are needed to make a pair.")}</p>
             )}
             {material.replies.length > 0 && (
-              <div className="form-two">
-                <ReplyPicker label={t("Respuesta A", "Reply A")} replies={material.replies}
-                  selected={left} excluded={rightId} choose={(id) => { setMissingReply(false); setLeftId(id); }} />
-                <ReplyPicker label={t("Respuesta B", "Reply B")} replies={material.replies}
-                  pickerRef={rightPicker} selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
-              </div>
+              <>
+                <label className="inbox-search">{t("Buscar respuestas", "Find replies")}
+                  <input type="search" value={replyQuery} onChange={(event) => setReplyQuery(event.target.value)}
+                    placeholder={t("Pregunta o texto", "Question or text")} />
+                </label>
+                {matchingIds.size === 0 && <p role="status">{t("No hay respuestas con esa búsqueda.", "No replies match this search.")}</p>}
+                <div className="form-two">
+                  <ReplyPicker label={t("Respuesta A", "Reply A")} replies={visibleReplies}
+                    selected={left} excluded={rightId} choose={(id) => { setMissingReply(false); setLeftId(id); }} />
+                  <ReplyPicker label={t("Respuesta B", "Reply B")} replies={visibleReplies}
+                    pickerRef={rightPicker} selected={right} excluded={leftId} choose={(id) => { setMissingReply(false); setRightId(id); }} />
+                </div>
+              </>
             )}
             {left && right && (
               <OwnerStyleReview key={left.id + "/" + right.id} sending={sending} save={(judgment) => deliver(path + "/style-review", {

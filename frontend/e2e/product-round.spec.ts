@@ -360,6 +360,44 @@ test("opens both external variants at their saved locators and shows their revis
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test("filters style replies by question or text while keeping the selected pair", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = { id: "synthetic-style-search", title: "Ficha para buscar respuestas", kind: "memory", state: "confirmed",
+    attribution: "attributed", text: "Un recuerdo ficticio." };
+  const reply = (id: string, question: string, text: string) => ({
+    id, question, text, direct: true, ref: { uri: "hoard://dorian/turn/" + id, revision: "synthetic-r1" },
+  });
+  await page.route("**/api/reflection", (route) => route.fulfill({ json: {
+    revision: "synthetic", profile: { name: "Synthetic profile", consent: true }, cards: [card], conversations: [],
+  } }));
+  await page.route("**/comparison-material", (route) => route.fulfill({ json: {
+    card: { uri: "hoard://dorian/card/" + card.id }, deliveries: [],
+    examples: [{ source: { uri: "hoard://dorian/source/example", revision: "synthetic-r1" }, excerpt: card.text }],
+    replies: [
+      reply("first", "¿Qué ocurrió?", "Una tarde inventada."),
+      reply("second", "¿Qué objeto?", "Una lámpara ficticia."),
+      reply("third", "¿Dónde estaba el puente?", "Otro turno inventado."),
+    ],
+  } }));
+  await page.goto("/#/card/" + card.id);
+  const memory = page.locator("#reflection-card-" + card.id);
+  await memory.getByText("Comparar respuestas", { exact: true }).click();
+  const left = memory.getByRole("combobox", { name: /^Respuesta A/ });
+  const right = memory.getByRole("combobox", { name: /^Respuesta B/ });
+  const search = memory.getByRole("searchbox", { name: "Buscar respuestas" });
+  await left.selectOption("first");
+  await search.fill("lampara");
+  await expect(right.getByRole("option", { name: /puente/ })).toHaveCount(0);
+  await right.selectOption("second");
+  await search.fill("puente");
+  await expect(right.getByRole("option", { name: /puente/ })).toHaveCount(1);
+  await search.fill("palabra ausente");
+  await expect(memory.getByText("No hay respuestas con esa búsqueda.", { exact: true })).toBeVisible();
+  await expect(left).toHaveValue("first");
+  await expect(right).toHaveValue("second");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("opens cited memories and starts a comparison from the exact turn on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = {
