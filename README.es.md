@@ -122,7 +122,7 @@ En **Comparaciones** puedes nombrar una evaluación guardada y buscarla por nomb
 
 **Comparar con una evaluación anterior** muestra qué cambió en los casos que usaron el mismo proyecto, procedimientos, criterios, entradas y resultados esperados. Cada comparación enlaza con los casos exactos de las dos evaluaciones. **Archivar comparación en Kafka** guarda el contraste elegido con ambos recibos y sus casos. Cada pareja de recibos conserva la dirección de su informe. **Copiar dirección del contraste** permite abrir la pareja exacta desde un enlace de familia. Los informes nuevos incluyen esa dirección. **Solo cambios** muestra los casos donde cambió el resultado de A o B y sigue activo al elegir otra evaluación anterior. Puedes filtrar por tipo de cambio y distinguir cuándo un caso empieza o deja de cumplir de cuándo aparece o falta un resultado. **Preparar casos visibles** abre un borrador con los casos que muestran los filtros del contraste.
 
-**Archivar evaluación en Kafka** guarda un informe con los casos, criterios y resultados y con enlaces a la evaluación original y al recibo exacto. El recibo recuerda el documento guardado para poder abrirlo más tarde.
+**Archivar evaluación en Kafka**, disponible en el listado y el recibo, guarda un informe con los casos, criterios y resultados y con enlaces a la evaluación original y al recibo exacto. El recibo recuerda el documento guardado para poder abrirlo más tarde.
 
 Selecciona casos en el recibo y pulsa **Preparar casos seleccionados** para abrir un borrador editable con esos casos en su orden original. La selección se mantiene al buscar y al filtrar por incidencias.
 

@@ -746,8 +746,8 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
   );
 }
 
-function ComparisonArchive({ api, path, savedUri, fileLabel }: {
-  api: API; path: string; savedUri?: string; fileLabel: string;
+export function ComparisonArchive({ api, path, savedUri, fileLabel, openLabel }: {
+  api: API; path: string; savedUri?: string; fileLabel: string; openLabel?: string;
 }) {
   const t = useText();
   const [created, setCreated] = useState("");
@@ -771,7 +771,7 @@ function ComparisonArchive({ api, path, savedUri, fileLabel }: {
 
   return (
     <div className="family-source-actions">
-      {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
+      {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={openLabel ?? t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
         <button type="button" className="secondary small" disabled={busy} onClick={() => void archive()}>
           {busy ? t("Archivando informe…", "Filing report…") : fileLabel}
         </button>

@@ -1,5 +1,5 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
-import { comparisonResumePath, OpenComparisonRef, type Receipt, type Ref } from "./CardComparisons";
+import { ComparisonArchive, comparisonResumePath, OpenComparisonRef, type Receipt, type Ref } from "./CardComparisons";
 import { deliveryLabels } from "./comparison-labels";
 import { comparisonHref } from "./open-uri";
 import { API, searchText, useText } from "./shared";
@@ -15,6 +15,7 @@ type Delivery = {
   case_counts?: Receipt["case_counts"];
   case_keys?: string[];
   evaluation_name?: string;
+  archive_uri?: string;
   archived_contrasts?: { previous_request_id: string; archive_uri: string; ref: Ref }[];
 };
 
@@ -186,6 +187,12 @@ function ComparisonHistoryRow({ api, item, update, openReceipt, saveName }: {
           </a>
         ))}
       </div>}
+      {item.operation === "evaluate_procedure_pair" && receipt.status === "done" && (
+        <ComparisonArchive api={api} savedUri={item.archive_uri}
+          path={"/reflection/cards/" + encodeURIComponent(item.card_id) + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/archive"}
+          fileLabel={t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
+          openLabel={t("Abrir informe de evaluación en Kafka", "Open evaluation report in Kafka")} />
+      )}
       {item.operation === "evaluate_procedure_pair" &&
         <EvaluationNameEditor api={api} item={item} saved={saveName} />}
       {!!item.archived_contrasts?.length && <details>

@@ -252,13 +252,14 @@ def procedure_case_counts(archive, card_id, request_id, receipt):
 def list_comparison_deliveries(archive):
     with archive.connect() as db:
         rows = db.execute("""
-            SELECT d.*, json_extract(c.payload, '$.title') AS title, n.name AS evaluation_name
+            SELECT d.*, json_extract(c.payload, '$.title') AS title, n.name AS evaluation_name, filed.uri AS evaluation_archive_uri
             FROM (
                 SELECT card_id, operation, origin, request_id, receipt, NULL AS envelope, rowid AS sequence FROM card_comparisons
                 UNION ALL
                 SELECT card_id, operation, '', request_id, receipt, envelope, rowid FROM outgoing_comparisons
             ) d JOIN cards c ON c.id=d.card_id
             LEFT JOIN evaluation_names n ON d.operation='evaluate_procedure_pair' AND n.request_id=d.request_id
+            LEFT JOIN comparison_reports filed ON d.operation='evaluate_procedure_pair' AND filed.request_id=d.request_id
             ORDER BY CASE json_extract(d.receipt, '$.status') WHEN 'pending' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,
                      c.created_at DESC, d.sequence DESC, d.operation, d.request_id
         """).fetchall()
@@ -294,6 +295,8 @@ def list_comparison_deliveries(archive):
             item['case_keys'] = [case['key'] for case in json.loads(row['envelope'])['payload']['cases']]
             if receipt['status'] == 'done':
                 item['case_counts'] = case_counts(row['envelope'], receipt)
+                if row['evaluation_archive_uri']:
+                    item['archive_uri'] = row['evaluation_archive_uri']
                 if archived := reports.get(row['request_id']):
                     item['archived_contrasts'] = [
                         {'previous_request_id': report['previous_request_id'], 'archive_uri': report['uri'],

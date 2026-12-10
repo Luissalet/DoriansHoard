@@ -122,7 +122,7 @@ In **Comparisons**, give a saved evaluation a name and search by that name, card
 
 **Compare with an earlier evaluation** shows changes for cases that used the same project, procedures, criteria, inputs and expected results. Each comparison links to the exact earlier and current cases. **File comparison in Kafka** saves the selected comparison with both receipts and their linked cases. That pair keeps its own report address. **Copy comparison address** opens both evaluations directly from a family link, and new reports include the same address. **Changes only** filters to cases with a different outcome for A or B and stays active when you choose another earlier evaluation. Choose a change type to distinguish starts and stops passing from outcomes gained or missing. **Prepare visible cases** opens a draft for the cases shown by the current comparison filters.
 
-**File evaluation in Kafka** files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.
+**File evaluation in Kafka**, available from the list and the receipt, files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.
 
 Select cases from the receipt, then choose **Prepare selected cases** to open an editable draft with just those cases, in their original order. The selection survives searches and the issues filter.
 

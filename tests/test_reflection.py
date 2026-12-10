@@ -716,6 +716,8 @@ def test_archived_evaluation_keeps_the_report_and_source_addresses(memory, monke
     report = calls[1][2]['text']
     delivery = read_procedure_evaluation(memory, item['id'], saved['request_id'])
     assert delivery['archive_uri'] == document_uri
+    listed = list_comparison_deliveries(memory)['deliveries'][0]
+    assert listed['archive_uri'] == document_uri
     assert report.endswith(delivery['ref']['uri'])
     assert delivery['ref']['uri'] + '#case:synthetic' in report
     assert 'hoard://galton/run/fictional#case:1' in report
