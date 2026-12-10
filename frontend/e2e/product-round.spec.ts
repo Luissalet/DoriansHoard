@@ -178,6 +178,7 @@ test("opens and copies the exact family address of a comparison receipt", async 
   const first = card.id + ".first";
   const second = card.id + ".second";
   const uri = "hoard://dorian/comparison/" + second;
+  const caseKey = "phase a/b #2";
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: {
       writeText: async (text: string) => { document.documentElement.dataset.copiedAddress = text; },
@@ -189,7 +190,9 @@ test("opens and copies the exact family address of a comparison receipt", async 
   await page.route("**/comparison-material", (route) => route.fulfill({ json: {
     card: { uri: "hoard://dorian/card/" + card.id }, replies: [], examples: [], deliveries: [
       { id: first, operation: "compare_style_pair", receipt: { status: "pending", request_id: "style-first" } },
-      { id: second, operation: "evaluate_procedure_pair", receipt: { status: "pending", request_id: "evaluation-second" } },
+      { id: second, operation: "evaluate_procedure_pair", receipt: {
+        status: "done", request_id: "evaluation-second", result: { uri: "hoard://galton/run/fictional", revision: "synthetic-r1" },
+      }, evaluation: { cases: [{ key: caseKey, left_pass: false, right_pass: true }], left_passes: 0, right_passes: 1, unreported: 0 } },
     ],
   } }));
   await page.goto("/#/comparison/" + second);
@@ -199,6 +202,11 @@ test("opens and copies the exact family address of a comparison receipt", async 
   await receipt.getByRole("button", { name: "Copiar dirección", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-copied-address", uri);
   await expect(receipt.getByText("Dirección copiada.", { exact: true })).toBeVisible();
+  await page.goto("/#/comparison/" + second + "?case=" + encodeURIComponent(caseKey));
+  const addressedCase = receipt.getByRole("listitem").filter({ hasText: caseKey });
+  await expect(addressedCase).toBeFocused();
+  await addressedCase.getByRole("button", { name: "Copiar dirección del caso", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-copied-address", uri + "#case:phase%20a%2Fb%20%232");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 

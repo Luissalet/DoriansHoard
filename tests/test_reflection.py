@@ -342,7 +342,11 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
          'configuration': {'project': data.project.model_dump(exclude_none=True),
                            'cases': payload['cases'], 'success': payload['success']}},
     ]
-    assert read_procedure_evaluation(memory, item['id'], receipt['request_id'])['evaluation'] == evaluation
+    reviewed = read_procedure_evaluation(memory, item['id'], receipt['request_id'])
+    assert reviewed['evaluation'] == {
+        **evaluation,
+        'cases': [{**case, 'ref': {**reviewed['ref'], 'locator': 'case:' + case['key']}} for case in evaluation['cases']],
+    }
 
     rerun = data.model_copy(update={'draft_id': 'synthetic-new-draft'})
     fresh = send_procedures(memory, item['id'], rerun, 'personal')
@@ -386,6 +390,7 @@ def test_archived_evaluation_keeps_the_report_and_source_addresses(memory, monke
     delivery = read_procedure_evaluation(memory, item['id'], saved['request_id'])
     assert delivery['archive_uri'] == document_uri
     assert report.endswith(delivery['ref']['uri'])
+    assert delivery['ref']['uri'] + '#case:synthetic' in report
     assert 'hoard://galton/run/fictional#case:1' in report
     assert '/ready eq true' in report and 'A cumple 1 de 1' in report
 

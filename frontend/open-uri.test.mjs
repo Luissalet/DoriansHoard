@@ -9,7 +9,10 @@ test("the manifest and the interface agree on each family address", () => {
     uri: `hoard://dorian/${kind}/{id}`, path: `/#/${kind}/{id}`,
   }));
   const alias = { uri: "hoard://dorian/source-reference/{id}", path: "/#/source/{id}" };
-  assert.deepEqual(new Set(manifest["x-family"].open), new Set([...normalRoutes, alias]));
+  const caseRoute = { uri: "hoard://dorian/comparison/{id}", locator: "case:{case_id}", path: "/#/comparison/{id}?case={case_id}" };
+  assert.deepEqual(new Set(manifest["x-family"].open), new Set([...normalRoutes, alias, caseRoute]));
+  assert.equal(familyUri("comparison", "fixture", "case:a/b #2"), "hoard://dorian/comparison/fixture#case:a%2Fb%20%232");
+  assert.deepEqual(linkedItem("#/comparison/fixture?case=a%2Fb%20%232"), { kind: "comparison", id: "fixture", caseKey: "a/b #2" });
   assert.deepEqual(linkedItem(alias.path.replace("/#", "#").replace("{id}", "evidence")), {
     kind: "source", id: "evidence",
   });

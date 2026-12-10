@@ -13,6 +13,7 @@ type CaseResult = {
 };
 type Evaluation = { cases: CaseResult[]; left_passes: number; right_passes: number; unreported: number };
 const hasEvaluationIssue = (item: CaseResult) => item.left_pass !== true || item.right_pass !== true;
+const caseElementId = (deliveryId: string, caseKey: string) => "comparison-case-" + deliveryId + "-" + encodeURIComponent(caseKey);
 type Judgment = { chosen: "left" | "right" | "tie"; reason: string };
 export type Receipt = {
   request_id: string;
@@ -63,10 +64,15 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
   const right = material?.replies.find((reply) => reply.id === rightId);
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
   const targetDelivery = target ? material?.deliveries.find((item) => item.id === target.id) : undefined;
+  const targetCase = targetDelivery?.evaluation?.cases.find((item) => item.key === target?.caseKey);
+  const arrivalId = targetDelivery && target
+    ? targetCase ? caseElementId(target.id, targetCase.key) : "comparison-receipt-" + target.id
+    : null;
   const arrival = useFamilyArrival(
     targetDelivery ? target : null,
-    targetDelivery ? "comparison-receipt-" + targetDelivery.id : null,
-    t(...(deliveryLabels[targetDelivery?.operation ?? ""]?.heading ?? ["Recibo de comparación", "Comparison receipt"])),
+    arrivalId,
+    targetCase ? t("Caso", "Case") + " " + targetCase.key
+      : t(...(deliveryLabels[targetDelivery?.operation ?? ""]?.heading ?? ["Recibo de comparación", "Comparison receipt"])),
   );
 
   useEffect(() => {
@@ -184,8 +190,12 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                       </button>
                     )}
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt}
+                      deliveryId={id} targetCaseKey={targetDelivery?.id === id ? targetCase?.key : undefined}
                       evaluation={evaluation} archiveUri={archive_uri} sending={sending}
                       retry={() => deliver(comparisonResumePath(cardId, receipt.request_id), {})} />
+                    {targetDelivery?.id === id && target?.caseKey && !targetCase && (
+                      <p role="status">{t("Este caso ya no está disponible.", "This case is no longer available.")}</p>
+                    )}
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
                       attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : !historyOnly && (
                         <button type="button" className="secondary small" disabled={sending} onClick={() =>
@@ -527,8 +537,9 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
   );
 }
 
-function ComparisonResult({ api, path, operation, receipt, evaluation, archiveUri, sending, retry }: {
+function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCaseKey, evaluation, archiveUri, sending, retry }: {
   api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; archiveUri?: string;
+  deliveryId?: string; targetCaseKey?: string;
   sending: boolean; retry: () => void;
 }) {
   const t = useText();
@@ -570,7 +581,8 @@ function ComparisonResult({ api, path, operation, receipt, evaluation, archiveUr
       </p>
       {evaluation && <EvaluationArchive api={api} path={receiptPath + "/archive"} savedUri={archiveUri} />}
       {(evaluation || !!receipt.details?.cases?.length) && (
-        <EvaluationResults api={api} evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
+        <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
+          evaluation={evaluation} cases={evaluation?.cases ?? receipt.details?.cases ?? []} />
       )}
     </>
   );
@@ -610,10 +622,12 @@ function EvaluationArchive({ api, path, savedUri }: { api: API; path: string; sa
   );
 }
 
-function EvaluationResults({ api, evaluation, cases }: { api: API; evaluation?: Evaluation; cases: CaseResult[] }) {
+function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey }: {
+  api: API; evaluation?: Evaluation; cases: CaseResult[]; deliveryId?: string; targetCaseKey?: string;
+}) {
   const t = useText();
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const shown = issuesOnly ? cases.filter(hasEvaluationIssue) : cases;
+  const shown = issuesOnly ? cases.filter((item) => hasEvaluationIssue(item) || item.key === targetCaseKey) : cases;
   const outcome = (passed: boolean | null) => passed === true ? t("cumple", "passes")
     : passed === false ? t("no cumple", "fails") : t("sin resultado", "no result");
   return (
@@ -635,11 +649,13 @@ function EvaluationResults({ api, evaluation, cases }: { api: API; evaluation?: 
         ? t("No hay incidencias.", "No issues.") : t("No hay casos guardados.", "No cases have been saved.")}</p>}
       {shown.length > 0 && <ul className="family-source-results">
         {shown.map((item) => (
-          <li key={item.key}>
+          <li key={item.key} id={deliveryId ? caseElementId(deliveryId, item.key) : undefined} tabIndex={-1}>
             <p><strong>{item.key}</strong> · A {outcome(item.left_pass)} · B {outcome(item.right_pass)}</p>
             <div className="family-source-actions">
               {item.left_output && <OpenComparisonRef api={api} destination={item.left_output} label={t("Abrir salida A", "Open output A")} />}
               {item.right_output && <OpenComparisonRef api={api} destination={item.right_output} label={t("Abrir salida B", "Open output B")} />}
+              {deliveryId && <CopyFamilyAddress kind="comparison" id={deliveryId} locator={"case:" + item.key}
+                label={t("Copiar dirección del caso", "Copy case address")} />}
             </div>
             {item.input && item.expected && <details>
               <summary>{t("Datos del caso", "Case references")}</summary>

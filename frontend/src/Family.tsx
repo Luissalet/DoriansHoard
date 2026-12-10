@@ -52,10 +52,12 @@ export function MissingFamilyItem({ back }: { back: () => void }) {
   );
 }
 
-export function CopyFamilyAddress({ kind, id }: { kind: ItemKind; id: string }) {
+export function CopyFamilyAddress({ kind, id, locator, label }: {
+  kind: ItemKind; id: string; locator?: string; label?: string;
+}) {
   const t = useText();
   const [status, setStatus] = useState<"copied" | "failed">();
-  const uri = familyUri(kind, id);
+  const uri = familyUri(kind, id, locator);
   return (
     <div className="family-copy">
       <button type="button" className="text-button" onClick={async () => {
@@ -65,7 +67,7 @@ export function CopyFamilyAddress({ kind, id }: { kind: ItemKind; id: string }) 
         } catch {
           setStatus("failed");
         }
-      }}>{t("Copiar dirección", "Copy address")}</button>
+      }}>{label ?? t("Copiar dirección", "Copy address")}</button>
       {status && <span role="status">{status === "copied" ? t("Dirección copiada.", "Address copied.") : uri}</span>}
     </div>
   );

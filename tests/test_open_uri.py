@@ -21,6 +21,7 @@ CASES = [
     ('hoard://dorian/source/s_1#chars:0-120', '/#/source/s_1'),
     ('hoard://dorian/source-reference/fixture', '/#/source/fixture'),
     ('hoard://dorian/comparison/synthetic-card.receipt', '/#/comparison/synthetic-card.receipt'),
+    ('hoard://dorian/comparison/synthetic-card.receipt#case:a%2Fb%20%232', '/#/comparison/synthetic-card.receipt?case=a%2Fb%20%232'),
 ]
 for kind in ('review', 'subject', 'persona', 'person', 'card', 'conversation', 'turn',
              'trial', 'decision-example', 'decision-trial'):
@@ -62,8 +63,9 @@ def hub_resolve(tmp_path, cases):
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = manifest()['x-family']['open']
     answer = hub_resolve(tmp_path, [])
-    assert answer['errors'] == [] and answer['patterns'] == len(declared) == len({uri.split('/')[3] for uri, _ in CASES})
-    assert all('locator' not in entry for entry in declared)          # no passage address: a locator is never read
+    assert answer['errors'] == [] and answer['patterns'] == len(declared)
+    assert len([entry for entry in declared if 'locator' not in entry]) == len({uri.split('/')[3].split('#')[0] for uri, _ in CASES})
+    assert [entry['locator'] for entry in declared if 'locator' in entry] == ['case:{case_id}']
 
 
 def test_each_uri_opens_the_exact_item_and_the_rest_open_home(tmp_path):

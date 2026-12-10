@@ -45,6 +45,7 @@ def report_text(delivery):
         lines.extend([
             '',
             f"{case['key']} · A {outcome_label(case['left_pass'])} · B {outcome_label(case['right_pass'])}",
+            'Caso del recibo · ' + describe_ref(case['ref']),
             'Entrada · ' + describe_ref(case['input']),
             'Resultado esperado · ' + describe_ref(case['expected']),
         ])

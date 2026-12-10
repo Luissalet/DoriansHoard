@@ -186,10 +186,14 @@ def read_procedure_evaluation(archive, card_id, request_id):
     if not row:
         raise DomainError('not_found', 404)
     delivery = outgoing_delivery(row)
+    ref = reference('comparison', delivery['id'], revision(delivery['receipt']))
+    if 'evaluation' in delivery:
+        for case in delivery['evaluation']['cases']:
+            case['ref'] = {**ref, 'locator': 'case:' + case['key']}
     return {
         **delivery,
         'card_title': row['title'],
-        'ref': reference('comparison', delivery['id'], revision(delivery['receipt'])),
+        'ref': ref,
     }
 
 
