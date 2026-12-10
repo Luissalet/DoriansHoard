@@ -731,6 +731,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       )}
       {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"}
         deliveryId={deliveryId} previousRequestId={previousRequestId}
+        prepareCases={prepareCases} sending={sending}
         renderArchive={(baseline) => <ComparisonArchive key={baseline.request_id} api={api}
           path={receiptPath + "/archive-procedure-progress?previous_request_id=" + encodeURIComponent(baseline.request_id)}
           savedUri={baseline.archive_uri} fileLabel={t("Archivar comparación en Kafka", "File comparison in Kafka")} />}

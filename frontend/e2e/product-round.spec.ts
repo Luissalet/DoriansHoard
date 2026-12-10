@@ -375,6 +375,11 @@ test("reuses all cases or a filtered selection from a saved evaluation", async (
   await expect(onlyChanges).toHaveAttribute("aria-pressed", "true");
   await expect(contrast.getByRole("listitem")).toHaveCount(1);
   await expect(contrast.getByRole("listitem").first()).toContainText("small");
+  await contrast.getByRole("button", { name: "Preparar casos visibles" }).click();
+  await expect(procedureA).toBeFocused();
+  await expect(form.locator(".comparison-case")).toHaveCount(1);
+  await expect(form.locator(".comparison-case")).toContainText("small");
+  expect(submissions).toHaveLength(2);
 });
 
 test("opens both external variants at their saved locators and shows their revisions on a phone", async ({ page }) => {

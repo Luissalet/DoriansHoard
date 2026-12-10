@@ -16,9 +16,12 @@ type Progress = {
 
 export const evaluationProgressId = (id: string) => "evaluation-progress-" + id;
 
-export function EvaluationProgress({ api, path, renderArchive, deliveryId, previousRequestId }: {
+export function EvaluationProgress({
+  api, path, renderArchive, deliveryId, previousRequestId, prepareCases, sending,
+}: {
   api: API; path: string; renderArchive: (baseline: PreviousEvaluation) => ReactNode;
   deliveryId?: string; previousRequestId?: string;
+  prepareCases?: (keys: ReadonlySet<string>) => void; sending: boolean;
 }) {
   const t = useText();
   const [progress, setProgress] = useState<Progress>();
@@ -87,7 +90,7 @@ export function EvaluationProgress({ api, path, renderArchive, deliveryId, previ
             label={t("Copiar dirección del contraste", "Copy comparison address")} />
           <EvaluationChanges progress={progress} baseline={progress.baseline}
             changesOnly={changesOnly} toggleChanges={() => setChangesOnly((current) => !current)}
-            changeType={changeType} selectChange={setChangeType} />
+            changeType={changeType} selectChange={setChangeType} prepareCases={prepareCases} sending={sending} />
         </>
       ) : <p>{t("No hay una evaluación anterior con los mismos procedimientos, criterios y algún caso en común.",
         "There is no earlier evaluation with the same procedures, criteria and a matching case.")}</p>)}
@@ -95,9 +98,12 @@ export function EvaluationProgress({ api, path, renderArchive, deliveryId, previ
   );
 }
 
-function EvaluationChanges({ progress, baseline, changesOnly, toggleChanges, changeType, selectChange }: {
+function EvaluationChanges({
+  progress, baseline, changesOnly, toggleChanges, changeType, selectChange, prepareCases, sending,
+}: {
   progress: Progress; baseline: PreviousEvaluation; changesOnly: boolean; toggleChanges: () => void;
   changeType: Change | ""; selectChange: (value: Change | "") => void;
+  prepareCases?: (keys: ReadonlySet<string>) => void; sending: boolean;
 }) {
   const t = useText();
   const label = (passed: boolean | null) => passed === true ? t("cumple", "passes")
@@ -131,6 +137,12 @@ function EvaluationChanges({ progress, baseline, changesOnly, toggleChanges, cha
             ))}
           </select>
         </label>}
+        {prepareCases && cases.length > 0 && (
+          <button type="button" className="secondary small" disabled={sending}
+            onClick={() => prepareCases(new Set(cases.map(({ key }) => key)))}>
+            {t("Preparar casos visibles", "Prepare visible cases")}
+          </button>
+        )}
       </div>
       {!cases.length && <p role="status">{changeType && progress.changed_cases > 0
         ? t("No hay casos con este tipo de cambio.", "No cases have this type of change.")
