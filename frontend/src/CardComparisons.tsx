@@ -20,6 +20,7 @@ export type Receipt = {
   status: "done" | "pending" | "failed";
   result?: Ref;
   retryable?: boolean;
+  case_counts?: { cases: number; issues: number };
   details?: Partial<Judgment> & { comparison?: { file: Ref }; cases?: CaseResult[] };
 };
 type Variants = { left: Ref; right: Ref };

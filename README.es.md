@@ -112,6 +112,8 @@ En **Evaluar procedimientos en Pygmalion**, indica las referencias de los dos pr
 
 **Copiar dirección del caso** comparte una dirección de familia que abre el recibo y enfoca ese caso. Los informes nuevos también enlazan con cada caso.
 
+El listado de comparaciones muestra cuántos casos tienen incidencias. **Con incidencias** se combina con la búsqueda y el estado para mostrar evaluaciones con fallos o resultados sin informar.
+
 En **Fuentes**, pulsa **Importar original** desde un resultado de la familia o después de pegar su dirección. Puedes traer el texto de un enlace de Links, una página de Kafka, un acta guardada de Talos o la descripción, las notas y los hechos de una ficha de People. En Kafka se importa la página del resultado o de la dirección, o la primera si no se indica ninguna. La fuente guardada se abre con el enlace al original.
 
 En una fuente con procedencia de familia, **Relacionado en la familia** consulta los vínculos del original por su dirección. El texto privado de las fuentes permanece en el archivo.

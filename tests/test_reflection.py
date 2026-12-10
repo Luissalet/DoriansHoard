@@ -329,6 +329,7 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     assert calls[0][2]['payload'] == payload
     assert receipt['result'] == output and receipt['details']['cases'][0]['right_pass'] is False
     delivery = list_comparison_deliveries(memory)['deliveries'][0]
+    assert delivery['case_counts'] == {'cases': 2, 'issues': 2}
     evaluation = {
         'cases': [
             {**payload['cases'][0], 'left_pass': None, 'right_pass': None, 'left_output': None, 'right_output': None},

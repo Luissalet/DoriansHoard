@@ -60,6 +60,8 @@ Desde el recibo, **Archivar evaluación en Kafka** usa `doc_add_text` para guard
 
 `read_procedure_evaluation` devuelve en cada caso la referencia del recibo con el localizador `case:<clave>`. **Copiar dirección del caso** y los informes nuevos permiten abrir el caso exacto desde la familia.
 
+`list_comparison_deliveries` incluye el total de casos y el número de incidencias de cada evaluación completada. **Con incidencias** combina ese recuento con la búsqueda y el filtro de estado del listado.
+
 El detalle de una fuente de familia consulta el grafo de la memoria central a partir de su dirección de origen. La consulta parte de la procedencia guardada en el archivo y solo envía esa dirección.
 
 El detalle de cualquier fuente permite guardar, abrir y quitar vínculos de familia propios. Estos vínculos se incluyen en la exportación JSON y se restauran con la fuente.

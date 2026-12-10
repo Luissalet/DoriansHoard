@@ -101,7 +101,8 @@ test("finds comparisons across cards and returns to the filtered result on a pho
   await page.route("**/api/reflection/comparisons", (route) => route.fulfill({ json: { deliveries: [
     { id: "pending-style", card_id: left.id, card_title: left.title, operation: "compare_style_pair",
       receipt: { status: "pending" } },
-    { id: completedId, card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair", receipt: completed },
+    { id: completedId, card_id: right.id, card_title: right.title, operation: "evaluate_procedure_pair",
+      receipt: completed, case_counts: { cases: 2, issues: 1 } },
   ] } }));
   await page.route("**/comparison-material", (route) => route.fulfill({ json: {
     card: { uri: "hoard://dorian/card/" + right.id }, replies: [],
@@ -120,13 +121,17 @@ test("finds comparisons across cards and returns to the filtered result on a pho
   await status.selectOption("done");
   await expect(overview.getByRole("status")).toHaveText("No hay comparaciones con estos filtros.");
   await query.fill("faro");
+  const issues = overview.getByRole("button", { name: "Con incidencias" });
+  await issues.click();
   await expect(overview.getByRole("heading")).toHaveText([right.title]);
+  await expect(overview.getByText("Casos con incidencias 1 de 2", { exact: true })).toBeVisible();
   await overview.getByRole("link", { name: "Abrir recibo" }).click();
   const receipt = page.locator('[data-request-id="finished-evaluation"]');
   await expect(receipt).toBeFocused();
   await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
   await expect(query).toHaveValue("faro");
   await expect(status).toHaveValue("done");
+  await expect(issues).toHaveAttribute("aria-pressed", "true");
   await expect(overview.getByRole("listitem")).toBeFocused();
   await overview.getByRole("link", { name: "Abrir ficha" }).click();
   await expect(page.locator("#reflection-card-" + right.id)).toBeFocused();
@@ -147,8 +152,11 @@ test("checks and retries comparison deliveries from the overview and opens their
   await page.route("**/comparisons/style-pending/resume", (route) => route.fulfill({ json: {
     status: "done", request_id: "style-pending", result,
   } }));
-  await page.route("**/comparisons/evaluation-failed/resume", (route) => route.fulfill({ json: {
+  let evaluationChecks = 0;
+  await page.route("**/comparisons/evaluation-failed/resume", (route) => route.fulfill({ json: ++evaluationChecks === 1 ? {
     status: "pending", request_id: "evaluation-failed",
+  } : {
+    status: "done", request_id: "evaluation-failed", result, case_counts: { cases: 3, issues: 2 },
   } }));
   const opened: unknown[] = [];
   await page.route("**/api/family/open", (route) => {
@@ -168,7 +176,11 @@ test("checks and retries comparison deliveries from the overview and opens their
   await expect.poll(() => opened).toEqual([{ uri: result.uri, locator: result.locator, start: true }]);
   await second.getByRole("button", { name: "Reintentar envío" }).click();
   await expect(second.getByRole("button", { name: "Consultar resultado" })).toBeVisible();
+  await second.getByRole("button", { name: "Consultar resultado" }).click();
+  await expect(second).toContainText("Casos con incidencias 2 de 3");
   await expect(first).toContainText("Completada");
+  await overview.getByRole("button", { name: "Con incidencias" }).click();
+  await expect(first).toHaveCount(0);
 });
 
 test("opens and copies the exact family address of a comparison receipt", async ({ page }) => {

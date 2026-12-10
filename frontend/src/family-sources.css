@@ -110,6 +110,10 @@
 .comparison-overview .family-source-search select {
   width: 100%;
 }
+.comparison-overview .family-source-search [aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent);
+}
 
 .agent-inbox .filters {
   flex-wrap: wrap;

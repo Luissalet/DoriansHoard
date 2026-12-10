@@ -9,7 +9,7 @@ from .decisions import EpisodeInput, FitInput, PredictInput, BlindAnswer
 from .card_comparisons import (
     AttachRequest, ComparisonFileSearch, ComparisonFileSelection, ComparisonInputQuery, ProcedureInput, StyleInput,
     attach, attach_style_result, comparison_file, comparison_files, comparison_projects, delivery_get,
-    list_comparison_deliveries, material,
+    list_comparison_deliveries, material, procedure_case_counts,
     read_comparison_input, read_style_judgment, resume, send_procedures, send_style,
 )
 
@@ -97,7 +97,10 @@ def install(app, store, space_of, providers, vaults):
 
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/resume')
     def resume_comparison(card_id: str, request_id: str, request: Request):
-        return resume(store(request), card_id, request_id)
+        archive = store(request)
+        receipt = resume(archive, card_id, request_id)
+        counts = procedure_case_counts(archive, card_id, request_id, receipt)
+        return {**receipt, 'case_counts': counts} if counts else receipt
 
     @app.post('/api/reflection/cards/{card_id}/comparisons/{request_id}/attach')
     def attach_comparison_result(card_id: str, request_id: str, request: Request):

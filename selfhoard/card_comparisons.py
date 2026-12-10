@@ -201,14 +201,34 @@ def comparison_id(card_id, operation, origin, request_id):
     return card_id + '.' + revision([operation, origin, request_id])
 
 
+def case_counts(envelope, receipt):
+    sent = json.loads(envelope)['payload']['cases']
+    summary = evaluation_summary(sent, receipt.get('details'))
+    return {
+        'cases': len(sent),
+        'issues': sum(case['left_pass'] is not True or case['right_pass'] is not True for case in summary['cases']),
+    }
+
+
+def procedure_case_counts(archive, card_id, request_id, receipt):
+    if receipt['status'] != 'done':
+        return None
+    with archive.connect() as db:
+        row = db.execute("""
+            SELECT envelope FROM outgoing_comparisons
+            WHERE card_id=? AND request_id=? AND operation='evaluate_procedure_pair'
+        """, (card_id, request_id)).fetchone()
+    return case_counts(row['envelope'], receipt) if row else None
+
+
 def list_comparison_deliveries(archive):
     with archive.connect() as db:
         rows = db.execute("""
             SELECT d.*, json_extract(c.payload, '$.title') AS title
             FROM (
-                SELECT card_id, operation, origin, request_id, receipt, rowid AS sequence FROM card_comparisons
+                SELECT card_id, operation, origin, request_id, receipt, NULL AS envelope, rowid AS sequence FROM card_comparisons
                 UNION ALL
-                SELECT card_id, operation, '', request_id, receipt, rowid FROM outgoing_comparisons
+                SELECT card_id, operation, '', request_id, receipt, envelope, rowid FROM outgoing_comparisons
             ) d JOIN cards c ON c.id=d.card_id
             ORDER BY CASE json_extract(d.receipt, '$.status') WHEN 'pending' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,
                      c.created_at DESC, d.sequence DESC, d.operation, d.request_id
@@ -220,7 +240,7 @@ def list_comparison_deliveries(archive):
         destination = receipt.get('result')
         if row['operation'] == 'attach_style_comparison':
             destination = receipt['details']['comparison']['file']
-        deliveries.append({
+        item = {
             'id': delivery_id,
             'ref': reference('comparison', delivery_id, revision(receipt)),
             'card_id': row['card_id'],
@@ -228,7 +248,10 @@ def list_comparison_deliveries(archive):
             'operation': row['operation'],
             'destination': destination,
             'receipt': {key: receipt[key] for key in ('request_id', 'status', 'result', 'retryable') if key in receipt},
-        })
+        }
+        if row['operation'] == 'evaluate_procedure_pair' and receipt['status'] == 'done':
+            item['case_counts'] = case_counts(row['envelope'], receipt)
+        deliveries.append(item)
     return {'deliveries': deliveries}
 
 

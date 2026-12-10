@@ -11,6 +11,7 @@ type Delivery = {
   operation: string;
   receipt: Receipt;
   destination?: Ref | null;
+  case_counts?: Receipt["case_counts"];
 };
 
 const states: Record<DeliveryStatus, [string, string]> = {
@@ -20,7 +21,7 @@ const states: Record<DeliveryStatus, [string, string]> = {
 };
 const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 2 };
 
-export type ComparisonFilters = { query: string; status: string };
+export type ComparisonFilters = { query: string; status: string; issuesOnly: boolean };
 
 export function ComparisonHistory({ api, filters, changeFilters, openReceipt, focusId, onFocusRestored }: {
   api: API; filters: ComparisonFilters; changeFilters: (next: ComparisonFilters) => void;
@@ -32,7 +33,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
   const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const { query, status } = filters;
+  const { query, status, issuesOnly } = filters;
 
   useEffect(() => {
     let active = true;
@@ -55,12 +56,14 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
   const matches = (deliveries ?? []).map((item) => ({
     ...item, title: t(...(deliveryLabels[item.operation]?.heading ?? ["Comparación", "Comparison"])),
   })).filter((item) => (!status || item.receipt.status === status)
+    && (!issuesOnly || (item.case_counts?.issues ?? 0) > 0)
     && searchText(item.card_title + " " + item.title).includes(needle))
     .sort((left, right) => priority[left.receipt.status] - priority[right.receipt.status]);
 
   function updateReceipt(item: Delivery, receipt: Receipt) {
     setDeliveries((current) => current?.map((row) => row.id === item.id ? {
       ...row, receipt, destination: receipt.details?.comparison?.file ?? receipt.result,
+      case_counts: receipt.case_counts,
     } : row));
     setNotice(t("Estado actualizado", "Status updated") + " · " + item.card_title + " · " + t(...states[receipt.status]));
   }
@@ -90,6 +93,10 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
                 {Object.entries(states).map(([key, label]) => <option value={key} key={key}>{t(...label)}</option>)}
               </select>
             </label>
+            <button type="button" className="secondary small" aria-pressed={issuesOnly}
+              onClick={() => changeFilters({ ...filters, issuesOnly: !issuesOnly })}>
+              {t("Con incidencias", "With issues")}
+            </button>
           </div>
           {notice && <p className="family-sr-only" role="status">{notice}</p>}
           {matches.length === 0 && <p role="status">{t("No hay comparaciones con estos filtros.", "No comparisons match these filters.")}</p>}
@@ -132,6 +139,9 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
     <li id={"comparison-list-" + item.id} tabIndex={-1}>
       <h3>{item.card_title}</h3>
       <p>{item.title} · {t(...states[receipt.status])}</p>
+      {item.case_counts && (
+        <p>{t("Casos con incidencias", "Cases with issues")} {item.case_counts.issues} {t("de", "of")} {item.case_counts.cases}</p>
+      )}
       <div className="family-source-actions">
         {(pending || canRetry) && (
           <button type="button" className="secondary small" disabled={busy} onClick={() => void check()}>
