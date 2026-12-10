@@ -22,6 +22,7 @@ CASES = [
     ('hoard://dorian/source-reference/fixture', '/#/source/fixture'),
     ('hoard://dorian/comparison/synthetic-card.receipt', '/#/comparison/synthetic-card.receipt'),
     ('hoard://dorian/comparison/synthetic-card.receipt#case:a%2Fb%20%232', '/#/comparison/synthetic-card.receipt?case=a%2Fb%20%232'),
+    ('hoard://dorian/comparison/synthetic-card.receipt#against:fictional-run', '/#/comparison/synthetic-card.receipt?against=fictional-run'),
 ]
 for kind in ('review', 'subject', 'persona', 'person', 'card', 'conversation', 'turn',
              'trial', 'decision-example', 'decision-trial'):
@@ -65,7 +66,7 @@ def test_open_patterns_are_valid_for_the_hub(tmp_path):
     answer = hub_resolve(tmp_path, [])
     assert answer['errors'] == [] and answer['patterns'] == len(declared)
     assert len([entry for entry in declared if 'locator' not in entry]) == len({uri.split('/')[3].split('#')[0] for uri, _ in CASES})
-    assert [entry['locator'] for entry in declared if 'locator' in entry] == ['case:{case_id}']
+    assert [entry['locator'] for entry in declared if 'locator' in entry] == ['case:{case_id}', 'against:{comparison_id}']
 
 
 def test_each_uri_opens_the_exact_item_and_the_rest_open_home(tmp_path):

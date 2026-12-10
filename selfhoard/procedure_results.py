@@ -118,5 +118,6 @@ def read_procedure_progress(archive, card_id, request_id, previous_request_id=No
             counts[change] += 1
     return {
         'id': current['id'], 'total_cases': len(current_cases), 'matches': matches, 'baseline': baseline,
+        'ref': {**current['ref'], 'locator': 'against:' + baseline['request_id']} if baseline else None,
         'cases': cases, 'changed_cases': sum(bool(case['changes']) for case in cases), 'change_counts': counts,
     }

@@ -96,7 +96,7 @@ function Workspace({
   const [linked, setLinkedState] = useState<LinkedItem | null>(null);
   const setLinked = (item: LinkedItem | null) => {
     if (item?.kind === "comparison" || linkedItem(window.location.hash)?.kind === "comparison") {
-      const hash = item?.kind === "comparison" ? comparisonHref(item.id, item.caseKey) : "";
+      const hash = item?.kind === "comparison" ? comparisonHref(item.id, item.caseKey, item.previousRequestId) : "";
       if (hash !== window.location.hash) {
         window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
       }

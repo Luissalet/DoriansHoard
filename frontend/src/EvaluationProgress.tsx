@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { CopyFamilyAddress } from "./Family";
 import { comparisonHref } from "./open-uri";
 import { API, useText } from "./shared";
 
@@ -13,8 +14,11 @@ type Progress = {
   change_counts?: Record<Change, number>;
 };
 
-export function EvaluationProgress({ api, path, renderArchive }: {
+export const evaluationProgressId = (id: string) => "evaluation-progress-" + id;
+
+export function EvaluationProgress({ api, path, renderArchive, deliveryId, previousRequestId }: {
   api: API; path: string; renderArchive: (baseline: PreviousEvaluation) => ReactNode;
+  deliveryId?: string; previousRequestId?: string;
 }) {
   const t = useText();
   const [progress, setProgress] = useState<Progress>();
@@ -23,26 +27,38 @@ export function EvaluationProgress({ api, path, renderArchive }: {
   const [error, setError] = useState(false);
   const [changesOnly, setChangesOnly] = useState(false);
   const [changeType, setChangeType] = useState<Change | "">("");
+  const panel = useRef<HTMLDetailsElement>(null);
+  const lastLoad = useRef(0);
+
+  useEffect(() => {
+    if (!previousRequestId) return;
+    if (panel.current) panel.current.open = true;
+    void load(previousRequestId);
+  }, [previousRequestId]);
 
   async function load(requestId = "") {
+    const attempt = ++lastLoad.current;
     setSelected(requestId);
     setLoading(true);
     setError(false);
     try {
       const result = await api<Progress>(path +
         (requestId ? "?previous_request_id=" + encodeURIComponent(requestId) : ""));
-      setProgress(result);
-      setSelected(result.baseline?.request_id ?? "");
+      if (attempt === lastLoad.current) {
+        setProgress(result);
+        setSelected(result.baseline?.request_id ?? "");
+      }
     } catch {
-      setError(true);
+      if (attempt === lastLoad.current) setError(true);
     } finally {
-      setLoading(false);
+      if (attempt === lastLoad.current) setLoading(false);
     }
   }
 
   return (
-    <details onToggle={(event) => {
-      if (event.currentTarget.open && !loading) void load(selected);
+    <details ref={panel} id={deliveryId ? evaluationProgressId(deliveryId) : undefined} tabIndex={-1}
+      onToggle={(event) => {
+      if (event.currentTarget.open && !previousRequestId && !loading) void load(selected);
     }}>
       <summary>{t("Comparar con una evaluación anterior", "Compare with an earlier evaluation")}</summary>
       {progress && progress.matches.length > 1 && (
@@ -67,6 +83,8 @@ export function EvaluationProgress({ api, path, renderArchive }: {
       {!loading && !error && progress && (progress.baseline ? (
         <>
           {renderArchive(progress.baseline)}
+          <CopyFamilyAddress kind="comparison" id={progress.id} locator={"against:" + progress.baseline.request_id}
+            label={t("Copiar dirección del contraste", "Copy comparison address")} />
           <EvaluationChanges progress={progress} baseline={progress.baseline}
             changesOnly={changesOnly} toggleChanges={() => setChangesOnly((current) => !current)}
             changeType={changeType} selectChange={setChangeType} />

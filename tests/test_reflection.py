@@ -657,6 +657,8 @@ def test_archived_procedure_progress_keeps_each_baseline_and_exact_case_links(me
         previous_uri = progress['baseline']['ref']['uri']
         assert progress['baseline']['archive_uri'] == expected['uri']
         assert report.endswith(current_ref)
+        assert progress['ref']['locator'] == 'against:' + baseline
+        assert current_ref + '#against:' + baseline in report
         assert current_ref + '#case:synthetic%20case' in report
         assert previous_uri + '#case:synthetic%20case' in report
         assert 'Antes · A cumple · B no cumple' in report

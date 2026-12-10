@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { API, searchText, useText } from "./shared";
 import { CopyFamilyAddress, openFamilyItem, useFamilyArrival } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
-import { EvaluationProgress } from "./EvaluationProgress";
+import { EvaluationProgress, evaluationProgressId } from "./EvaluationProgress";
 import { EvaluationFilePreview } from "./EvaluationFilePreview";
 import { deliveryLabels } from "./comparison-labels";
 import { comparisonHref, LinkedItem } from "./open-uri";
@@ -86,13 +86,16 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
   const projectReady = Boolean(project.uri.trim() && project.revision.trim());
   const targetDelivery = target ? material?.deliveries.find((item) => item.id === target.id) : undefined;
   const targetCase = targetDelivery?.evaluation?.cases.find((item) => item.key === target?.caseKey);
+  const addressedProgress = targetDelivery?.evaluation && target?.previousRequestId;
   const arrivalId = targetDelivery && target
-    ? targetCase ? caseElementId(target.id, targetCase.key) : "comparison-receipt-" + target.id
+    ? addressedProgress ? evaluationProgressId(target.id)
+      : targetCase ? caseElementId(target.id, targetCase.key) : "comparison-receipt-" + target.id
     : null;
   const arrival = useFamilyArrival(
     targetDelivery ? target : null,
     arrivalId,
-    targetCase ? t("Caso", "Case") + " " + targetCase.key
+    addressedProgress ? t("Contraste de evaluaciones", "Evaluation comparison")
+      : targetCase ? t("Caso", "Case") + " " + targetCase.key
       : t(...(deliveryLabels[targetDelivery?.operation ?? ""]?.heading ?? ["Recibo de comparación", "Comparison receipt"])),
   );
 
@@ -215,6 +218,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     )}
                     <ComparisonResult api={api} path={path} operation={operation} receipt={receipt}
                       deliveryId={id} targetCaseKey={targetDelivery?.id === id ? targetCase?.key : undefined}
+                      previousRequestId={targetDelivery?.id === id ? target?.previousRequestId : undefined}
                       evaluation={evaluation} archiveUri={archive_uri} sending={sending}
                       prepareCases={evaluation && !historyOnly && variants && configuration?.cases && configuration.success
                         ? (keys) => restore(variants, configuration, keys) : undefined}
@@ -665,9 +669,9 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
 }
 
 function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCaseKey,
-  evaluation, archiveUri, sending, retry, prepareCases }: {
+  evaluation, archiveUri, sending, retry, prepareCases, previousRequestId }: {
   api: API; path: string; operation: string; receipt: Receipt; evaluation?: Evaluation; archiveUri?: string;
-  deliveryId?: string; targetCaseKey?: string;
+  deliveryId?: string; targetCaseKey?: string; previousRequestId?: string;
   sending: boolean; retry: () => void; prepareCases?: (keys: ReadonlySet<string>) => void;
 }) {
   const t = useText();
@@ -726,6 +730,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
             : t("Archivar evaluación en Kafka", "File evaluation in Kafka")} />
       )}
       {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"}
+        deliveryId={deliveryId} previousRequestId={previousRequestId}
         renderArchive={(baseline) => <ComparisonArchive key={baseline.request_id} api={api}
           path={receiptPath + "/archive-procedure-progress?previous_request_id=" + encodeURIComponent(baseline.request_id)}
           savedUri={baseline.archive_uri} fileLabel={t("Archivar comparación en Kafka", "File comparison in Kafka")} />}

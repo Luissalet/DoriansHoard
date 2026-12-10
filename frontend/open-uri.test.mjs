@@ -10,9 +10,14 @@ test("the manifest and the interface agree on each family address", () => {
   }));
   const alias = { uri: "hoard://dorian/source-reference/{id}", path: "/#/source/{id}" };
   const caseRoute = { uri: "hoard://dorian/comparison/{id}", locator: "case:{case_id}", path: "/#/comparison/{id}?case={case_id}" };
-  assert.deepEqual(new Set(manifest["x-family"].open), new Set([...normalRoutes, alias, caseRoute]));
+  const contrastRoute = { uri: "hoard://dorian/comparison/{id}", locator: "against:{comparison_id}",
+    path: "/#/comparison/{id}?against={comparison_id}" };
+  assert.deepEqual(new Set(manifest["x-family"].open), new Set([...normalRoutes, alias, caseRoute, contrastRoute]));
   assert.equal(familyUri("comparison", "fixture", "case:a/b #2"), "hoard://dorian/comparison/fixture#case:a%2Fb%20%232");
   assert.deepEqual(linkedItem("#/comparison/fixture?case=a%2Fb%20%232"), { kind: "comparison", id: "fixture", caseKey: "a/b #2" });
+  assert.equal(familyUri("comparison", "fixture", "against:fictional"), "hoard://dorian/comparison/fixture#against:fictional");
+  assert.deepEqual(linkedItem("#/comparison/fixture?against=fictional"),
+    { kind: "comparison", id: "fixture", previousRequestId: "fictional" });
   assert.deepEqual(linkedItem(alias.path.replace("/#", "#").replace("{id}", "evidence")), {
     kind: "source", id: "evidence",
   });

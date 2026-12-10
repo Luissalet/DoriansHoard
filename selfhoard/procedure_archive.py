@@ -67,6 +67,7 @@ def progress_report_text(current, previous, progress):
     sent = current['configuration']
     lines = [
         'Comparación de evaluaciones de procedimientos',
+        'Abrir contraste · ' + describe_report_ref(progress['ref']),
         'Recibo anterior · ' + describe_report_ref(previous['ref']),
         'Recibo actual · ' + describe_report_ref(current['ref']),
         'Proyecto · ' + describe_report_ref(sent['project']),
