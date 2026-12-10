@@ -721,10 +721,15 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       )}
       {ownerReview && <StyleContrast api={api} path={receiptPath + "/style-contrast"} />}
       {(ownerReview || externalJudgment || evaluation) && (
-        <ComparisonArchive api={api} path={receiptPath + archivePath}
-          savedUri={archiveUri} styleJudgment={ownerReview || externalJudgment} />
+        <ComparisonArchive api={api} path={receiptPath + archivePath} savedUri={archiveUri}
+          fileLabel={ownerReview || externalJudgment ? t("Archivar juicio en Kafka", "File judgment in Kafka")
+            : t("Archivar evaluación en Kafka", "File evaluation in Kafka")} />
       )}
-      {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"} />}
+      {evaluation && <EvaluationProgress api={api} path={receiptPath + "/procedure-progress"}
+        renderArchive={(baseline) => <ComparisonArchive key={baseline.request_id} api={api}
+          path={receiptPath + "/archive-procedure-progress?previous_request_id=" + encodeURIComponent(baseline.request_id)}
+          savedUri={baseline.archive_uri} fileLabel={t("Archivar comparación en Kafka", "File comparison in Kafka")} />}
+      />}
       {(evaluation || !!receipt.details?.cases?.length) && (
         <EvaluationResults api={api} deliveryId={deliveryId} targetCaseKey={targetCaseKey}
           prepareCases={prepareCases} sending={sending}
@@ -735,8 +740,8 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
   );
 }
 
-function ComparisonArchive({ api, path, savedUri, styleJudgment }: {
-  api: API; path: string; savedUri?: string; styleJudgment: boolean;
+function ComparisonArchive({ api, path, savedUri, fileLabel }: {
+  api: API; path: string; savedUri?: string; fileLabel: string;
 }) {
   const t = useText();
   const [created, setCreated] = useState("");
@@ -762,8 +767,7 @@ function ComparisonArchive({ api, path, savedUri, styleJudgment }: {
     <div className="family-source-actions">
       {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
         <button type="button" className="secondary small" disabled={busy} onClick={() => void archive()}>
-          {busy ? t("Archivando informe…", "Filing report…")
-            : styleJudgment ? t("Archivar juicio en Kafka", "File judgment in Kafka") : t("Archivar evaluación en Kafka", "File evaluation in Kafka")}
+          {busy ? t("Archivando informe…", "Filing report…") : fileLabel}
         </button>
       )}
       {created && <span role="status">{t("Informe archivado.", "Report filed.")}</span>}

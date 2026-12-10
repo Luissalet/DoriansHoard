@@ -118,7 +118,7 @@ def make_server(url: str, token: str):
 
     @server.tool(annotations=read)
     async def read_procedure_progress(card_id: str, request_id: str, previous_request_id: str | None = None) -> dict:
-        """Compare evaluation outcomes on cases with identical inputs and expected results."""
+        """Compare matching evaluation cases and read the related archived report address when available."""
         return await call('read_procedure_progress', {
             'card_id': card_id, 'request_id': request_id, 'previous_request_id': previous_request_id,
         })

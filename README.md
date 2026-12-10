@@ -118,7 +118,7 @@ In **Evaluate procedures in Pygmalion**, enter the two procedure references, cas
 
 **Preview case files** reads the saved revision of a case input, expected output or result registered in Atlas. Partial previews are marked, and the original file links remain available.
 
-**Compare with an earlier evaluation** shows changes for cases that used the same project, procedures, criteria, inputs and expected results. Each comparison links to the exact earlier and current cases.
+**Compare with an earlier evaluation** shows changes for cases that used the same project, procedures, criteria, inputs and expected results. Each comparison links to the exact earlier and current cases. **File comparison in Kafka** saves the selected comparison with both receipts and their linked cases. That pair keeps its own report address.
 
 **File evaluation in Kafka** files a report with the cases, criteria and results, with links to the original evaluation and the exact receipt. The receipt remembers the saved document so you can open it later.
 

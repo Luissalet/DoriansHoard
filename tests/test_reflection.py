@@ -13,7 +13,7 @@ from selfhoard.card_comparisons import (
 )
 from selfhoard.reflection import Reflection, PersonaInput, CardInput, CardReview, ChatPreviewInput, ReflectionAnswer, ExpressionPattern
 from selfhoard.providers import ProviderManager, ProviderInput
-from selfhoard.procedure_archive import archive_procedure_evaluation
+from selfhoard.procedure_archive import archive_procedure_evaluation, archive_procedure_progress
 from selfhoard.procedure_results import read_evaluation_file_preview, read_procedure_progress
 from selfhoard.style_review_archive import archive_external_style_judgment, archive_owner_style_review
 from selfhoard.decisions import Decisions, DecisionVault, EpisodeInput, PredictInput, BlindAnswer
@@ -614,6 +614,51 @@ def test_procedure_comparison_keeps_cases_checks_and_the_result_ref(memory, monk
     assert calls[1][2]['payload'] == payload
     assert send_procedures(memory, item['id'], rerun, 'personal') == fresh
     assert len(calls) == 2
+
+
+def test_archived_procedure_progress_keeps_each_baseline_and_exact_case_links(memory, monkeypatch):
+    item = card(memory)
+    file = {'uri': 'hoard://atlas/file/fictional', 'revision': 'fictional-r1'}
+    filings = []
+
+    def call(app, tool, args, **options):
+        if (app, tool) == ('pygmalion', 'evaluate_procedure_pair'):
+            return {'ok': True, 'result': {
+                'status': 'done', 'request_id': args['request_id'],
+                'result': {'uri': 'hoard://galton/run/' + args['request_id'], 'revision': 'run-r1'},
+                'details': {'cases': [{'key': 'synthetic case', 'left_pass': True, 'right_pass': False}]},
+            }}
+        assert (app, tool) == ('kafka', 'doc_add_text')
+        filings.append(args['text'])
+        return {'ok': True, 'result': {'documents': [{'id': f'fictional-report-{len(filings)}'}]}}
+
+    monkeypatch.setattr(family, 'call', call)
+    draft = ProcedureInput(
+        project=Ref(uri='hoard://atlas/project/example', revision='project-r1'),
+        variants={'left': file, 'right': file},
+        cases=[{'key': 'synthetic case', 'input': file, 'expected': file}],
+        success=[{'key': 'status', 'field': 'status', 'op': 'eq', 'expected': 'ready'}],
+    )
+    first, second, current = [
+        send_procedures(memory, item['id'], draft.model_copy(update={'draft_id': str(index)}), 'personal')['request_id']
+        for index in range(3)
+    ]
+
+    initial = archive_procedure_progress(memory, item['id'], current, first)
+    assert archive_procedure_progress(memory, item['id'], current, first) == initial
+    different = archive_procedure_progress(memory, item['id'], current, second)
+    assert initial['uri'] != different['uri'] and len(filings) == 2
+
+    current_ref = read_procedure_evaluation(memory, item['id'], current)['ref']['uri']
+    for baseline, expected, report in zip((first, second), (initial, different), filings):
+        progress = read_procedure_progress(memory, item['id'], current, baseline)
+        previous_uri = progress['baseline']['ref']['uri']
+        assert progress['baseline']['archive_uri'] == expected['uri']
+        assert report.endswith(current_ref)
+        assert current_ref + '#case:synthetic%20case' in report
+        assert previous_uri + '#case:synthetic%20case' in report
+        assert 'Antes · A cumple · B no cumple' in report
+        assert 'Ahora · A cumple · B no cumple' in report
 
 
 def test_archived_evaluation_keeps_the_report_and_source_addresses(memory, monkeypatch):

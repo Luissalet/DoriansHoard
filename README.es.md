@@ -118,7 +118,7 @@ En **Evaluar procedimientos en Pygmalion**, indica las referencias de los dos pr
 
 **Vista previa de archivos del caso** consulta la revisión guardada de una entrada, un resultado esperado o una salida registrada en Atlas. La vista indica cuando solo puede mostrar el comienzo del archivo y conserva el acceso al original.
 
-**Comparar con una evaluación anterior** muestra qué cambió en los casos que usaron el mismo proyecto, procedimientos, criterios, entradas y resultados esperados. Cada comparación enlaza con los casos exactos de las dos evaluaciones.
+**Comparar con una evaluación anterior** muestra qué cambió en los casos que usaron el mismo proyecto, procedimientos, criterios, entradas y resultados esperados. Cada comparación enlaza con los casos exactos de las dos evaluaciones. **Archivar comparación en Kafka** guarda el contraste elegido con ambos recibos y sus casos. Cada pareja de recibos conserva la dirección de su informe.
 
 **Archivar evaluación en Kafka** guarda un informe con los casos, criterios y resultados y con enlaces a la evaluación original y al recibo exacto. El recibo recuerda el documento guardado para poder abrirlo más tarde.
 

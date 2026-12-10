@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { comparisonHref } from "./open-uri";
 import { API, useText } from "./shared";
 
 type Outcome = { left: boolean | null; right: boolean | null };
-type PreviousEvaluation = { id: string; request_id: string; common_cases: number };
+type PreviousEvaluation = { id: string; request_id: string; common_cases: number; archive_uri?: string };
 type Progress = {
   id: string; total_cases: number; changed_cases: number;
   matches: PreviousEvaluation[]; baseline: PreviousEvaluation | null;
   cases: { key: string; before: Outcome; after: Outcome }[];
 };
 
-export function EvaluationProgress({ api, path }: { api: API; path: string }) {
+export function EvaluationProgress({ api, path, renderArchive }: {
+  api: API; path: string; renderArchive: (baseline: PreviousEvaluation) => ReactNode;
+}) {
   const t = useText();
   const [progress, setProgress] = useState<Progress>();
   const [selected, setSelected] = useState("");
@@ -58,7 +60,10 @@ export function EvaluationProgress({ api, path }: { api: API; path: string }) {
         </button>
       </div>}
       {!loading && !error && progress && (progress.baseline ? (
-        <EvaluationChanges progress={progress} baseline={progress.baseline} />
+        <>
+          {renderArchive(progress.baseline)}
+          <EvaluationChanges progress={progress} baseline={progress.baseline} />
+        </>
       ) : <p>{t("No hay una evaluación anterior con los mismos procedimientos, criterios y algún caso en común.",
         "There is no earlier evaluation with the same procedures, criteria and a matching case.")}</p>)}
     </details>
