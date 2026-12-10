@@ -91,7 +91,11 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         origin = request.headers.get('origin')
         if origin and origin != f'{request.url.scheme}://{request.url.netloc}':
             return JSONResponse({'error': 'origin_denied'}, status_code=403)
-        if request.url.path.startswith('/api/') and request.url.path not in ('/api/session', *COPILOT_PUBLIC_PATHS, *fam_open.OPEN_PUBLIC_PATHS):
+        # /api/status carries only the version and the memory counters, so the local Hub reads it like any other
+        # app's status (with or without its bearer header) and no owner session is needed for it.
+        if request.url.path == '/api/status' and request.method in ('GET', 'HEAD'):
+            pass
+        elif request.url.path.startswith('/api/') and request.url.path not in ('/api/session', *COPILOT_PUBLIC_PATHS, *fam_open.OPEN_PUBLIC_PATHS):
             if request.headers.get('authorization'):
                 return JSONResponse({'error': 'owner_session_required'}, status_code=403)
             if request.cookies.get('hoard_session') not in sessions:

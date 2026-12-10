@@ -27,6 +27,12 @@ def test_api_requires_session_and_csrf_header(client):
     assert client.get('/api/archive').status_code==200
 
 
+def test_status_is_readable_by_the_local_hub(client):
+    # The Hub sends its bearer header and has no owner session: the status block still answers.
+    answer = client.get('/api/status', headers={'Authorization': 'Bearer hub'})
+    assert answer.status_code == 200 and answer.json()['mode'] == 'local' and 'knowledge' in answer.json()
+
+
 def test_cross_origin_and_dns_rebinding_denied(client):
     init(client)
     for headers in [{'Origin':'https://evil.example'},{'Host':'evil.example'},{'Sec-Fetch-Site':'cross-site'}]:
