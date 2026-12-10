@@ -772,7 +772,11 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
 }) {
   const t = useText();
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const shown = issuesOnly ? cases.filter((item) => hasEvaluationIssue(item) || item.key === targetCaseKey) : cases;
+  const [caseQuery, setCaseQuery] = useState("");
+  const needle = searchText(caseQuery.trim());
+  const matches = cases.filter((item) => (!issuesOnly || hasEvaluationIssue(item)) && searchText(item.key).includes(needle));
+  const matchingCases = new Set(matches);
+  const shown = cases.filter((item) => matchingCases.has(item) || item.key === targetCaseKey);
   const outcome = (passed: boolean | null) => passed === true ? t("cumple", "passes")
     : passed === false ? t("no cumple", "fails") : t("sin resultado", "no result");
   return (
@@ -787,15 +791,22 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
           )}
         </p>
       )}
-      <button type="button" className="text-button" aria-pressed={issuesOnly} onClick={() => setIssuesOnly((only) => !only)}>
-        {t("Solo incidencias", "Issues only")}
-      </button>
-      {shown.length === 0 && <p role="status">{cases.length
-        ? t("No hay incidencias.", "No issues.") : t("No hay casos guardados.", "No cases have been saved.")}</p>}
+      {cases.length > 0 && <div className="family-source-actions">
+        <label className="inbox-search">{t("Buscar casos", "Find cases")}
+          <input type="search" value={caseQuery} onChange={(event) => setCaseQuery(event.target.value)} />
+        </label>
+        <button type="button" className="text-button" aria-pressed={issuesOnly} onClick={() => setIssuesOnly((only) => !only)}>
+          {t("Solo incidencias", "Issues only")}
+        </button>
+      </div>}
+      {matches.length === 0 && <p role="status">{!cases.length ? t("No hay casos guardados.", "No cases have been saved.")
+        : needle ? t("No hay casos que coincidan con la búsqueda.", "No cases match the search.")
+          : t("No hay incidencias.", "No issues.")}</p>}
       {shown.length > 0 && <ul className="family-source-results">
         {shown.map((item) => (
           <li key={item.key} id={deliveryId ? caseElementId(deliveryId, item.key) : undefined} tabIndex={-1}>
             <p><strong>{item.key}</strong> · A {outcome(item.left_pass)} · B {outcome(item.right_pass)}</p>
+            {!matchingCases.has(item) && <p className="muted">{t("Caso abierto por enlace.", "Case opened from a link.")}</p>}
             <div className="family-source-actions">
               {item.left_output && <OpenComparisonRef api={api} destination={item.left_output} label={t("Abrir salida A", "Open output A")} />}
               {item.right_output && <OpenComparisonRef api={api} destination={item.right_output} label={t("Abrir salida B", "Open output B")} />}

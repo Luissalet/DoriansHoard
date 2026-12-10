@@ -204,7 +204,11 @@ test("opens, copies and reloads the exact family address of a comparison receipt
       { id: first, operation: "compare_style_pair", receipt: { status: "pending", request_id: "style-first" } },
       { id: second, operation: "evaluate_procedure_pair", receipt: {
         status: "done", request_id: "evaluation-second", result: { uri: "hoard://galton/run/fictional", revision: "synthetic-r1" },
-      }, evaluation: { cases: [{ key: caseKey, left_pass: false, right_pass: true }], left_passes: 0, right_passes: 1, unreported: 0 } },
+      }, evaluation: {
+        cases: [{ key: caseKey, left_pass: false, right_pass: true },
+          { key: "caso lámpara", left_pass: true, right_pass: true }],
+        left_passes: 1, right_passes: 2, unreported: 0,
+      } },
     ],
   } }));
   await page.goto("/#/comparison/" + second);
@@ -221,6 +225,15 @@ test("opens, copies and reloads the exact family address of a comparison receipt
   await expect(page.locator("html")).toHaveAttribute("data-copied-address", uri + "#case:phase%20a%2Fb%20%232");
   await page.reload();
   await expect(addressedCase).toBeFocused();
+  const search = receipt.getByRole("searchbox", { name: "Buscar casos" });
+  await search.fill("lampara");
+  const passingCase = receipt.getByRole("listitem").filter({ hasText: "caso lámpara" });
+  await expect(passingCase).toBeVisible();
+  await expect(addressedCase).toBeVisible();
+  await receipt.getByRole("button", { name: "Solo incidencias" }).click();
+  await expect(passingCase).toHaveCount(0);
+  await expect(receipt.getByText("No hay casos que coincidan con la búsqueda.")).toBeVisible();
+  await expect(addressedCase.getByText("Caso abierto por enlace.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
   const sections = page.getByRole("navigation", { name: "Secciones del reflejo" });
