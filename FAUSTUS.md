@@ -52,7 +52,7 @@ El selector de proyectos consulta `atlas_projects` en el ámbito activo y conser
 
 Un receptor puede llamar a `read_comparison_input` con la clave del envío y una referencia exacta para recuperar su contenido en Dorian. La herramienta usa el permiso existente de lectura de evidencias. **Ver variantes enviadas** usa esa lectura para los elementos locales y la apertura de la familia para las variantes externas, con el localizador del envío si lo hay.
 
-El panel de la ficha distingue el juicio recibido, la comparación de estilo y la evaluación, y lleva al recibo tras cada envío o consulta.
+El panel de la ficha distingue el juicio recibido, la comparación de estilo y la evaluación, y lleva al recibo tras cada envío o consulta. Los enlaces a un recibo o a un caso de evaluación conservan el destino cuando se recarga la página.
 
 **Reflejo → Comparaciones** reúne los recibos de las fichas. `list_comparison_deliveries` devuelve por MCP el listado resumido y el destino del resultado cuando está disponible, con los pendientes y fallidos primero. Cada entrada devuelve una referencia `hoard://dorian/comparison/…` que abre la ficha y enfoca el recibo exacto. Desde el listado se puede consultar el estado de cada envío y abrir el resultado. La misma dirección del recibo se puede copiar desde la ficha.
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { comparisonResumePath, OpenComparisonRef, type Receipt, type Ref } from "./CardComparisons";
 import { deliveryLabels } from "./comparison-labels";
+import { comparisonHref } from "./open-uri";
 import { API, searchText, useText } from "./shared";
 
 type DeliveryStatus = Receipt["status"];
@@ -150,7 +151,7 @@ function ComparisonHistoryRow({ api, item, update, openReceipt }: {
           </button>
         )}
         {receipt.status === "done" && destination && <OpenComparisonRef api={api} destination={destination} label={t(...resultLabel)} />}
-        <a className="text-button" href={"#/comparison/" + encodeURIComponent(item.id)} onClick={(event) => {
+        <a className="text-button" href={comparisonHref(item.id)} onClick={(event) => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
           event.preventDefault();
           openReceipt(item.id);

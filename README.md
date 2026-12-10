@@ -106,7 +106,7 @@ After choosing two replies and an Atlas project, **Compare style in Hyde** sends
 
 On a saved delivery, **View sent variants** shows both submitted revisions and any locators, in order. Open local replies at their turns and external variants in the app that owns them.
 
-Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt.
+Results and pending deliveries appear above the form, with separate actions to open a received judgment, style comparison or evaluation. Sending or checking a delivery moves focus to its receipt. Reloading a direct link restores focus to that receipt or to its selected evaluation case.
 
 **Reflection → Comparisons** collects deliveries from all cards. Search by card or comparison type and filter by status. Pending and failed deliveries appear before completed ones. From the list you can check a pending delivery, retry a recoverable failure or open the finished result. **Open receipt** goes directly to that entry on its card. **Back to Comparisons** restores the search, status filter and focus to the entry in the list. **Copy address** gives you a family address that opens the same receipt.
 

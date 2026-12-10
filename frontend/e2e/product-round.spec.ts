@@ -183,7 +183,7 @@ test("checks and retries comparison deliveries from the overview and opens their
   await expect(first).toHaveCount(0);
 });
 
-test("opens and copies the exact family address of a comparison receipt", async ({ page }) => {
+test("opens, copies and reloads the exact family address of a comparison receipt", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const card = { id: "synthetic-address-card", title: "Ficha para dos recibos", kind: "memory", state: "disputed",
     attribution: "attributed", text: "Un recuerdo ficticio." };
@@ -219,7 +219,13 @@ test("opens and copies the exact family address of a comparison receipt", async 
   await expect(addressedCase).toBeFocused();
   await addressedCase.getByRole("button", { name: "Copiar dirección del caso", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-copied-address", uri + "#case:phase%20a%2Fb%20%232");
+  await page.reload();
+  await expect(addressedCase).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const sections = page.getByRole("navigation", { name: "Secciones del reflejo" });
+  await sections.getByRole("button", { name: "Retrato", exact: true }).click();
+  await expect(page).toHaveURL((url) => !url.hash);
 });
 
 test("puts comparison receipts first and focuses the result after checking it on a phone", async ({ page }) => {

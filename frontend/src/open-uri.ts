@@ -26,6 +26,11 @@ export function linkedItem(hash: string | null | undefined): LinkedItem | null {
   return caseKey === undefined ? { kind, id } : { kind, id, caseKey };
 }
 
+export function comparisonHref(id: string, caseKey?: string): string {
+  const target = "#/comparison/" + encodeURIComponent(id);
+  return caseKey === undefined ? target : target + "?case=" + encodeURIComponent(caseKey);
+}
+
 export function familyUri(kind: ItemKind, id: string, locator?: string): string {
   const fragment = locator ? "#" + encodeURIComponent(locator).replace(/%3A/g, ":") : "";
   return `hoard://dorian/${kind}/${encodeURIComponent(id)}${fragment}`;

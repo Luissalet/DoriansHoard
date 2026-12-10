@@ -3,7 +3,7 @@ import { API, searchText, useText } from "./shared";
 import { CopyFamilyAddress, openFamilyItem, useFamilyArrival } from "./Family";
 import { ComparisonFiles } from "./ComparisonFiles";
 import { deliveryLabels } from "./comparison-labels";
-import { LinkedItem } from "./open-uri";
+import { comparisonHref, LinkedItem } from "./open-uri";
 
 export type Ref = { uri: string; revision: string; locator?: string };
 type Reply = { id: string; ref: Ref; question: string; text: string; direct: boolean };
@@ -229,7 +229,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     {related_receipts?.length ? (
                       <div className="family-source-actions">
                         {related_receipts.map((related, index) => (
-                          <a key={related.id} className="text-button" href={"#/comparison/" + encodeURIComponent(related.id)}>
+                          <a key={related.id} className="text-button" href={comparisonHref(related.id)}>
                             {operation === "compare_style_pair" ? t("Abrir juicio adjunto", "Open attached judgment")
                               : t("Abrir envío original", "Open original delivery")}
                             {related_receipts.length > 1 && " " + (index + 1)}
@@ -873,7 +873,7 @@ function StyleContrast({ api, path }: { api: API; path: string }) {
               <strong>{t("Juicio externo", "External judgment")}</strong>
               {external.prompt && <p>{external.prompt}</p>}
               {external.chosen && <JudgmentSummary chosen={external.chosen} reason={external.reason ?? ""} />}
-              <a className="text-button" href={"#/comparison/" + encodeURIComponent(external.id)}>
+              <a className="text-button" href={comparisonHref(external.id)}>
                 {t("Abrir recibo externo", "Open external receipt")}
               </a>
             </div>

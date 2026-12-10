@@ -39,7 +39,7 @@ import { Agents } from "./Agents";
 import { Reflection } from "./Reflection";
 import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
-import { itemPages, linkedItem, LinkedItem } from "./open-uri";
+import { comparisonHref, itemPages, linkedItem, LinkedItem } from "./open-uri";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FamilySources, FileFamilyItem, PublishSourceReference, RelatedSources, SourceFollowUps } from "./FamilySources";
 
@@ -93,7 +93,16 @@ function Workspace({
   const detailRef = useRef<HTMLElement>(null);
   const emptyPendingRef = useRef<HTMLHeadingElement>(null);
   const sourceSearchRef = useRef<HTMLInputElement>(null);
-  const [linked, setLinked] = useState<LinkedItem | null>(null);
+  const [linked, setLinkedState] = useState<LinkedItem | null>(null);
+  const setLinked = (item: LinkedItem | null) => {
+    if (item?.kind === "comparison" || linkedItem(window.location.hash)?.kind === "comparison") {
+      const hash = item?.kind === "comparison" ? comparisonHref(item.id, item.caseKey) : "";
+      if (hash !== window.location.hash) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+      }
+    }
+    setLinkedState(item);
+  };
   const [reviewing, setReviewing] = useState(false);
   const api: API = async (path, data, method) => {
     let response: Response;
@@ -143,7 +152,7 @@ function Workspace({
   useEffect(() => {
     let live = true;
     setReady(false);
-    setLinked(null);
+    setLinkedState(null);
     setReviewing(false);
     setSelected(null);
     setSourceId(null);
@@ -191,6 +200,10 @@ function Workspace({
     setSourceId(null);
     setNotice("");
   };
+  const switchSpace = () => {
+    setLinked(null);
+    setSpace(space === "personal" ? "demo" : "personal");
+  };
   const openSource = (id: string) => {
     setLinked({ kind: "source", id, local: true });
     setSourceId(id);
@@ -206,8 +219,13 @@ function Workspace({
     if (!ready) return;
     const openLinked = () => {
       const target = linkedItem(window.location.hash);
-      if (!target) return;
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (!target) {
+        if (!window.location.hash) setLinkedState((current) => current?.kind === "comparison" ? null : current);
+        return;
+      }
+      if (target.kind !== "comparison") {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
       const event = target.kind === "review"
         ? archiveRef.current.events.find((entry) => entry.id === target.id)
         : undefined;
@@ -387,7 +405,7 @@ function Workspace({
           <button
             className="space-switch"
             disabled={busy}
-            onClick={() => setSpace(space === "personal" ? "demo" : "personal")}
+            onClick={switchSpace}
           >
             <span className="avatar">{space === "personal" ? "P" : "D"}</span>
             <span>
@@ -661,9 +679,7 @@ function Workspace({
                           {!result && (
                             <button
                               className="text-button"
-                              onClick={() =>
-                                setSpace(space === "demo" ? "personal" : "demo")
-                              }
+                              onClick={switchSpace}
                             >
                               {space === "personal"
                                 ? t(

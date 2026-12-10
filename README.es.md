@@ -106,7 +106,7 @@ Tras elegir dos respuestas y el proyecto de Atlas, **Comparar estilo en Hyde** e
 
 En un envío guardado, **Ver variantes enviadas** muestra en orden las dos revisiones remitidas y sus localizadores. Las respuestas locales enlazan con su turno y las variantes externas se abren en su aplicación de origen.
 
-Los resultados y pendientes aparecen antes del formulario, con acciones distintas para abrir un juicio recibido, una comparación de estilo o una evaluación. Al enviar o consultar, el foco va a su recibo.
+Los resultados y pendientes aparecen antes del formulario, con acciones distintas para abrir un juicio recibido, una comparación de estilo o una evaluación. Al enviar o consultar, el foco va a su recibo. Al recargar un enlace directo se recupera el foco del recibo o del caso de evaluación indicado.
 
 **Reflejo → Comparaciones** reúne los envíos de todas las fichas. Permite buscar por ficha o tipo y filtrar por estado. Los pendientes y fallidos aparecen antes de los completados. Desde el listado puedes consultar un pendiente, reintentar un envío recuperable o abrir el resultado. **Abrir recibo** lleva a esa entrada de la ficha. **Volver a Comparaciones** recupera la consulta, el filtro de estado y el foco en su fila. **Copiar dirección** da una dirección de familia que abre el mismo recibo.
 
