@@ -272,6 +272,19 @@
 .reflection-preview .reflection-actions {
   margin-top: 24px;
 }
+.rhythm-samples {
+  max-height: 36vh;
+  overflow: auto;
+}
+.rhythm-samples label {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.rhythm-samples small {
+  display: block;
+  color: var(--muted);
+}
 .reflection-expression {
   padding-top: 24px;
   border-top: 1px solid var(--line);

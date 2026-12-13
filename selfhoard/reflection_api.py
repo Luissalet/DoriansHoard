@@ -4,6 +4,7 @@ from pydantic import Field
 from .models import StrictModel
 from .reflection import PersonaInput, CardInput, CardReview, ChatPreviewInput, SendInput
 from .providers import ProviderInput
+from .speech_rhythm import RhythmInput, speech_rhythm
 from .procedure_archive import archive_procedure_evaluation, archive_procedure_progress
 from .procedure_results import (
     EvaluationFileRole, EvaluationNameInput, read_evaluation_file_preview, read_procedure_progress, set_evaluation_name,
@@ -44,6 +45,10 @@ def install(app, store, space_of, providers, vaults):
     def patch_persona(data: PersonaInput, request: Request):
         # Only the fields present in the body are merged into the stored portrait.
         return store(request).patch_persona({k: getattr(data, k) for k in data.model_fields_set})
+
+    @app.post('/api/reflection/speech-rhythm')
+    def rhythm(data: RhythmInput):
+        return speech_rhythm(data)
 
     @app.post('/api/reflection/cards')
     def card(data: CardInput, request: Request):

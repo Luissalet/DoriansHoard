@@ -73,6 +73,16 @@ def make_server(url: str, token: str):
         return await call('read_reflection', {'query':query,'offset':offset})
 
     @server.tool(annotations=read)
+    async def analyze_speech_rhythm(transcript: dict) -> dict:
+        """Preview attributed rhythm examples per speaker. Requires reflection.read and saves nothing.
+
+        Send segments [{start,end,text,speaker}] or words [{start,end,word,probability}]
+        in seconds. Labels are supplied, not inferred. Overlapping marks are omitted.
+        The owner selects excerpts in Memories and expression before review.
+        """
+        return await call('analyze_speech_rhythm', {'transcript': transcript})
+
+    @server.tool(annotations=read)
     async def read_evidence(id: str) -> dict:
         """Read a source by source_id. Requires evidence.read; may expose unreviewed text."""
         return await call('read_evidence', {'id': id})

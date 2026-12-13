@@ -22,6 +22,7 @@ La disponibilidad de las herramientas en una conversación ya abierta depende de
 | Identidad de la conexión | `connection_status` | Archivo fijo, nombre, caducidad, permisos y reglas. También exige conexión habilitada y válida. |
 | `context.read` | `read_context`, `get_changes` | Declaraciones propias confirmadas vigentes y aportaciones de IA aceptadas, en categorías separadas. |
 | `reflection.read` | `read_reflection` | Retrato autorizado y fichas revisadas. Es independiente de `context.read`. |
+| `reflection.read` | `analyze_speech_rhythm` | Analiza el parámetro `transcript` con [tiempos y hablantes](REFLECTION.md#ritmo-de-una-transcripción). Devuelve perfiles, muestras y número de marcas solapadas. No lee ni modifica fichas. |
 | `evidence.read` | `read_evidence` | Fuente original por ID; puede incluir contenido no revisado. No se concede por defecto. |
 | `updates.write` | `submit_update`, `list_my_updates` | Enviar novedades pendientes y consultar solo las propias. |
 | `lab.run` | `list_scenarios`, `start_trial`, `read_trial`, `list_trials` | Preparar/consultar actividades manuales; nunca contestar por el propietario. |

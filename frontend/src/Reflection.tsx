@@ -1,6 +1,7 @@
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { FileFamilyItem, RelatedSources } from "./FamilySources";
 import { CardComparisons } from "./CardComparisons";
+import { SpeechRhythm } from "./SpeechRhythm";
 import { ComparisonHistory, type ComparisonFilters, type ComparisonLocation } from "./ComparisonHistory";
 import { LinkedItem } from "./open-uri";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -1380,6 +1381,12 @@ function Memories({
           </fieldset>
         </form>
       )}
+      {!adding && <SpeechRhythm api={api} act={act} busy={busy} onSaved={async () => {
+        setFilter("all");
+        setQuery("");
+        clearTarget();
+        await reload();
+      }} />}
       <div className="reflection-filters">
         <label className="searchbox">
           <Search size={20} aria-hidden="true" />

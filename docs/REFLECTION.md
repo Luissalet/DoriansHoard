@@ -10,6 +10,20 @@ El reflejo combina un retrato autorizado, fichas revisadas y un proveedor elegid
 4. **Modelo**: conexión Ollama, servidor local compatible, OpenAI o Anthropic. Local por defecto. Claves externas protegidas con DPAPI de Windows, sin exponerlas a la interfaz. Los destinos externos son fijos y los locales están restringidos a loopback. Un servidor local ajeno podría reenviar datos: es un límite de confianza, no una garantía de esta aplicación.
 5. **Conversar**: situación, gusto, elección, análisis, anécdota o consejo. Revisar contexto exacto, instrucciones, destino y coste máximo antes de enviar. Las respuestas se identifican por tipo y conservan citas. Cada respuesta guardada permite desplegar proveedor, modelo, tokens disponibles y techo estimado de coste; es una estimación, no una factura. Las conversaciones generadas son diálogo previo, no nueva biografía.
 
+## Ritmo de una transcripción
+
+En **Recuerdos y expresión**, abre **Analizar el ritmo de una transcripción** y elige un JSON como este.
+
+```json
+{"language":"es","segments":[{"speaker":"A","start":0,"end":1,"text":"Un momento."},{"speaker":"A","start":1.6,"end":2.5,"text":"Ahora sí."}]}
+```
+
+Los tiempos son segundos. Se aceptan también `speaker_id`, `start_time` y `end_time`. Si faltan segmentos se usa `words` con `word`, `start`, `end` y, opcionalmente, `speaker` y `probability`. El análisis agrupa palabras consecutivas del mismo hablante separadas por menos de medio segundo y muestra la menor probabilidad disponible por grupo. Comprueba los textos y los hablantes. Las marcas sin etiqueta quedan juntas y podrían corresponder a distintas personas.
+
+Se excluyen las marcas solapadas. El ritmo se calcula dividiendo las palabras separadas por espacios entre los minutos cubiertos por segmentos o grupos. Las pausas son huecos de al menos medio segundo entre marcas consecutivas del mismo hablante. La ficha conserva el resumen de ese hablante y los ejemplos seleccionados con tiempos, hasta ocho de mil caracteres cada uno. Las palabras agrupadas se unen con espacios. La estimación describe la transcripción concreta y no identifica voces.
+
+La API de propietario `POST /api/reflection/speech-rhythm` y la herramienta MCP `analyze_speech_rhythm` reciben el objeto en el campo `transcript`. Analizar no guarda la transcripción. La interfaz utiliza el alta de fichas de expresión y la revisión habituales.
+
 ## Proveedores y evidencia
 
 No hay acciones autónomas, herramientas del modelo, cambio automático de proveedor ni reintentos automáticos. El destino completo queda ligado al paquete aprobado; modificar configuración invalida ese envío. Reservas de llamadas/coste se aplican antes del envío. Un error puede ser facturable y conserva su reserva.
