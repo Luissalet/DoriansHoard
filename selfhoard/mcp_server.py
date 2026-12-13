@@ -78,6 +78,8 @@ def make_server(url: str, token: str):
 
         Send segments [{start,end,text,speaker}] or words [{start,end,word,probability}]
         in seconds. Labels are supplied, not inferred. Overlapping marks are omitted.
+        For avatar timing, export only the chosen profile's cadence object (hoard.cadence/v1).
+        It contains the word rate, median pause in seconds or null, pause count and word count.
         The owner selects excerpts in Memories and expression before review.
         """
         return await call('analyze_speech_rhythm', {'transcript': transcript})

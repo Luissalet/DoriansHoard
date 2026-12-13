@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 test("review selected speech samples without importing other speakers", async ({ page }, info) => {
   const speaker = "Synthetic-" + Date.now();
@@ -21,11 +22,20 @@ test("review selected speech samples without importing other speakers", async ({
   await page.getByLabel("Hablante").selectOption("1");
   const save = page.getByRole("button", { name: /Guardar ritmo/ });
   await expect(save).toBeDisabled();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar cadencia (JSON)" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("cadence.json");
+  expect(JSON.parse(await readFile(await file.path(), "utf8"))).toEqual({
+    version: "hoard.cadence/v1", words_per_minute: 120, median_pause_seconds: 0.7,
+    pause_count: 1, words: 4,
+  });
   await page.getByLabel(/Una pausa/).check();
   await expect(page.getByText(/120 palabras\/min/).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("speech-es.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Language / Idioma").selectOption("en");
+  await expect(page.getByRole("button", { name: "Download cadence (JSON)" })).toBeVisible();
   await expect(page.getByText(/120 words\/min/).first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("speech-en.png"), fullPage: true });

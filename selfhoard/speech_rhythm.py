@@ -84,10 +84,14 @@ def speech_rhythm(data: RhythmInput):
         seconds = sum(p['end'] - p['start'] for p in phrases)
         count = sum(len(p['text'].split()) for p in phrases)
         gaps = pauses[speaker]
+        rate = count * 60 / seconds
+        metrics = {
+            'words_per_minute': round(rate, 1) or rate,
+            'median_pause_seconds': round(median(gaps), 3) if gaps else None,
+            'pause_count': len(gaps), 'words': count,
+        }
         profiles.append({
-            'speaker': speaker, 'words': count, 'speech_seconds': round(seconds, 3),
-            'words_per_minute': round(count * 60 / seconds, 1),
-            'pause_count': len(gaps), 'median_pause_seconds': round(median(gaps), 3) if gaps else None,
-            'samples': phrases,
+            'speaker': speaker, 'speech_seconds': round(seconds, 3), 'samples': phrases,
+            **metrics, 'cadence': {'version': 'hoard.cadence/v1', **metrics},
         })
     return {'language': transcript.language or '', 'profiles': profiles, 'overlapping_marks': len(overlaps)}

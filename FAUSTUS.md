@@ -3,6 +3,7 @@
 El conector de Dorian usa MCP por stdio. Consulta el estado de la conexión con `connection_status`. `read_context` y `get_changes` permiten seguir el contexto revisado. `read_reflection` consulta el retrato y las fichas con el permiso correspondiente.
 
 Con `reflection.read`, `analyze_speech_rhythm` analiza una transcripción temporizada sin guardar datos. En **Recuerdos y expresión** la persona elige los fragmentos de un hablante y revisa la ficha de ritmo atribuida antes de incorporarla al reflejo.
+Para ajustar el ritmo de un avatar, usa solo `profiles[i].cadence` del hablante elegido. Es el objeto sin texto ni identificador que guarda **Descargar cadencia (JSON)**.
 
 `submit_update` deja una aportación atribuida en la bandeja de Conexiones IA. Desde ahí se puede guardar en el archivo como fuente de asistente. `read_evidence` recupera esa fuente con el permiso de lectura de evidencias. La aportación y la fuente conservan su autoría. El alta de una fuente no publica contexto revisado.
 

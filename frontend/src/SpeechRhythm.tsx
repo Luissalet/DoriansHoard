@@ -2,16 +2,27 @@ import { useState } from "react";
 import { API, useText } from "./shared";
 
 type Sample = { start: number; end: number; text: string; min_probability?: number };
-type Profile = {
-  speaker: string;
+type Metrics = {
   words: number;
-  speech_seconds: number;
   words_per_minute: number;
   pause_count: number;
   median_pause_seconds: number | null;
+};
+type Profile = Metrics & {
+  speaker: string;
+  speech_seconds: number;
+  cadence: Metrics & { version: "hoard.cadence/v1" };
   samples: Sample[];
 };
 type Analysis = { profiles: Profile[]; language: string; overlapping_marks: number };
+
+function downloadCadence(cadence: Profile["cadence"]) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(cadence)], { type: "application/json" }));
+  link.download = "cadence.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
 
 export function SpeechRhythm({ api, act, busy, onSaved }: {
   api: API;
@@ -86,6 +97,16 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           "Estimación sobre los intervalos marcados. Se omiten los solapamientos y los cambios de hablante no cuentan como pausas.",
           "Estimated from timed intervals. Overlaps are omitted and speaker changes do not count as pauses.",
         )} {t("Marcas omitidas por solapamiento", "Overlapping marks omitted")} · {analysis.overlapping_marks}</p>
+        <div className="family-source-actions">
+          <button type="button" className="secondary" disabled={busy}
+            onClick={() => downloadCadence(profile.cadence)}>
+            {t("Descargar cadencia (JSON)", "Download cadence (JSON)")}
+          </button>
+          <small>{t(
+            "Incluye el ritmo y las pausas de todas las muestras del hablante elegido, sin texto ni identificador.",
+            "Includes pace and pauses across the selected speaker’s samples, without text or identifiers.",
+          )}</small>
+        </div>
         <ul className="family-source-results rhythm-samples">
           {profile.samples.map((sample, i) => (
             <li key={i}>

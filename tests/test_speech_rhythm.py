@@ -19,6 +19,10 @@ def test_diarized_pauses_skip_turn_changes_overlaps_and_unlabelled_text():
     assert a['words_per_minute'] == 120 and a['speech_seconds'] == 3
     assert [s['text'] for s in a['samples']] == ['Uno dos', 'Tres cuatro', 'Otra vez']
     assert b['speaker'] == 'B' and b['words'] == 1
+    assert a['cadence'] == dict(version='hoard.cadence/v1', words_per_minute=120,
+                                median_pause_seconds=0.5, pause_count=1, words=6)
+    assert b['cadence'] == dict(version='hoard.cadence/v1', words_per_minute=60,
+                                median_pause_seconds=None, pause_count=0, words=1)
     assert unknown['speaker'] == '' and unknown['samples'][0]['text'] == 'Unlabelled'
 
 
@@ -42,6 +46,8 @@ def test_word_timing_preview_api_and_scoped_agent_do_not_create_cards(tmp_path):
         expected = client.post('/api/reflection/speech-rhythm', json=data).json()
         profile, = expected['profiles']
         assert profile['median_pause_seconds'] == 0.6
+        assert profile['cadence'] == dict(version='hoard.cadence/v1', words_per_minute=128.6,
+                                           median_pause_seconds=0.6, pause_count=1, words=3)
         assert profile['samples'][0] == dict(start=0, end=1, text='Hola, mundo.', min_probability=0.84)
         client.post('/api/agents/switch', json={'enabled': True})
         for scope in ('context.read', 'reflection.read'):

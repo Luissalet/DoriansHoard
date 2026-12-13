@@ -24,6 +24,14 @@ Se excluyen las marcas solapadas. El ritmo se calcula dividiendo las palabras se
 
 La API de propietario `POST /api/reflection/speech-rhythm` y la herramienta MCP `analyze_speech_rhythm` reciben el objeto en el campo `transcript`. Analizar no guarda la transcripción. La interfaz utiliza el alta de fichas de expresión y la revisión habituales.
 
+**Descargar cadencia (JSON)** guarda `cadence.json` con el contenido de `profiles[i].cadence` del hablante seleccionado. Incluye todas sus muestras válidas, independientemente de las casillas marcadas para la ficha. Se puede descargar antes de guardar una ficha. Para el ejemplo anterior el archivo contiene estas medidas.
+
+```json
+{"version":"hoard.cadence/v1","words_per_minute":126.3,"median_pause_seconds":0.6,"pause_count":1,"words":4}
+```
+
+Cuando no hay pausas, `pause_count` vale cero y `median_pause_seconds` vale `null`. El archivo no contiene fragmentos ni identificadores.
+
 ## Proveedores y evidencia
 
 No hay acciones autónomas, herramientas del modelo, cambio automático de proveedor ni reintentos automáticos. El destino completo queda ligado al paquete aprobado; modificar configuración invalida ese envío. Reservas de llamadas/coste se aplican antes del envío. Un error puede ser facturable y conserva su reserva.
