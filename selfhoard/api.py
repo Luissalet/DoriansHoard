@@ -49,6 +49,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
     # Off (local) unless the owner turns it on; a stored value this version does not know falls back to local.
     knowledge = Knowledge(data_dir, agents.get_setting(KNOWLEDGE_SETTING, 'local'))
     agents.observer = knowledge.observe
+    agents.knowledge = knowledge
     app.state.knowledge = knowledge
     sessions: set[str] = set()
 

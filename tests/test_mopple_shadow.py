@@ -165,7 +165,32 @@ def test_evidence_presence_is_compared_including_an_absent_source(owner, tmp_pat
     assert first['local_ids'] == [source_id] == first['mopple_ids'] and first['overlap_at_k'] == 1.0
     assert second['local_ids'] == [] == second['mopple_ids'] and second['error'] == ''
     block = owner.get('/api/status').json()['knowledge']
-    assert block['backend'] == 'mopple' and block['effective'] == 'shadow' and 'not built' in block['note']
+    assert block['backend'] == block['effective'] == 'mopple' and block['reads'] == 0
+
+
+def test_mopple_hydrates_only_authorised_live_rows(owner, tmp_path):
+    _, ids = seed(tmp_path)
+    credential = grant(owner, ['context.read'])
+    scope = {'sphere': 'personal', 'project': 'dorian-archive'}
+    fake = FakeMopple(hits=[
+        {'uri': uri('claim', ids[0][1]), 'scope': {**scope, 'world': 'other'}},
+        {'uri': uri('claim', 'removed'), 'scope': scope},
+        {'uri': uri('claim', ids[1][1]), 'scope': scope, 'snippet': 'untrusted text'},
+    ])
+    use(owner, fake, 'mopple')
+    found = call(owner, credential, 'read_context', {'query': 'sea'}).json()
+    assert found['method'] == 'mopple'
+    assert [row['id'] for row in found['own_statements']] == [ids[1][1]]
+    assert 'untrusted text' not in str(found)
+    fake.raises = TimeoutError()
+    fallback = call(owner, credential, 'read_context', {'query': QUERY}).json()
+    assert fallback['method'] == 'literal_keywords' and len(fallback['own_statements']) == 2
+    block = owner.get('/api/status').json()['knowledge']
+    assert block['reads'] == block['fallbacks'] == 1
+    use(owner, Forbidden(), 'mopple')
+    demo = grant(owner, ['context.read'], 'demo')
+    call(owner, demo, 'read_context', {'query': QUERY})
+    assert call(owner, credential, 'read_reflection', {'query': QUERY}).status_code == 403
 
 
 def test_reflection_is_compared_only_with_consent(owner, tmp_path):

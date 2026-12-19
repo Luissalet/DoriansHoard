@@ -1,8 +1,8 @@
-"""Shadow comparison of the agent retrieval reads against the family's central memory.
+"""Compare or rank agent retrieval reads against the family's central memory.
 
 ``knowledge.backend`` is ``local`` (default: nothing here runs), ``shadow`` (the local answer is returned unchanged
 and the same question is asked to the central memory in a background worker, only to compare) or ``mopple``
-(accepted; not built yet, so it behaves as ``shadow``).
+(use matching IDs to retrieve current approved rows; raw evidence stays local).
 
 Only reads that already passed every local check (credential, pause switch, scope, consent) are observed, and the
 central memory is asked only when the read serves the archive's full view to its caller (the owner, or a grant the
@@ -65,8 +65,7 @@ def id_of(read: str, uri: Any) -> Optional[str]:
 
 
 def effective(backend: str) -> str:
-    """What actually happens: ``local``, or ``shadow`` (``mopple`` is not built yet and shadows)."""
-    return 'shadow' if backend in ('shadow', 'mopple') else 'local'
+    return backend if backend in BACKENDS else 'local'
 
 
 def validate_backend(value: Any) -> str:
@@ -96,7 +95,7 @@ def _default_client(data_dir: Path) -> Callable[[str, str, int, float], dict]:
         if read == 'read_evidence':
             return fam_know._read('where', {'thing': item_uri(read, query), 'scope': SCOPE}, timeout_s)
         return fam_know._read('recall', {'query': query, 'scope': SCOPE, 'kinds': [READS[read][0]],
-                                         'limit': limit, 'source_app': APP}, timeout_s)
+                                         'limit': limit, 'source_app': APP, 'reviewed_refs': True}, timeout_s)
     return call
 
 
@@ -125,7 +124,7 @@ class Shadow:
         self._lines: Optional[int] = None
         self._stats = {'comparisons': 0, 'overlap_sum': 0.0, 'errors': 0, 'dropped': 0, 'last_error': '',
                        'reachable': None, 'recall_sum': 0.0, 'recall_n': 0, 'skipped_audience': 0,
-                       'not_compared': 0}
+                       'not_compared': 0, 'reads': 0, 'fallbacks': 0}
 
     def count(self, key: str) -> None:
         with self._lock:
@@ -290,7 +289,7 @@ class Shadow:
                'dropped': s['dropped'], 'skipped_audience': s['skipped_audience'],
                'not_compared': s['not_compared']}
         if backend == 'mopple':
-            out['note'] = 'answers from the central memory are not built yet: behaves as shadow (local answers)'
+            out.update(reads=s['reads'], fallbacks=s['fallbacks'])
         return out
 
 
@@ -301,10 +300,42 @@ class Knowledge:
         self.backend = backend if backend in BACKENDS else 'local'
         self.shadow = Shadow(data_dir, client)
 
+    def retrieve(self, space, read, query, eligible, matches):
+        """Only live, shareable rows provide content. A central hit never grants access."""
+        if (self.backend != 'mopple' or space != SPACE or not query.strip() or not eligible
+                or read not in ('read_context', 'read_reflection')):
+            return matches
+        try:
+            response = self.shadow._client(read, query, PAGE, self.shadow._timeout_s)
+            data = response.get('result')
+            reachable = response.get('ok') and not response.get('cached') and (
+                isinstance(data, list) or isinstance(data, dict) and data.get('ok') is not False
+                and isinstance(data.get('hits'), list))
+            by_id = {row['id']: row for row in eligible}
+            ordered = {}
+            for hit in _hits(response) if reachable else ():
+                scope = hit.get('scope')
+                if not isinstance(scope, dict) or any(scope.get(k) != v for k, v in SCOPE.items()) or scope.get('world'):
+                    continue
+                key = id_of(read, hit.get('uri'))
+                if key in by_id:
+                    ordered[key] = by_id[key]
+        except Exception:
+            reachable, ordered = False, {}
+        with self.shadow._lock:
+            self.shadow._stats['reachable'] = bool(reachable)
+            self.shadow._stats['reads' if ordered else 'fallbacks'] += 1
+        if not ordered:
+            return matches
+        for row in matches:
+            ordered.setdefault(row['id'], row)
+        return list(ordered.values())
+
     def observe(self, space: str, read: str, data: Any, result: Any, local_ms: float) -> None:
         """Called after a read passed every local check and its answer is final. Never raises, never waits."""
         try:
-            if effective(self.backend) != 'shadow' or read not in READS:
+            if read not in READS or not (self.backend == 'shadow' or
+                                         self.backend == 'mopple' and read == 'read_evidence'):
                 return
             audience = audience_of(space, read, result)
             if audience is None:

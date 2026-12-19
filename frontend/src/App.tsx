@@ -963,7 +963,7 @@ function Workspace({
                 )}
               {page === "neuro" && <Neuro />}
               {page === "agents" && (
-                <Agents key={space} api={api} busy={busy} act={act} />
+                <Agents key={space} api={api} busy={busy} act={act} personal={space === "personal"} />
               )}
               {page === "privacy" && (
                 <>

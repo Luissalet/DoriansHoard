@@ -100,10 +100,12 @@ const scopeCopy: [string, string, string, string, string][] = [
 const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 export function Agents({
+  personal,
   api,
   busy,
   act,
 }: {
+  personal: boolean;
   api: API;
   busy: boolean;
   act: (f: () => Promise<void>) => Promise<void>;
@@ -117,6 +119,15 @@ export function Agents({
     [filter, setFilter] = useState("pending"),
     [deleting, setDeleting] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [knowledge, setKnowledge] = useState<string>();
+  useEffect(() => {
+    if (!personal) return;
+    let active = true;
+    api<Record<string, string>>("/settings").then((settings) => {
+      if (active) setKnowledge(settings["knowledge.backend"]);
+    }).catch(() => { if (active) setKnowledge(""); });
+    return () => { active = false; };
+  }, [api, personal]);
   const [filed, setFiled] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const refresh = async () => {
@@ -204,6 +215,24 @@ export function Agents({
         <Cable size={30} />
       </div>
       <FamilySources api={api} />
+      {personal && knowledge && (
+        <label>
+          {t("Búsqueda de recuerdos y contexto", "Memory and context search")}
+          <select value={knowledge} disabled={busy} onChange={(event) => {
+            const value = event.target.value;
+            act(async () => {
+              await api("/settings", { "knowledge.backend": value }, "PATCH");
+              setKnowledge(value);
+            });
+          }}>
+            <option value="local">{t("Solo local", "Local only")}</option>
+            <option value="shadow">{t("Comparar con Mopple", "Compare with Mopple")}</option>
+            <option value="mopple">{t("Buscar con Mopple", "Search with Mopple")}</option>
+          </select>
+          <small>{t("Comparar y buscar envían la consulta a Mopple. Las citas proceden del archivo autorizado.",
+            "Compare and search send the query to Mopple. Quotes come from the authorised archive.")}</small>
+        </label>
+      )}
       {loadError && (
         <p role="alert">
           {t(
