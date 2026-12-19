@@ -8,7 +8,9 @@ from typing import Literal
 from urllib.parse import quote
 from pydantic import Field, field_validator, model_validator
 from .models import StrictModel, SourceInput
+from .persona_sheet import PersonaSheet, StyleContext, StyleFeature, TraitKind
 from .store import Store, DomainError, now, uid, normalized
+from .style_proposals import describe, representative_examples, proposal_context, proposal_support, support_revision
 
 
 class PersonaInput(StrictModel):
@@ -27,7 +29,8 @@ CardKind = Literal['memory', 'chapter', 'person', 'criterion', 'word', 'voice', 
 
 
 class ExpressionPattern(StrictModel):
-    feature: Literal['catchphrase', 'vocabulary', 'rhythm', 'humor', 'address', 'storytelling', 'gesture'] = 'catchphrase'
+    feature: StyleFeature = 'catchphrase'
+    context: StyleContext = 'general'
     exact_examples: list[str] = Field(default_factory=list, max_length=8)
     use_when: str = Field(default='', max_length=1000)
     avoid_when: str = Field(default='', max_length=1000)
@@ -55,9 +58,12 @@ class CardInput(StrictModel):
     audiences: list[str] = Field(default_factory=list, max_length=30)
     supporting_claims: list[str] = Field(default_factory=list, max_length=50)
     expression: ExpressionPattern | None = None
+    persona_trait: TraitKind | None = None
 
     @model_validator(mode='after')
     def expression_evidence(self):
+        if self.persona_trait and self.kind != 'criterion':
+            raise ValueError('persona_trait_requires_criterion_card')
         if self.expression:
             if self.kind != 'voice':
                 raise ValueError('expression_requires_voice_card')
@@ -83,6 +89,7 @@ class CardInput(StrictModel):
 class CardReview(StrictModel):
     state: Literal['confirmed', 'proposed', 'rejected']
     audiences: list[str] | None = None
+    proposal_revision: str | None = Field(default=None, pattern='^[a-f0-9]{64}$')
 
 
 class ChatPreviewInput(StrictModel):
@@ -190,6 +197,7 @@ class Reflection(Store):
                 DELETE FROM packets WHERE id IN (SELECT packet_id FROM packet_sources WHERE source_id=OLD.source_id);
               END;
             ''')
+        PersonaSheet(self).install()
 
     def persona(self):
         with self.connect() as db:
@@ -226,21 +234,43 @@ class Reflection(Store):
                 db.execute('DELETE FROM packets')
         return self.persona()
 
-    def cards(self, audience='owner'):
+    def cards(self, audience='owner', *, include_proposals=False):
         with self.connect() as db:
-            return self._cards_in(db, audience)
+            return self._cards_in(db, audience, include_proposals=include_proposals)
 
-    def _cards_in(self, db, audience='owner'):
-        rows = [dict(r) for r in db.execute('SELECT c.*,s.kind AS source_kind FROM cards c JOIN sources s ON s.id=c.source_id ORDER BY c.created_at DESC')]
-        results=[]
-        for row in rows:
-            item=json.loads(row.pop('payload')) | row
-            if audience != 'owner' and (item['state']!='confirmed' or audience not in item['audiences']):
+    def _cards_in(self, db, audience='owner', *, include_proposals=False):
+        results = []
+        sources = {}
+        enabled = include_proposals and PersonaSheet.enabled(db)
+        rows = db.execute('''SELECT c.*,s.kind AS source_kind,p.audience,p.signal,p.occurrences
+            FROM cards c JOIN sources s ON s.id=c.source_id
+            LEFT JOIN persona_style_proposals p ON p.card_id=c.id ORDER BY c.created_at DESC''')
+        for raw in rows:
+            row = dict(raw)
+            target = row.pop('audience')
+            signal = row.pop('signal')
+            references = row.pop('occurrences')
+            item = json.loads(row.pop('payload')) | row
+            if audience != 'owner' and (item['state'] != 'confirmed' or audience not in item['audiences']):
                 continue
+            if target is not None:
+                if not enabled or audience != 'owner':
+                    continue
+                if target not in sources:
+                    sources[target] = PersonaSheet.sources(db, target)
+                support = proposal_support({'occurrences': references}, sources[target])
+                if not support:
+                    continue
+                first = support[0]
+                item.update(text=first.text, source_id=first.source_id)
+                item['expression'].update(exact_examples=[example.text for example in representative_examples(support)],
+                                          context=proposal_context(signal, support))
+                item['style_proposal'] = {'audience': target, 'signal': signal,
+                                          'revision': support_revision(support), **describe(support)}
             results.append(item)
         return results
 
-    def add_card(self, data, transaction=None):
+    def add_card(self, data, transaction=None, *, index_only=False):
         # Both insertion steps share a transaction. The source is still original text.
         from .store import digest
         with (self.connect() if transaction is None else nullcontext(transaction)) as db:
@@ -262,7 +292,12 @@ class Reflection(Store):
                 self.get(db,'claims',claim_id)
             item_id=uid()
             created_at=now()
-            db.execute('INSERT INTO cards VALUES(?,?,?,?,?)',(item_id,source['id'],pack(data.model_dump()),'proposed',created_at))
+            payload = data.model_dump()
+            if index_only:
+                # Generated examples are rebuilt from currently authorized offsets on each view.
+                payload['text'] = ''
+                payload['expression']['exact_examples'] = []
+            db.execute('INSERT INTO cards VALUES(?,?,?,?,?)',(item_id,source['id'],pack(payload),'proposed',created_at))
             db.executemany('INSERT INTO card_claims VALUES(?,?)',[(item_id,c) for c in set(data.supporting_claims)])
         return data.model_dump() | {'id':item_id,'source_id':source['id'],'source_kind':source['kind'],
                                     'state':'proposed','created_at':created_at}
@@ -298,11 +333,21 @@ class Reflection(Store):
             row=db.execute('SELECT * FROM cards WHERE id=?',(card_id,)).fetchone()
             if not row: raise DomainError('not_found',404)
             item=json.loads(row['payload'])
+            proposal = db.execute('SELECT * FROM persona_style_proposals WHERE card_id=?', (card_id,)).fetchone()
+            if proposal is not None:
+                if data.audiences is not None and data.audiences != item['audiences']:
+                    raise DomainError('persona_proposal_audience_fixed', 409)
+                if data.state == 'confirmed':
+                    support = proposal_support(proposal, PersonaSheet.sources(db, proposal['audience']))
+                    if not PersonaSheet.enabled(db) or not support:
+                        raise DomainError('persona_proposal_unverified', 409)
+                    if data.proposal_revision != support_revision(support):
+                        raise DomainError('persona_proposal_changed', 409)
             if data.state=='confirmed':
                 if row['state']=='rejected': raise DomainError('terminal_claim_create_new',409)
                 if db.execute("SELECT 1 FROM card_claims l JOIN claims c ON c.id=l.claim_id WHERE l.card_id=? AND c.state!='confirmed'",(card_id,)).fetchone():
                     raise DomainError('unconfirmed_dependency')
-            if data.audiences is not None:
+            if data.audiences is not None and proposal is None:
                 item['audiences']=CardInput.model_validate(item | {'audiences':data.audiences}).audiences
             db.execute('UPDATE cards SET state=?,payload=? WHERE id=?',(data.state,pack(item),card_id))
         return {'ok':True}

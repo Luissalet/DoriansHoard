@@ -39,6 +39,15 @@ type Expression = {
   frequency: string;
   language: string;
 };
+type Audience = "owner" | "third_party";
+type StyleProposal = {
+  audience: Audience;
+  signal: string;
+  revision: string;
+  source_count: number;
+  confidence: "low" | "moderate" | "high";
+  occurrences: { source_id: string; start: number; end: number; text: string; context: string }[];
+};
 type Card = {
   id: string;
   kind: string;
@@ -50,6 +59,7 @@ type Card = {
   period: string;
   domain: string;
   expression?: Expression | null;
+  style_proposal?: StyleProposal;
   source_id: string;
   supporting_claims?: string[];
 };
@@ -86,6 +96,39 @@ const kinds: Record<string, [string, string]> = {
   person: ["Persona importante", "Important person"],
   word: ["Palabra propia", "Personal vocabulary"],
   wish: ["Deseo para el futuro", "Wish for the future"],
+};
+const styleLabels: Record<string, [string, string]> = {
+  catchphrase: ["Muletilla o frase habitual", "Catchphrase"],
+  turn_of_phrase: ["Giro", "Turn of phrase"],
+  vocabulary: ["Vocabulario", "Vocabulary"],
+  rhythm: ["Ritmo y estructura", "Rhythm and structure"],
+  humor: ["Humor", "Humor"],
+  register: ["Registro", "Register"],
+  address: ["Forma de dirigirse a alguien", "Forms of address"],
+  storytelling: ["Forma de contar historias", "Storytelling"],
+  gesture: ["Gesto o manierismo descrito", "Described gesture or mannerism"],
+};
+const audienceLabels: Record<Audience, [string, string]> = {
+  owner: ["Persona sola", "Person alone"],
+  third_party: ["Terceros", "Third parties"],
+};
+const confidenceLabels: Record<StyleProposal["confidence"], [string, string]> = {
+  low: ["Baja", "Low"],
+  moderate: ["Moderada", "Moderate"],
+  high: ["Alta", "High"],
+};
+const contextLabels: Record<string, [string, string]> = {
+  general: ["General", "General"],
+  casual: ["Informal", "Casual"],
+  formal: ["Formal", "Formal"],
+  technical: ["Técnico", "Technical"],
+  intimate: ["Íntimo", "Intimate"],
+};
+const rhythmLabels: Record<string, [string, string]> = {
+  short: ["Frases cortas", "Short sentences"],
+  medium: ["Frases medianas", "Medium-length sentences"],
+  long: ["Frases largas", "Long sentences"],
+  connector: ["Conectores", "Connectors"],
 };
 const answerKinds: Record<string, [string, string]> = {
   reflection: ["Reflejo conversacional", "Conversational reflection"],
@@ -1011,6 +1054,8 @@ function Memories({
       );
     });
   }, [cards, filter, query, targetCardId]);
+  const [proposalAudience, setProposalAudience] = useState<Audience>("owner");
+  const [proposalResult, setProposalResult] = useState<{ created: number; updated: number }>();
   useEditorContext(() => {
     if (!adding) return null;
     const draft: Record<string, unknown> = { kind, title, text, author, attribution, period, domain };
@@ -1080,6 +1125,35 @@ function Memories({
             {t("Añadir recuerdo o expresión", "Add memory or expression")}
           </button>
         </div>
+      </div>
+      <div className="reflection-actions">
+        <label>
+          {t("Audiencia", "Audience")}{" "}
+          <select value={proposalAudience} disabled={busy}
+                  onChange={(event) => {
+                    setProposalAudience(event.target.value as Audience);
+                    setProposalResult(undefined);
+                  }}>
+            <option value="owner">{t(...audienceLabels.owner)}</option>
+            <option value="third_party">{t(...audienceLabels.third_party)}</option>
+          </select>
+        </label>
+        <button className="secondary" disabled={busy} onClick={() => {
+          void act(async () => {
+            setProposalResult(undefined);
+            const result = await api<{ created: number; updated: number }>(
+              "/persona/proposals/" + proposalAudience, {},
+            );
+            setFilter("voice");
+            await reload();
+            setProposalResult(result);
+          });
+        }}>
+          {t("Proponer rasgos de estilo", "Suggest style traits")}
+        </button>
+        {proposalResult && <span role="status">
+          {proposalResult.created} {t("nuevas", "new")}, {proposalResult.updated} {t("actualizadas", "updated")}.
+        </span>}
       </div>
       {adding && (
         <form
@@ -1438,7 +1512,7 @@ function Memories({
                   {t(...(kinds[c.kind] ?? kinds.memory))} ·{" "}
                   {t(...(kindLabels[c.attribution] ?? kindLabels.attributed))}
                 </span>
-                <h3>{c.title}</h3>
+                <h3>{c.style_proposal && c.expression ? t(...(styleLabels[c.expression.feature] ?? styleLabels.vocabulary)) : c.title}</h3>
               </div>
               <Status state={c.state} />
             </div>
@@ -1474,6 +1548,14 @@ function Memories({
               </a>
             )}
             {c.source_id && <RelatedSources api={api} sourceId={c.source_id} />}
+            {c.style_proposal && (
+              <p className="reflection-note">
+                {t("Audiencia", "Audience")}: {t(...audienceLabels[c.style_proposal.audience])} ·{" "}
+                {t("Fuentes", "Sources")}: {c.style_proposal.source_count} ·{" "}
+                {t("Confianza", "Confidence")}: {t(...confidenceLabels[c.style_proposal.confidence])}
+                {c.expression?.feature === "rhythm" && <> · {t(...(rhythmLabels[c.style_proposal.signal] ?? styleLabels.rhythm))}</>}
+              </p>
+            )}
             {c.expression && (
               <dl className="reflection-expression-meta">
                 <div>
@@ -1533,34 +1615,7 @@ function Memories({
                     <div>
                       <dt>{t("Rasgo de expresión", "Expression feature")}</dt>
                       <dd>
-                        {t(
-                          ...(
-                            {
-                              catchphrase: [
-                                "Muletilla o frase habitual",
-                                "Catchphrase",
-                              ],
-                              vocabulary: ["Vocabulario", "Vocabulary"],
-                              rhythm: [
-                                "Ritmo y estructura",
-                                "Rhythm and structure",
-                              ],
-                              humor: ["Humor", "Humor"],
-                              address: [
-                                "Forma de dirigirse a alguien",
-                                "Forms of address",
-                              ],
-                              storytelling: [
-                                "Forma de contar historias",
-                                "Storytelling",
-                              ],
-                              gesture: [
-                                "Gesto o manierismo descrito",
-                                "Described gesture or mannerism",
-                              ],
-                            } as Record<string, [string, string]>
-                          )[c.expression.feature],
-                        )}
+                        {t(...(styleLabels[c.expression.feature] ?? styleLabels.vocabulary))}
                       </dd>
                     </div>
                     <div>
@@ -1593,7 +1648,20 @@ function Memories({
                   <strong>
                     {t("Fragmentos literales", "Verbatim excerpts")}
                   </strong>
-                  {c.expression.exact_examples.length ? (
+                  {c.style_proposal ? (
+                    <ol>
+                      {c.style_proposal.occurrences.map((item) => (
+                        <li key={[item.source_id, item.start, item.end].join(":")}>
+                          <blockquote>{item.text}</blockquote>
+                          <small>
+                            {t("Fuente", "Source")} {item.source_id} ·{" "}
+                            {t("Tramo", "Span")} {item.start}–{item.end} ·{" "}
+                            {t(...(contextLabels[item.context] ?? contextLabels.general))}
+                          </small>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : c.expression.exact_examples.length ? (
                     c.expression.exact_examples.map((example, i) => (
                       <blockquote key={i}><FamilyText text={example} /></blockquote>
                     ))
@@ -1618,15 +1686,15 @@ function Memories({
                       void act(async () => {
                         await api("/reflection/cards/" + c.id + "/review", {
                           state: "confirmed",
+                          ...(c.style_proposal && { proposal_revision: c.style_proposal.revision }),
                         });
                         await reload();
                       })
                     }
                   >
-                    {t(
-                      "Confirmar para el reflejo",
-                      "Confirm for the reflection",
-                    )}
+                    {c.style_proposal
+                      ? t("Confirmar para la ficha", "Approve for the persona sheet")
+                      : t("Confirmar para el reflejo", "Confirm for the reflection")}
                   </button>
                   <button
                     className="secondary small"
@@ -1657,7 +1725,9 @@ function Memories({
                     })
                   }
                 >
-                  {t("Retirar del reflejo", "Withdraw from reflection")}
+                  {c.style_proposal
+                    ? t("Devolver a revisión", "Return to review")
+                    : t("Retirar del reflejo", "Withdraw from reflection")}
                 </button>
               )}
               <button

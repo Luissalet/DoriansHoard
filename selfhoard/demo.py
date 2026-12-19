@@ -1,4 +1,5 @@
 from .models import ClaimInput, SourceInput
+from .reflection import CardInput, CardReview, ExpressionPattern
 
 
 def populate(store):
@@ -9,10 +10,20 @@ def populate(store):
         ('Un fin de semana · Ejemplo sintético', 'Cuando necesito descansar, prefiero una ruta tranquila a un lugar muy concurrido.', 'confirmed'),
         ('Una elección pendiente · Ejemplo sintético', 'Me interesa aprender a dibujar, aunque todavía no he encontrado una rutina.', 'proposed'),
     ]
-    for title, text, state in examples:
-        source = store.add_source(SourceInput(title=title, text=text, author='Participante sintético'))
-        c = store.add_claim(ClaimInput(source_id=source['id'], quote=text, text=text))
+    for index, (title, text, state) in enumerate(examples):
+        own = state == 'confirmed'
+        original = '🧭 Nota de demostración.\r\n' + text if index == 0 else text
+        source = store.add_source(SourceInput(
+            title=title, text=original, author='owner' if own else 'Participante sintético'))
+        claim = store.add_claim(ClaimInput(source_id=source['id'], quote=text, text=text))
         if state == 'confirmed':
-            store.review(c['id'], state)
-    c = store.add_claim(ClaimInput(source_id=source['id'], quote=text,
+            store.review(claim['id'], state)
+            fields = dict(title=title, text=text, source_id=source['id'], supporting_claims=[claim['id']])
+            if index == 0:
+                card = store.add_card(CardInput(kind='criterion', audiences=['third_party'], **fields))
+            else:
+                card = store.add_card(CardInput(kind='voice', expression=ExpressionPattern(
+                    feature='rhythm', context='casual', exact_examples=[text], language='es'), **fields))
+            store.review_card(card['id'], CardReview(state='confirmed'))
+    store.add_claim(ClaimInput(source_id=source['id'], quote=text,
         text='Quizá el aprendizaje creativo necesite un espacio propio en su semana.', kind='inference'))

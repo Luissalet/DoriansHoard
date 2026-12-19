@@ -23,11 +23,14 @@ La disponibilidad de las herramientas en una conversación ya abierta depende de
 | `context.read` | `read_context`, `get_changes` | Declaraciones propias confirmadas vigentes y aportaciones de IA aceptadas, en categorías separadas. |
 | `reflection.read` | `read_reflection` | Retrato autorizado y fichas revisadas. Es independiente de `context.read`. |
 | `reflection.read` | `analyze_speech_rhythm` | Analiza el parámetro `transcript` con [tiempos y hablantes](REFLECTION.md#ritmo-de-una-transcripción). Devuelve perfiles, muestras y número de marcas solapadas. Para exportar sin texto toma solo `profiles[i].cadence` del hablante elegido. No lee ni modifica fichas. |
+| `persona.owner.read` / `persona.third_party.read` | `read_persona_sheet`, `recall_persona_memory` | Ficha y recuerdos citados para la audiencia autorizada, con permisos por fuente. |
 | `evidence.read` | `read_evidence` | Fuente original por ID; puede incluir contenido no revisado. No se concede por defecto. |
 | `updates.write` | `submit_update`, `list_my_updates` | Enviar novedades pendientes y consultar solo las propias. |
 | `lab.run` | `list_scenarios`, `start_trial`, `read_trial`, `list_trials` | Preparar/consultar actividades manuales; nunca contestar por el propietario. |
 
 El servidor comprueba la validez de la credencial, su caducidad y la pausa del archivo en cada llamada a sus herramientas. También comprueba el permiso cuando la herramienta lo exige. `connection_status` se puede consultar con cualquier credencial válida y habilitada del archivo. Al crear la credencial se eligen el archivo, los permisos y la caducidad. La confirmación, el rechazo, el borrado, la restauración, la gestión de permisos y la respuesta a pruebas son acciones de propietario. Las anotaciones MCP describen herramientas y la autorización del archivo se comprueba en el servidor.
+
+La [ficha de persona](PERSONA-SHEET.es.md) tiene permisos independientes de `context.read` y `reflection.read`. Vuelve a leerla para su audiencia antes de usarla y descarta la copia anterior si se retira el acceso.
 
 `list_trials(offset=0, limit=25, answered=null)` descubre los IDs de todo el
 historial de la demostración manual. Admite páginas de 1–100, `answered=true`

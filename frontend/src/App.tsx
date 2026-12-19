@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import {
   Archive as ArchiveIcon,
   BookOpen,
@@ -20,6 +20,7 @@ import {
   BrainCircuit,
   Cable,
   MessageCircle,
+  ContactRound,
 } from "lucide-react";
 import {
   Locale,
@@ -37,6 +38,7 @@ import { Lab } from "./Lab";
 import { Neuro } from "./Neuro";
 import { Agents } from "./Agents";
 import { Reflection } from "./Reflection";
+import { PersonaSheet, usePersonaPermissionWrites } from "./PersonaSheet";
 import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
 import { comparisonHref, itemPages, linkedItem, LinkedItem } from "./open-uri";
@@ -44,7 +46,7 @@ import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } fr
 import { FamilySources, FileFamilyItem, PublishSourceReference, RelatedSources, SourceFollowUps } from "./FamilySources";
 
 type Page =
-  "reflection" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
+  "reflection" | "persona" | "archive" | "sources" | "lab" | "neuro" | "privacy" | "agents";
 export default function App() {
   const [lang, setLang] = useState<Language>(() =>
     localStorage.getItem("hoard_language") === "en" ? "en" : "es",
@@ -104,7 +106,7 @@ function Workspace({
     setLinkedState(item);
   };
   const [reviewing, setReviewing] = useState(false);
-  const api: API = async (path, data, method) => {
+  const api = useCallback<API>(async (path, data, method) => {
     let response: Response;
     try {
       response = await fetch("/api" + path, {
@@ -130,7 +132,8 @@ function Workspace({
       );
     }
     return response.json();
-  };
+  }, [space]);
+  const personaWrites = usePersonaPermissionWrites(api, space);
   const refresh = async () => {
     const updated = await api<Archive>("/archive");
     setArchive(updated);
@@ -184,13 +187,18 @@ function Workspace({
     setView({ space, page, claimId: selected, sourceId });
   }, [space, page, selected, sourceId]);
   // When the assistant finishes a turn, reload the archive in place (the search result and open forms stay as they are).
-  useEffect(
-    () =>
-      onRefresh(async () => {
-        if (ready) setArchive(await api<Archive>("/archive"));
-      }),
-    [space, ready],
-  );
+  useEffect(() => {
+    let live = true;
+    const unsubscribe = onRefresh(async () => {
+      if (!ready) return;
+      const data = await api<Archive>("/archive");
+      if (live) setArchive(data);
+    });
+    return () => {
+      live = false;
+      unsubscribe();
+    };
+  }, [api, ready]);
   const navigate = (p: Page) => {
     setLinked(null);
     setReviewing(false);
@@ -201,6 +209,7 @@ function Workspace({
     setNotice("");
   };
   const switchSpace = () => {
+    setReady(false);
     setLinked(null);
     setSpace(space === "personal" ? "demo" : "personal");
   };
@@ -290,6 +299,7 @@ function Workspace({
       );
   const navItems: [Page, typeof ArchiveIcon, string][] = [
     ["reflection", MessageCircle, t("El reflejo", "The reflection")],
+    ["persona", ContactRound, t("Ficha de persona", "Persona sheet")],
     ["archive", ArchiveIcon, t("Mi archivo", "My archive")],
     ["sources", Files, t("Fuentes", "Sources")],
     ["lab", FlaskConical, t("Laboratorio", "Laboratory")],
@@ -942,6 +952,15 @@ function Workspace({
                   }}
                 />
               )}
+                {page === "persona" && (
+                  <PersonaSheet
+                    key={space}
+                    api={api}
+                    sources={archive.sources}
+                    openPortrait={() => navigate("reflection")}
+                    writes={personaWrites}
+                  />
+                )}
               {page === "neuro" && <Neuro />}
               {page === "agents" && (
                 <Agents key={space} api={api} busy={busy} act={act} />

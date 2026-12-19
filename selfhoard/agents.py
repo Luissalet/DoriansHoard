@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import Field, ValidationError, field_validator
 from .models import StrictModel
 from .speech_rhythm import RhythmInput, speech_rhythm
+from .persona_sheet import AUDIENCE_SCOPES, AudienceInput, MemoryQuery, PersonaSheet
 from .store import Store, DomainError, now, uid, normalized
 from .lab import TrialInput, TrialPageInput, SCENARIOS
 from .procedure_results import EvaluationFileQuery, ProcedureProgressQuery, read_evaluation_file_preview, read_procedure_progress
@@ -21,12 +22,13 @@ from .card_comparisons import (
     read_procedure_evaluation, read_style_contrast, read_style_judgment, StyleContrastQuery,
 )
 
-Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read']
+Scope = Literal['context.read', 'evidence.read', 'updates.write', 'lab.run', 'reflection.read',
+                'persona.owner.read', 'persona.third_party.read']
 
 
 class GrantInput(StrictModel):
     name: str = Field(min_length=1, max_length=80)
-    scopes: list[Scope] = Field(min_length=1, max_length=5)
+    scopes: list[Scope] = Field(min_length=1, max_length=7)
     days: int = Field(default=30, ge=1, le=365, strict=True)
 
     @field_validator('name')
@@ -78,6 +80,8 @@ TOOLS = {
     'read_context': ('context.read', ContextInput),
     'read_reflection': ('reflection.read', ContextInput),
     'analyze_speech_rhythm': ('reflection.read', RhythmInput),
+    'read_persona_sheet': (None, AudienceInput),
+    'recall_persona_memory': (None, MemoryQuery),
     'read_evidence': ('evidence.read', IdInput),
     'read_comparison_input': ('evidence.read', ComparisonInputQuery),
     'read_style_judgment': ('evidence.read', CardDeliveryQuery),
@@ -224,6 +228,9 @@ class AgentHub(Store):
                 if scope and scope not in json.loads(grant['scopes']):
                     raise DomainError('scope_denied', 403)
                 data = schema.model_validate(arguments)
+                if action in ('read_persona_sheet', 'recall_persona_memory'):
+                    if AUDIENCE_SCOPES[data.audience] not in json.loads(grant['scopes']):
+                        raise DomainError('scope_denied', 403)
                 started = perf_counter()
                 try:
                     result = self.dispatch(db, grant, action, data, stores[space], labs[space])
@@ -289,6 +296,10 @@ class AgentHub(Store):
                     'Do not exaggerate catchphrases. Predictions are uncertain; reasons are reconstructed from evidence, not private thoughts. '
                     'Do not invent anecdotes. No conversations or held-out evaluation labels are included. '
                     'Re-read this tool before personalization and replace cached context after a revision change.'}
+        if action == 'read_persona_sheet':
+            return PersonaSheet(store).read(space, data.audience)
+        if action == 'recall_persona_memory':
+            return PersonaSheet(store).recall(data.audience, data.query)
         if action in ('read_context', 'get_changes'):
             eligible = store.search('', include_all=True, limit=100000)
             accepted = [dict(r) for r in db.execute("SELECT * FROM updates WHERE space=? AND state='accepted' ORDER BY created_at DESC", (space,))]

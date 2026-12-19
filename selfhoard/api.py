@@ -12,6 +12,7 @@ from .lab import Lab, SCENARIOS, TrialInput, AnswerInput, TrialPageInput
 from .agents import AgentHub, GrantInput, SwitchInput, UpdateReview
 from .decisions import Decisions, DecisionVault
 from .providers import ProviderManager
+from .persona_api import install as install_persona
 from .reflection_api import install as install_reflection
 from .family_sources import install as install_family_sources, withdraw_reference
 from .comparison_route import install as install_comparison_route
@@ -67,6 +68,7 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
 
     install_reflection(app,store,space_of,providers,vaults)
     install_family_sources(app, store, space_of)
+    install_persona(app, store, space_of)
 
     def mutate_memory(request, operation):
         result=operation(store(request))
