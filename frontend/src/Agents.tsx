@@ -54,6 +54,20 @@ const scopeCopy: [string, string, string, string, string][] = [
     "Portrait and reviewed memories, including expression and criteria. Does not grant conversation access.",
   ],
   [
+    "persona.owner.read",
+    "Consultar mi ficha privada",
+    "Read my private persona sheet",
+    "Rasgos y citas autorizados para conversaciones contigo. Los permisos para terceros se conceden aparte.",
+    "Traits and quotes authorised for conversations with you. Third-party access is granted separately.",
+  ],
+  [
+    "persona.third_party.read",
+    "Consultar la ficha para terceros",
+    "Read the third-party persona sheet",
+    "Solo rasgos y citas que hayas autorizado para compartir con otras personas.",
+    "Only traits and quotes you authorised for sharing with other people.",
+  ],
+  [
     "context.read",
     "Consultar contexto",
     "Read context",

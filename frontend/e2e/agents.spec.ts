@@ -19,6 +19,13 @@ test("real MCP to owner UI to second AI, controls and blind lab", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Habilitar conexiones" }).click();
   await page.getByLabel("Nombre de la IA").fill("Synthetic MCP sender");
+  const privateSheet = page.getByLabel("Consultar mi ficha privada");
+  const sharedSheet = page.getByLabel("Consultar la ficha para terceros");
+  await expect(privateSheet).not.toBeChecked();
+  await expect(sharedSheet).not.toBeChecked();
+  await privateSheet.check();
+  await expect(sharedSheet).not.toBeChecked();
+  await privateSheet.uncheck();
   await page.getByLabel("Proponer actividades", { exact: false }).check();
   await page.getByLabel("Leer fuentes completas", { exact: false }).check();
   await page
