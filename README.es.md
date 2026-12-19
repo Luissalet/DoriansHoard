@@ -201,3 +201,5 @@ Las pruebas de navegador usan Microsoft Edge sin ventana. Arranca un servidor de
 ## Licencia
 
 El repositorio carece de licencia para el código original. Las dependencias conservan sus respectivas licencias.
+
+La herramienta de solo lectura `dorian_link_health` acepta una llamada HTTP autenticada sin argumentos. Devuelve el ID y el estado de la app sin consultar el archivo de evidencias ni conectar con proveedores.

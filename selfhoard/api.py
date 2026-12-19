@@ -29,6 +29,16 @@ from pydantic import Field
 _uri_link_css = URI_LINKS_JS.split("const STYLE = `", 1)[1].split("`;", 1)[0].encode("utf-8")
 URI_LINK_STYLE_HASH = b64encode(sha256(_uri_link_css).digest()).decode("ascii")
 
+from .hoard_link.agentkit import Empty, Tool, ann, call_tool, tool_catalog
+from .hoard_link.tokens import check_bearer, read_or_create_token
+
+
+LINK_ROUTES = frozenset({('/api/agent/tools', 'GET'), ('/api/agent/call', 'POST')})
+LINK_PROBE = Tool(
+    'dorian_link_health', 'Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.',
+    Empty, ann(read_only=True), lambda ctx, args: {'ok': True, 'app': 'dorian', 'status': 'ready'},
+)
+
 
 class AgentCall(StrictModel):
     tool: str = Field(min_length=1, max_length=80)
@@ -38,6 +48,21 @@ class AgentCall(StrictModel):
 def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False):
     app = FastAPI(title='Self Hoard', docs_url=None, redoc_url=None, openapi_url=None)
     family.configure('dorian', str(data_dir))
+    link_token = read_or_create_token(data_dir / 'mcp-token')
+    @app.get('/api/agent/tools')
+    def link_tools():
+        return {'app': 'dorian', 'instructions': LINK_PROBE.description, 'tools': tool_catalog([LINK_PROBE])}
+
+    @app.post('/api/agent/call')
+    def link_call(request: Request, body: dict):
+        if not check_bearer(request.headers.get('authorization'), link_token):
+            return JSONResponse({'error': 'Invalid MCP token.', 'code': 'unauthorized'}, status_code=401)
+        if body.get('name') != LINK_PROBE.name:
+            return JSONResponse({'error': 'Unknown tool.', 'code': 'unknown_tool'}, status_code=404)
+        if body.get('arguments') not in (None, {}):
+            return JSONResponse({'error': 'Link health takes no arguments.', 'code': 'invalid_arguments'}, status_code=400)
+        return call_tool([LINK_PROBE], None, LINK_PROBE.name, {})
+
     stores = {space: Decisions(data_dir / f'{space}.sqlite3') for space in ('personal','demo')}
     vaults = {space: DecisionVault(data_dir / f'decisions-{space}.sqlite3') for space in stores}
     for space in stores:
@@ -98,6 +123,9 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
         # /api/status carries only the version and the memory counters, so the local Hub reads it like any other
         # app's status (with or without its bearer header) and no owner session is needed for it.
         if request.url.path == '/api/status' and request.method in ('GET', 'HEAD'):
+            pass
+        elif (request.url.path, request.method) in LINK_ROUTES:
+            # Only the probe catalog and its token-checked call are available here.
             pass
         elif request.url.path.startswith('/api/') and request.url.path not in ('/api/session', *COPILOT_PUBLIC_PATHS, *fam_open.OPEN_PUBLIC_PATHS):
             if request.headers.get('authorization'):

@@ -83,3 +83,5 @@ Por MCP, `lab.run` da acceso a la demostración de política manual. La interfaz
 ## English quick reference
 
 Open **AI connections**, create a named connection with limited permissions, save its MCP configuration and enable connections. Add it to a local stdio MCP host. Read `connection_status` and `read_context` before personalizing. Submit relevant, sourced knowledge with `submit_update`; reports remain pending until the owner reviews them. Accepted reports preserve AI attribution and are never silently promoted to verified own statements. Pause or revoke access in the app. Check `get_changes` before reusing cached context. No background model scheduling or trained personal twin is included.
+
+El catálogo HTTP del Hub publica únicamente `dorian_link_health`. Esta sonda acepta `{}` con el token local `data/mcp-token` y devuelve el ID y el estado del servicio. Las consultas y aportaciones al archivo siguen pasando por el MCP con su credencial por cliente.

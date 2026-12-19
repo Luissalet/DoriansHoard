@@ -201,3 +201,5 @@ Browser tests use Microsoft Edge in headless mode. Start a test server with `.\.
 ## Licence
 
 The repository contains no licence for the original project code. Dependencies retain their respective licences.
+
+The read-only `dorian_link_health` tool takes no arguments. It returns the app ID and status through the authenticated HTTP tool call without reading the evidence archive or connecting to providers.
