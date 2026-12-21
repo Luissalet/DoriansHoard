@@ -21,3 +21,11 @@ docs/reference/
 .playwright-mcp/
 .hoard-integration.json
 .impeccable/
+
+# Local notes, run output and databases: never published
+OBJETIVOS.md
+PENDIENTES.md
+*.db
+*.db-wal
+*.db-shm
+.agora/
