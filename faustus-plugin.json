@@ -65,6 +65,7 @@
     "optional_env": []
   },
   "x-family": {
+    "hosted": true,
     "link_check": {"health_tool": "dorian_link_health"},
     "compiled_ui": {
       "output": "frontend/dist",
