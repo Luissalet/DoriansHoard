@@ -45,13 +45,33 @@ La pregunta de investigación que hay detrás: ¿puede un reflejo conservar las 
 
 ## Cómo arrancarlo
 
-Usa Python 3.11+ para preparar el entorno en Windows. Para compilar la interfaz se necesita Node.js con npm. Se recomienda Node.js 22 para la compilación. El iniciador instala las dependencias de Python si falta el entorno y ejecuta npm si falta la interfaz compilada. Para conversar se necesita un servicio de modelos configurado aparte.
+Requiere Python 3.11 o posterior y Node.js 22 para compilar la interfaz. En Windows, **Iniciar Self Hoard.cmd** da estos pasos la primera vez, arranca la app y abre el navegador. Para conversar se necesita un servicio de modelos configurado aparte.
+
+Windows:
 
 ```powershell
-& '.\Iniciar Self Hoard.cmd'
+git clone https://github.com/Luissalet/DoriansHoard.git
+cd DoriansHoard
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-lock.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv\Scripts\python -m selfhoard   # http://127.0.0.1:8741
 ```
 
-El iniciador prepara Python, compila la interfaz si falta y abre **http://127.0.0.1:8741**. Elige English o Español en la cabecera. Cambia de **Archivo personal** a **Ejemplo sintético** para explorar un archivo separado con datos de ejemplo. Ambos espacios comparten la configuración de modelos. **Detener Self Hoard.cmd** detiene el servidor que inició el lanzador.
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/DoriansHoard.git
+cd DoriansHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-lock.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python -m selfhoard   # http://127.0.0.1:8741
+```
+
+Abre **http://127.0.0.1:8741** y elige English o Español en la cabecera. Cambia de **Archivo personal** a **Ejemplo sintético** para explorar un archivo separado con datos de ejemplo. Ambos espacios comparten la configuración de modelos. **Detener Self Hoard.cmd** detiene el servidor que inició el lanzador.
 
 Prepara y autoriza el retrato en **El reflejo → Retrato** y revisa las fichas de recuerdos y expresión antes de conversar. En **El reflejo → Recuerdos y expresión**, **Guiarme con una pregunta** propone una pregunta de un repertorio bilingüe según las fichas revisadas y las preguntas recientes. Guarda la respuesta como ficha para revisarla o elige otra pregunta.
 

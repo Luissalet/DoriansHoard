@@ -45,13 +45,33 @@ The research question behind it: can a reflection preserve a person's choices, e
 
 ## How to run it
 
-Use Python 3.11+ to prepare the Windows environment. Building the interface requires Node.js with npm. Node.js 22 is recommended for the build. The launcher installs Python dependencies when the environment is missing and runs npm when the compiled interface is missing. Conversations need a separately configured model service.
+Requires Python 3.11 or later and Node.js 22 to build the interface. On Windows, **Iniciar Self Hoard.cmd** does the steps below the first time, starts the app and opens the browser. Conversations need a separately configured model service.
+
+Windows:
 
 ```powershell
-& '.\Iniciar Self Hoard.cmd'
+git clone https://github.com/Luissalet/DoriansHoard.git
+cd DoriansHoard
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-lock.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv\Scripts\python -m selfhoard   # http://127.0.0.1:8741
 ```
 
-The launcher prepares Python, builds the interface when missing and opens **http://127.0.0.1:8741**. Choose English or Español in the header. Switch from **Personal archive** to **Synthetic example** to explore a separate archive with sample data. Both spaces share the model configuration. **Detener Self Hoard.cmd** stops the server started by the launcher.
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/DoriansHoard.git
+cd DoriansHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-lock.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python -m selfhoard   # http://127.0.0.1:8741
+```
+
+Open **http://127.0.0.1:8741** and choose English or Español in the header. Switch from **Personal archive** to **Synthetic example** to explore a separate archive with sample data. Both spaces share the model configuration. **Detener Self Hoard.cmd** stops the server started by the launcher.
 
 Prepare and authorize the portrait under **The reflection → Portrait** and review the memory and expression cards before talking. Under **The reflection → Memories and expression**, **Guide me with a question** suggests a prompt from a set of bilingual questions based on reviewed cards and recent prompts. Save the answer as a card for review or choose another question.
 
