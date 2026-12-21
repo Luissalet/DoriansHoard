@@ -18,6 +18,7 @@ def test_read_reflection_never_sends_memories_with_a_withdrawn_consent(tmp_path)
 
     memory.persona = persona
     hub = AgentHub.__new__(AgentHub)
+    hub.knowledge = None      # no central memory attached
     grant = {'space': 'personal', 'name': 'Synthetic reader', 'scopes': '["reflection.read"]', 'expires_at': ''}
     out = hub.dispatch(None, grant, 'read_reflection', TOOLS['read_reflection'][1].model_validate({}), memory, None)
     if out['revision'] == 'disabled':
@@ -33,6 +34,7 @@ def test_read_reflection_is_disabled_when_consent_was_withdrawn_before(tmp_path)
     memory.review_card(item['id'], CardReview(state='confirmed'))
     memory.save_persona(PersonaInput(name='Synthetic Alba', consent=False))
     hub = AgentHub.__new__(AgentHub)
+    hub.knowledge = None      # no central memory attached
     grant = {'space': 'personal', 'name': 'Synthetic reader', 'scopes': '["reflection.read"]', 'expires_at': ''}
     out = hub.dispatch(None, grant, 'read_reflection', TOOLS['read_reflection'][1].model_validate({}), memory, None)
     assert out['revision'] == 'disabled' and out['profile'] is None and out['memories'] == []
