@@ -30,7 +30,8 @@ export function useFamilyArrival(target: LinkedItem | null, elementId: string | 
     element.setAttribute("data-hoard-arrived", "");
     element.focus({ preventScroll: true });
     element.scrollIntoView({
-      block: "center",
+      // Something longer than the window is read from its start.
+      block: element.offsetHeight > window.innerHeight * 0.7 ? "start" : "center",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
     setAnnouncement(target.local
@@ -52,7 +53,7 @@ export function MissingFamilyItem({ back }: { back: () => void }) {
   return (
     <section className="family-missing" tabIndex={-1} ref={ref}>
       <h2>{t("Este elemento ya no está", "This item is no longer available")}</h2>
-      <button className="secondary" onClick={back}>{t("Volver a la lista", "Back to the list")}</button>
+      <button className="h-btn" onClick={back}>{t("Volver a la lista", "Back to the list")}</button>
     </section>
   );
 }
@@ -65,7 +66,7 @@ export function CopyFamilyAddress({ kind, id, locator, label }: {
   const uri = familyUri(kind, id, locator);
   return (
     <div className="family-copy">
-      <button type="button" className="text-button" onClick={async () => {
+      <button type="button" className="h-btn h-btn-0" onClick={async () => {
         try {
           await navigator.clipboard.writeText(uri);
           setStatus("copied");

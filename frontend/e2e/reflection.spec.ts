@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openSection } from "./sections";
 import { resolve } from "node:path";
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
@@ -71,7 +72,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     page.on("pageerror", (e) => faults.push(e.message));
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "Reflejo", exact: true }),
+      page.getByRole("heading", { name: "Falta el retrato" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Preparar el retrato" }).click();
     await page
@@ -84,9 +85,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     await page
       .getByRole("button", { name: "Guardar retrato", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Recuerdos y expresión", exact: true })
-      .click();
+    await openSection(page, "Recuerdos y expresión");
     await page
       .getByRole("button", { name: "Añadir recuerdo o expresión" })
       .click();
@@ -144,7 +143,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
       path: testInfo.outputPath("reflection-expression-mobile-en.png"),
       fullPage: true,
     });
-    await page.getByRole("button", { name: "Model", exact: true }).click();
+    await openSection(page, "Model");
     await page
       .getByRole("combobox", { name: /^Service/ })
       .selectOption("openai_local");
@@ -162,7 +161,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
         exact: true,
       }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Talk", exact: true }).click();
+    await openSection(page, "Talk");
     await page
       .getByRole("button", {
         name: "In this situation, what would they say?",
@@ -174,7 +173,7 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
       .fill("How would Alba introduce a comparison?");
     await page
       .getByLabel("Selected model")
-      .selectOption({ label: "Synthetic UI transport · Local" });
+      .selectOption({ label: "Synthetic UI transport, local" });
     await page.getByRole("button", { name: "Review before sending" }).click();
     await page
       .getByText("See the exact content and instructions", { exact: true })
@@ -257,15 +256,13 @@ test("portrait, attributed mannerism review, exact preview and bilingual reflect
     expect(before.memories[0].expression.avoid_when).toBe("Durante el duelo");
     expect(before.memories[0].attribution).toBe("attributed");
     expect(before.conversations).toBeUndefined();
-    await page
-      .getByRole("button", { name: "Recuerdos y expresión", exact: true })
-      .click();
+    await openSection(page, "Recuerdos y expresión");
     await page
       .locator(".reflection-memory")
       .filter({ hasText: "Una frase reconocible" })
       .getByRole("button", { name: "Retirar del reflejo" })
       .click();
-    await page.getByRole("button", { name: "Conversar", exact: true }).click();
+    await openSection(page, "Conversar");
     await expect(page.locator(".reflection-turn")).toHaveCount(0);
     await expect(page.locator(".reflection-history-row")).toHaveCount(0);
     const rawAfter = readMcp();

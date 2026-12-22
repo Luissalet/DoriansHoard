@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { openSection } from "./sections";
 import { readFile } from "node:fs/promises";
 
 test("review selected speech samples without importing other speakers", async ({ page }, info) => {
   const speaker = "Synthetic-" + Date.now();
   await page.goto("/");
-  await page.getByRole("button", { name: "Recuerdos y expresión", exact: true }).click();
+  await openSection(page, "Recuerdos y expresión");
   await page.getByText("Analizar el ritmo de una transcripción").click();
   const input = page.getByLabel("Transcripción JSON");
   const upload = (data: unknown) => input.setInputFiles({

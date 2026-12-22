@@ -1,3 +1,4 @@
+import { Frame } from "./Shell";
 import { useState } from "react";
 import { ArrowUpRight, Network, Activity, Footprints } from "lucide-react";
 import { useText } from "./shared";
@@ -87,20 +88,8 @@ export function Neuro() {
     },
   ];
   return (
-    <>
-      <div className="page-heading">
-        <h1>
-          {t("De las conexiones", "From connections")}
-          <br />
-          <span>{t("a las decisiones.", "to decisions.")}</span>
-        </h1>
-        <p>
-          {t(
-            "La ciencia que inspira preguntas mejores para Self Hoard.",
-            "The science that inspires better questions for Self Hoard.",
-          )}
-        </p>
-      </div>
+    <Frame title={t("Neurociencia", "Neuroscience")}>
+    <div className="d-page">
       <section className="neuro-explainer">
         <div className={"network-figure layer-" + layer}>
           <svg
@@ -145,10 +134,10 @@ export function Neuro() {
           </span>
         </div>
         <div className="neuro-caption">
-          <div className="tabs">
+          <div className="h-seg">
             {steps.map(({ name, Icon }, i) => (
               <button
-                className={layer === i ? "selected" : ""}
+                type="button"
                 aria-pressed={layer === i}
                 onClick={() => setLayer(i)}
                 key={name}
@@ -162,12 +151,12 @@ export function Neuro() {
           <p>{steps[layer].text}</p>
         </div>
       </section>
-      <div className="section-line research-heading">
+      <div className="d-side-head">
         <h2>
           {t("Cinco proyectos para explorar", "Five projects to explore")}
         </h2>
         <span className="muted">
-          {t("Fuentes revisadas el 12 sep 2026", "Sources checked 12 Sep 2026")}
+          {t("Fuentes revisadas el 12 de septiembre de 2026", "Sources checked on 12 September 2026")}
         </span>
       </div>
       <div className="research-list">
@@ -208,6 +197,7 @@ export function Neuro() {
           )}
         </p>
       </section>
-    </>
+    </div>
+    </Frame>
   );
 }

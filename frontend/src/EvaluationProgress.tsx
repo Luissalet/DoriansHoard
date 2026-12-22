@@ -69,7 +69,7 @@ export function EvaluationProgress({
       {progress && progress.matches.length > 1 && (
         <label>
           {t("Evaluación anterior", "Earlier evaluation")}
-          <select disabled={loading} value={selected} onChange={(event) => void load(event.target.value)}>
+          <select className="h-sel" disabled={loading} value={selected} onChange={(event) => void load(event.target.value)}>
             {progress.matches.map((item, index) => (
               <option key={item.request_id} value={item.request_id}>
                 {item.evaluation_name || t("Evaluación", "Evaluation") + " " + (index + 1)}
@@ -82,7 +82,7 @@ export function EvaluationProgress({
       {loading && <p role="status">{t("Buscando evaluaciones anteriores…", "Looking for earlier evaluations…")}</p>}
       {error && <div className="family-source-actions">
         <span role="alert">{t("No se pudo comparar la evaluación.", "Could not compare the evaluation.")}</span>
-        <button type="button" className="secondary small" onClick={() => void load(selected)} disabled={loading}>
+        <button type="button" className="h-btn" onClick={() => void load(selected)} disabled={loading}>
           {t("Reintentar", "Retry")}
         </button>
       </div>}
@@ -127,16 +127,16 @@ function EvaluationChanges({
       <p role="status">{t("Casos comparables", "Comparable cases")} {progress.cases.length} {t("de", "of")} {progress.total_cases}
         {", "}{t("Casos con cambios", "Cases that changed")} {progress.changed_cases}</p>
       <div className="family-source-actions">
-        <a className="text-button" href={comparisonHref(baseline.id)}>
+        <a className="h-btn h-btn-0" href={comparisonHref(baseline.id)}>
           {t("Abrir evaluación anterior", "Open earlier evaluation")}
           {baseline.evaluation_name && ", " + baseline.evaluation_name}
         </a>
-        <button type="button" className="text-button" aria-pressed={changesOnly} onClick={toggleChanges}>
+        <button type="button" className="h-btn h-btn-0" aria-pressed={changesOnly} onClick={toggleChanges}>
           {t("Solo cambios", "Changes only")}
         </button>
         {changesOnly && <label>
           {t("Tipo de cambio", "Change type")}
-          <select value={changeType} onChange={(event) => selectChange(event.target.value as Change | "")}>
+          <select className="h-sel" value={changeType} onChange={(event) => selectChange(event.target.value as Change | "")}>
             <option value="">{t("Todos los cambios", "All changes")}</option>
             {changeTypes.map((change) => (
               <option key={change} value={change}>{changes[change]}, {progress.change_counts?.[change] ?? 0}</option>
@@ -144,7 +144,7 @@ function EvaluationChanges({
           </select>
         </label>}
         {prepareCases && cases.length > 0 && (
-          <button type="button" className="secondary small" disabled={sending}
+          <button type="button" className="h-btn" disabled={sending}
             onClick={() => prepareCases(new Set(cases.map(({ key }) => key)))}>
             {t("Preparar casos visibles", "Prepare visible cases")}
           </button>
@@ -165,13 +165,13 @@ function EvaluationChanges({
             <div className="form-two">
               <div>
                 <p>{t("Antes", "Before")}: {outcomes(before)}</p>
-                <a className="text-button" href={comparisonHref(baseline.id, key)}>
+                <a className="h-btn h-btn-0" href={comparisonHref(baseline.id, key)}>
                   {t("Abrir caso anterior", "Open earlier case")}
                 </a>
               </div>
               <div>
                 <p>{t("Ahora", "Now")}: {outcomes(after)}</p>
-                <a className="text-button" href={comparisonHref(progress.id, key)}>
+                <a className="h-btn h-btn-0" href={comparisonHref(progress.id, key)}>
                   {t("Abrir caso actual", "Open current case")}
                 </a>
               </div>

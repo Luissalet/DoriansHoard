@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openSection } from "./sections";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,9 +12,7 @@ test("real MCP to owner UI to second AI, controls and blind lab", async ({
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "Conexiones IA", exact: true })
-    .click();
+  await openSection(page, "Conexiones IA");
   await expect(
     page.getByRole("heading", { name: "Conexiones en pausa" }),
   ).toBeVisible();
@@ -158,7 +157,7 @@ test("real MCP to owner UI to second AI, controls and blind lab", async ({
   await page
     .getByRole("combobox", { name: "Language / Idioma" })
     .selectOption("en");
-  await page.getByRole("button", { name: "Laboratory", exact: true }).click();
+  await openSection(page, "Laboratory");
   await page.getByRole("button", { name: "Manual demonstration", exact: true }).click();
   await page.evaluate((id) => { window.location.hash = "#/trial/" + id; }, sealed.id);
   await expect(page.locator("#manual-trial")).toBeFocused();
@@ -171,12 +170,10 @@ test("real MCP to owner UI to second AI, controls and blind lab", async ({
   expect(
     createHash("sha256").update(answered.canonical_payload).digest("hex"),
   ).toBe(sealed.digest);
-  await page
-    .getByRole("button", { name: "AI connections", exact: true })
-    .click();
+  await openSection(page, "AI connections");
   await page.getByRole("button", { name: "Accepted", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Your AI, with context" }),
+    page.getByRole("heading", { name: "Connections enabled" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));

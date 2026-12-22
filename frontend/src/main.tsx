@@ -1,10 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@fontsource-variable/manrope";
 import App from "./App";
-import "./style.css";
-import "./reflection.css";
+import "./hoard-theme.css";
+import "./app.css";
 import { installCopilot } from "./copilot-context";
+import { startTheme } from "./theme";
+startTheme();
 installCopilot();
 const uriLinksScript = "/api/family/uri-links.js";
 void import(/* @vite-ignore */ uriLinksScript);

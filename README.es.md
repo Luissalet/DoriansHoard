@@ -1,18 +1,18 @@
 # Dorian's Hoard
 
-Prototipo de investigación local que construye reflejos conversacionales de personas a partir de sus recuerdos, gustos, decisiones y formas de expresarse. La aplicación y sus iniciadores se llaman Self Hoard.
+Prototipo de investigación local que construye reflejos conversacionales de personas a partir de sus recuerdos, gustos, decisiones y formas de expresarse. Los iniciadores conservan el nombre Self Hoard.
 
 [Read in English](README.md)
 
-![Una elección generada, con incertidumbre y recuerdos de apoyo](docs/media/reflection-demo.png)
+![Una elección generada, con incertidumbre y recuerdos de apoyo](docs/media/window.png)
 
-*Aplicación real, persona ficticia y respuesta real de un modelo local. Muestra una integración, no la fidelidad a una personalidad.*
+*La aplicación con una persona, un archivo y una respuesta inventados.*
 
 ## Qué es
 
 El prototipo conserva lo que le importaba a una persona, cómo sopesaba las alternativas, las excepciones a sus gustos y las frases que usaba con cada persona. Su archivo revisado aporta evidencias para preguntas sobre recuerdos, consejos y situaciones nuevas.
 
-Self Hoard hace inspeccionables esos ingredientes. Un recuerdo conserva su fuente; una interpretación sigue siendo una interpretación; una muletilla conserva su contexto y frecuencia; una respuesta generada sigue siendo generada y nunca se incorpora sola a la biografía. Es un prototipo para un solo propietario en Windows y no pretende reproducir la conciencia ni un cerebro humano.
+Dorian hace inspeccionables esos ingredientes. Un recuerdo conserva su fuente; una interpretación sigue siendo una interpretación; una muletilla conserva su contexto y frecuencia; una respuesta generada sigue siendo generada y nunca se incorpora sola a la biografía. Es un prototipo para un solo propietario en Windows y no pretende reproducir la conciencia ni un cerebro humano.
 
 ## Qué hace
 
@@ -71,7 +71,7 @@ npm --prefix frontend run build
 .venv/bin/python -m selfhoard   # http://127.0.0.1:8741
 ```
 
-Abre **http://127.0.0.1:8741** y elige English o Español en la cabecera. Cambia de **Archivo personal** a **Ejemplo sintético** para explorar un archivo separado con datos de ejemplo. Ambos espacios comparten la configuración de modelos. **Detener Self Hoard.cmd** detiene el servidor que inició el lanzador.
+Abre **http://127.0.0.1:8741** y elige English o Español en la barra. El lateral agrupa las secciones y **Ctrl K** busca en el archivo y lleva a cualquiera de ellas. **Explorar una demo** abre un archivo separado con datos de ejemplo y **Volver a mis datos** te devuelve al tuyo. Ambos espacios comparten la configuración de modelos. **Detener Self Hoard.cmd** detiene el servidor que inició el lanzador.
 
 Prepara y autoriza el retrato en **El reflejo → Retrato** y revisa las fichas de recuerdos y expresión antes de conversar. En **El reflejo → Recuerdos y expresión**, **Guiarme con una pregunta** propone una pregunta de un repertorio bilingüe según las fichas revisadas y las preguntas recientes. Guarda la respuesta como ficha para revisarla o elige otra pregunta.
 

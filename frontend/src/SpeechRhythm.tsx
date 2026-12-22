@@ -75,7 +75,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           }} />
         </label>
         {analysis && profile && <label>{t("Hablante", "Speaker")}
-          <select disabled={busy} value={index} onChange={(event) => {
+          <select className="h-sel" disabled={busy} value={index} onChange={(event) => {
             setIndex(Number(event.target.value));
             setSelected([]);
           }}>
@@ -98,7 +98,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           "Estimated from timed intervals. Overlaps are omitted and speaker changes do not count as pauses.",
         )} {t("Marcas omitidas por solapamiento", "Overlapping marks omitted")}: {analysis.overlapping_marks}</p>
         <div className="family-source-actions">
-          <button type="button" className="secondary" disabled={busy}
+          <button type="button" className="h-btn" disabled={busy}
             onClick={() => downloadCadence(profile.cadence)}>
             {t("Descargar cadencia (JSON)", "Download cadence (JSON)")}
           </button>
@@ -111,7 +111,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           {profile.samples.map((sample, i) => (
             <li key={i}>
               <label>
-                <input type="checkbox" checked={selected.includes(i)}
+                <input className="h-cas" type="checkbox" checked={selected.includes(i)}
                   disabled={busy || sample.text.length > 1000 || (selected.length >= 8 && !selected.includes(i))}
                   onChange={(e) => setSelected(e.target.checked ? [...selected, i] : selected.filter(n => n !== i))} />
                 <span>{sample.text}
@@ -125,7 +125,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           ))}
         </ul>
         <div className="family-source-actions">
-          <button type="button" className="primary" disabled={busy || !selected.length}
+          <button type="button" className="h-btn h-btn-1" disabled={busy || !selected.length}
             onClick={(event) => {
               const details = event.currentTarget.closest("details");
               const picks = profile.samples.filter((_, i) => selected.includes(i));

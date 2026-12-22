@@ -1,22 +1,19 @@
 import { test, expect } from "@playwright/test";
+import { openSection } from "./sections";
 
 test("personal archive lifecycle and both languages", async ({ page }) => {
   const faults: string[] = [];
   page.on("pageerror", (e) => faults.push(e.message));
   await page.goto("/");
-  await page.getByRole("button", { name: "Mi archivo", exact: true }).click();
+  await openSection(page, "Mi archivo");
   await expect(
-    page.getByRole("heading", {
-      name: "Una memoria que puedes entender y corregir.",
-    }),
+    page.getByRole("heading", { name: "Mi archivo", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Language / Idioma" })
     .selectOption("en");
   await expect(
-    page.getByRole("heading", {
-      name: "A memory you can understand and correct.",
-    }),
+    page.getByRole("heading", { name: "My archive", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "New source", exact: true }).click();
   await page
@@ -38,7 +35,7 @@ test("personal archive lifecycle and both languages", async ({ page }) => {
     .fill("I prefer quiet mornings to noisy evenings.");
   await page.getByRole("button", { name: "Send for review" }).click();
   await expect(page.locator(".success-text")).toContainText("Proposal saved");
-  await page.getByRole("button", { name: "My archive" }).click();
+  await openSection(page, "My archive");
   await page
     .getByRole("button", { name: /I prefer quiet mornings to noisy evenings/ })
     .click();
@@ -62,18 +59,18 @@ test("personal archive lifecycle and both languages", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "I have no evidence for that search." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "My data", exact: true }).click();
+  await openSection(page, "My data");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON" }).click();
   expect((await download).suggestedFilename()).toContain("personal.json");
-  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await openSection(page, "Sources");
   await page
     .getByRole("button", { name: /Synthetic browser lifecycle/ })
     .click();
   await page.getByRole("button", { name: "Review source deletion" }).click();
   await page.getByRole("button", { name: "Delete permanently" }).click();
   await expect(
-    page.getByRole("heading", { name: "It all starts with your words." }),
+    page.getByRole("heading", { name: "There are no sources yet" }),
   ).toBeVisible();
   await page.reload();
   await expect(
@@ -89,7 +86,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/");
   await page.getByRole("button", { name: /Explorar una demo/ }).click();
-  await page.getByRole("button", { name: "Mi archivo", exact: true }).click();
+  await openSection(page, "Mi archivo");
   await expect(
     page.getByText("Espacio de demostración.", { exact: false }),
   ).toBeVisible();
@@ -123,7 +120,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: "Laboratory", exact: true }).click();
+  await openSection(page, "Laboratory");
   await page.getByRole("button", { name: "Manual demonstration", exact: true }).click();
   await page.getByRole("button", { name: "Start blind comparison" }).click();
   await expect(
@@ -156,7 +153,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
     path: testInfo.outputPath("lab-desktop.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Neurociencia", exact: true }).click();
+  await openSection(page, "Neurociencia");
   await page.getByRole("button", { name: "Dinámica", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Dinámica", exact: true }),
@@ -181,7 +178,7 @@ test("blind activity demo and review captures on desktop and mobile", async ({
     ),
   ).toBe(true);
   expect(
-    requests.filter((url) => !url.startsWith("http://127.0.0.1:8742/")),
+    requests.filter((url) => new URL(url).origin !== new URL(page.url()).origin),
   ).toEqual([]);
 });
 
@@ -192,7 +189,7 @@ test("history displays the saved policy rather than current draft", async ({
   await page
     .getByRole("combobox", { name: "Language / Idioma" })
     .selectOption("en");
-  await page.getByRole("button", { name: "Laboratory", exact: true }).click();
+  await openSection(page, "Laboratory");
   await page.getByRole("button", { name: "Manual demonstration", exact: true }).click();
   await page
     .getByRole("combobox", { name: "Scenario", exact: true })

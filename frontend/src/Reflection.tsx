@@ -4,13 +4,11 @@ import { CardComparisons } from "./CardComparisons";
 import { SpeechRhythm } from "./SpeechRhythm";
 import { ComparisonHistory, type ComparisonFilters, type ComparisonLocation } from "./ComparisonHistory";
 import { LinkedItem } from "./open-uri";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  BookOpen,
+  ArrowLeft,
   MessageCircle,
   Plus,
-  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -18,6 +16,9 @@ import { API, Locale, searchText, useText, Status, kindLabels } from "./shared";
 import { ModelSettings, Provider } from "./ModelSettings";
 import { changedFields, editorSnapshot, onRefresh, rebaseForm, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
+import { Frame } from "./Shell";
+
+export type ReflectionSection = "conversation" | "portrait" | "memories" | "comparisons" | "model";
 
 type Persona = {
   name: string;
@@ -140,6 +141,8 @@ const answerKinds: Record<string, [string, string]> = {
 };
 type Props = {
   api: API;
+  section: ReflectionSection;
+  setSection: (section: ReflectionSection) => void;
   openSavedSource: (id: string) => void;
   openReflectionCard: (id: string, fromTurnId: string, compareFromTurn?: boolean) => void;
   openComparisonReceipt: (id: string, location?: ComparisonLocation) => void;
@@ -151,14 +154,13 @@ type Props = {
 };
 
 export function Reflection({
-  api, busy, act, refreshArchive, target, clearTarget, openSavedSource, openReflectionCard, openComparisonReceipt,
+  api, busy, act, section, setSection, refreshArchive, target, clearTarget, openSavedSource, openReflectionCard, openComparisonReceipt,
 }: Props) {
   const t = useText(),
     lang = useContext(Locale);
   const [data, setData] = useState<State | null>(null),
     [providers, setProviders] = useState<Provider[]>([]);
-  const [section, setSection] = useState("conversation"),
-    [providerId, setProviderId] = useState("");
+  const [providerId, setProviderId] = useState("");
   const [question, setQuestion] = useState(""),
     [mode, setMode] = useState("conversation"),
     [conversationId, setConversationId] = useState<string>();
@@ -204,7 +206,8 @@ export function Reflection({
         )
       : null,
   );
-  const changeSection = (value: string) => {
+  useEffect(() => setPacket(null), [section]);
+  const changeSection = (value: ReflectionSection) => {
     clearTarget();
     setSection(value);
     setPacket(null);
@@ -292,51 +295,39 @@ export function Reflection({
     ],
     ["anecdote", "Cuéntame una anécdota", "Tell me a story", ""],
   ];
-  return (
-    <div className="reflection-surface">
+  const titles: Record<ReflectionSection, string> = {
+    conversation: data?.profile.name || t("Conversar", "Talk"),
+    portrait: t("Retrato", "Portrait"),
+    memories: t("Recuerdos y expresión", "Memories and expression"),
+    comparisons: t("Comparaciones", "Comparisons"),
+    model: t("Modelo", "Model"),
+  };
+  const above = (
+    <>
       {arrival}
       {target && data && !found && <MissingFamilyItem back={clearTarget} />}
-      <div className="page-heading">
-        <h1>
-          {t("Reflejo", "Reflection")}
-        </h1>
-        <p>
-          {t(
-            "Recuerdos, gustos y palabras propias para conversar con la representación de una persona.",
-            "Memories, tastes and familiar words for talking with a representation of one person.",
-          )}
-        </p>
-      </div>
-      <nav
-        className="reflection-tabs"
-        aria-label={t("Secciones del reflejo", "Reflection sections")}
-      >
-        {(
-          [
-            ["conversation", "Conversar", "Talk"],
-            ["portrait", "Retrato", "Portrait"],
-            ["memories", "Recuerdos y expresión", "Memories and expression"],
-            ["comparisons", "Comparaciones", "Comparisons"],
-            ["model", "Modelo", "Model"],
-          ] as const
-        ).map(([id, es, en]) => (
-          <button
-            key={id}
-            aria-current={section === id ? "page" : undefined}
-            disabled={busy}
-            onClick={() => changeSection(id)}
-          >
-            {t(es, en)}
-          </button>
-        ))}
-      </nav>
-      {!data ? (
-        <p role="status">
-          {t("Abriendo el reflejo…", "Opening the reflection…")}
-        </p>
-      ) : (
-        <>
+    </>
+  );
+  if (!data) return (
+    <Frame title={titles[section]}>
+      {above}
+      <p className="d-none" role="status">{t("Abriendo el reflejo…", "Opening the reflection…")}</p>
+    </Frame>
+  );
+  return (
+    <>
           {section === "conversation" && (
+            <Frame title={titles.conversation} flat tools={
+              <>
+                {selected && data.profile.consent && <CopyFamilyAddress key={selected.id} kind="conversation" id={selected.id} />}
+                {data.conversations.length > 0 && (
+                  <button type="button" className="h-btn h-btn-0 reflection-history-jump" onClick={() => historySearch.current?.focus()}>
+                    {t("Ir al historial", "Go to conversation history")}
+                  </button>
+                )}
+              </>
+            }>
+            {above}
             <div className="reflection-workspace">
               <section
                 className="reflection-dialogue"
@@ -344,60 +335,27 @@ export function Reflection({
                 tabIndex={-1}
                 aria-label={t("Conversación", "Conversation")}
               >
-                <div className="reflection-title">
-                  <div>
-                    <h2>
-                      {data.profile.name || t("Tu reflejo", "Your reflection")}
-                    </h2>
-                    <p>
-                      {t(
-                        "Representación conversacional, respuestas generadas",
-                        "Conversational representation, generated answers",
-                      )}
-                    </p>
-                  </div>
-                  <MessageCircle size={24} />
-                </div>
-                {selected && data.profile.consent && <CopyFamilyAddress key={selected.id} kind="conversation" id={selected.id} />}
-                {data.conversations.length > 0 && (
-                  <button type="button" className="text-button reflection-history-jump"
-                    onClick={() => historySearch.current?.focus()}>
-                    {t("Ir al historial", "Go to conversation history")}
-                  </button>
-                )}
                 {!data.profile.consent ? (
                   <div className="reflection-start">
-                    <h3>
-                      {t("Empieza por la persona.", "Start with the person.")}
-                    </h3>
-                    <p>
-                      {t(
-                        "Define a quién representa este espacio y conserva ejemplos de sus palabras. Después podrás conversar con un modelo elegido por ti.",
-                        "Define who this space represents and preserve examples of their words. Then talk with a model you choose.",
-                      )}
-                    </p>
+                    <h2>{t("Falta el retrato", "The portrait is missing")}</h2>
+                    <p>{t("Di a quién representa y autoriza las conversaciones.", "Say who it represents and authorise the conversations.")}</p>
                     <button
-                      className="primary"
+                      className="h-btn h-btn-1"
                       onClick={() => changeSection("portrait")}
                     >
                       {t("Preparar el retrato", "Prepare the portrait")}
-                      <ArrowRight size={16} />
                     </button>
                   </div>
                 ) : (
                   <>
                     {!selected && (
                       <div className="reflection-start">
-                        <p>
-                          {data.profile.greeting ||
-                            t(
-                              "Puedes traer una situación, comparar opciones o recuperar una historia. El reflejo señalará cuándo le faltan antecedentes.",
-                              "Bring a situation, compare options or revisit a story. The reflection will say when it lacks evidence.",
-                            )}
-                        </p>
+                        {data.profile.greeting && <p>{data.profile.greeting}</p>}
                         <div className="reflection-prompts">
                           {suggestions.map(([m, es, en]) => (
                             <button
+                              type="button"
+                              className="h-btn"
                               key={es}
                               disabled={busy}
                               onClick={() => {
@@ -410,7 +368,6 @@ export function Reflection({
                               }}
                             >
                               {t(es, en)}
-                              <ArrowRight size={15} />
                             </button>
                           ))}
                         </div>
@@ -420,7 +377,7 @@ export function Reflection({
                       {selected?.turns.map((turn) => (
                         <article className="reflection-turn" key={turn.id} id={"reflection-turn-" + turn.id} tabIndex={-1}>
                           <h3>{turn.question}</h3>
-                          <span className="status">
+                          <span className="h-ins">
                             {t(
                               ...(answerKinds[turn.answer.kind] ??
                                 answerKinds.reflection),
@@ -434,7 +391,7 @@ export function Reflection({
                               <FamilyText text={turn.answer.uncertainty} />
                             </p>
                           )}
-                          <button type="button" className="text-button" disabled={busy} onClick={() =>
+                          <button type="button" className="h-btn h-btn-0" disabled={busy} onClick={() =>
                             act(async () => {
                               const source = await api<{ id: string }>(
                                 "/reflection/turns/" + encodeURIComponent(turn.id) + "/source", {},
@@ -448,7 +405,7 @@ export function Reflection({
                           {turn.usage && Object.keys(turn.usage).length > 0 && (
                             <details className="reflection-usage">
                               <summary>{t("Modelo y uso de esta respuesta", "Model and usage for this reply")}</summary>
-                              <div>{turn.usage.provider || t("Proveedor desconocido", "Unknown provider")}{turn.usage.model ? ` · ${turn.usage.model}` : ""}</div>
+                              <div>{turn.usage.provider || t("Proveedor desconocido", "Unknown provider")}{turn.usage.model ? `, ${turn.usage.model}` : ""}</div>
                               <div>
                                 {t("Tokens de entrada", "Input tokens")}: {turn.usage.input_tokens ?? "—"}
                                 {", "}{t("salida", "output")}: {turn.usage.output_tokens ?? "—"}
@@ -488,7 +445,7 @@ export function Reflection({
                                   </small>
                                   {e.kind !== "statement" && confirmedCards.has(e.id) && (
                                     <div>
-                                      <button type="button" className="text-button" onClick={() => openReflectionCard(e.id, turn.id, true)}>
+                                      <button type="button" className="h-btn h-btn-0" onClick={() => openReflectionCard(e.id, turn.id, true)}>
                                         {t("Comparar esta respuesta", "Compare this reply")}
                                       </button>
                                     </div>
@@ -523,7 +480,7 @@ export function Reflection({
                           <span>{t("Ficha elegida", "Selected memory")}: {preferredCard.title}</span>
                           <button
                             type="button"
-                            className="text-button"
+                            className="h-btn h-btn-0"
                             aria-label={t("Quitar ficha elegida", "Remove selected memory")}
                             onClick={() => {
                               setPreferredCard(null);
@@ -540,11 +497,11 @@ export function Reflection({
                           "Your situation or question",
                         )}
                       </label>
-                      <textarea
+                      <textarea className="h-campo"
                         id="reflection-question"
                         value={question}
                         maxLength={4000}
-                        rows={4}
+                            rows={3}
                         required
                         disabled={busy}
                         onChange={(e) => {
@@ -559,7 +516,7 @@ export function Reflection({
                       <div className="reflection-form-grid">
                         <label>
                           {t("Tipo de conversación", "Conversation type")}
-                          <select
+                          <select className="h-sel"
                             value={mode}
                             disabled={busy}
                             onChange={(e) => {
@@ -599,7 +556,7 @@ export function Reflection({
                         </label>
                         <label>
                           {t("Modelo elegido", "Selected model")}
-                          <select
+                          <select className="h-sel"
                             required
                             value={providerId}
                             disabled={busy}
@@ -617,10 +574,7 @@ export function Reflection({
                                 value={p.id}
                                 disabled={!p.enabled}
                               >
-                                {p.name} ·{" "}
-                                {p.local
-                                  ? t("Local", "Local")
-                                  : t("Externo", "External")}
+                                {p.name}, {p.local ? t("local", "local") : t("externo", "external")}
                               </option>
                             ))}
                           </select>
@@ -629,18 +583,17 @@ export function Reflection({
                       {!providers.length && (
                         <button
                           type="button"
-                          className="secondary"
+                          className="h-btn"
                           onClick={() => changeSection("model")}
                         >
                           {t("Conectar un modelo", "Connect a model")}
                         </button>
                       )}
                       <button
-                        className="primary"
+                        className="h-btn h-btn-1"
                         disabled={busy || !question.trim() || !providerId}
                       >
                         {t("Revisar antes de enviar", "Review before sending")}
-                        <ArrowRight size={16} />
                       </button>
                     </form>
                     {packet && (
@@ -661,11 +614,10 @@ export function Reflection({
                           <p role="status">{t("La ficha elegida no está incluida en esta vista previa.", "The selected memory is absent from this preview.")}</p>
                         )}
                         <p>
-                          <strong>{packet.provider.name}</strong> ·{" "}
-                          {packet.provider.model} ·{" "}
+                          <strong>{packet.provider.name}</strong>, {packet.provider.model},{" "}
                           {packet.provider.local
-                            ? t("En este equipo", "On this device")
-                            : t("Servicio externo", "External service")}
+                            ? t("en este equipo", "on this device")
+                            : t("servicio externo", "external service")}
                         </p>
                         <p>
                           {t(
@@ -690,7 +642,7 @@ export function Reflection({
                         </details>
                         <div className="reflection-actions">
                           <button
-                            className="primary"
+                            className="h-btn h-btn-1"
                             disabled={busy}
                             onClick={() =>
                               void act(async () => {
@@ -712,7 +664,7 @@ export function Reflection({
                               : t("Enviar y conversar", "Send and talk")}
                           </button>
                           <button
-                            className="secondary"
+                            className="h-btn"
                             disabled={busy}
                             onClick={() => setPacket(null)}
                           >
@@ -725,9 +677,10 @@ export function Reflection({
                 )}
               </section>
               <aside className="reflection-history">
-                <h2>{t("Conversaciones", "Conversations")}</h2>
+                <div className="d-side-head"><h2>{t("Conversaciones", "Conversations")}</h2>
                 <button
-                  className="secondary"
+                  type="button"
+                  className="h-btn h-btn-0"
                   disabled={busy}
                   onClick={() => {
                     setConversationId(undefined);
@@ -738,19 +691,14 @@ export function Reflection({
                 >
                   <Plus size={15} />
                   {t("Nueva conversación", "New conversation")}
-                </button>
+                </button></div>
                 {!data.conversations.length && (
-                  <p>
-                    {t(
-                      "Aquí se conservarán las conversaciones. No se convierten en recuerdos de la persona.",
-                      "Conversations will be saved here. They do not become the person’s memories.",
-                    )}
-                  </p>
+                  <p className="d-none">{t("Todavía no hay conversaciones.", "There are no conversations yet.")}</p>
                 )}
                 {data.conversations.length > 0 && (
                   <label className="reflection-history-search">
-                    {t("Buscar en preguntas y respuestas", "Search questions and answers")}
-                    <input type="search" ref={historySearch} value={historyQuery}
+                    <span className="family-sr-only">{t("Buscar en preguntas y respuestas", "Search questions and answers")}</span>
+                    <input className="h-campo" type="search" placeholder={t("Preguntas y respuestas", "Questions and answers")} ref={historySearch} value={historyQuery}
                       onChange={(event) => setHistoryQuery(event.target.value)} />
                   </label>
                 )}
@@ -760,6 +708,8 @@ export function Reflection({
                 {history.map(({ conversation: c, turn }) => (
                   <div className="reflection-history-row" key={c.id}>
                     <button
+                      type="button"
+                      className="h-fila"
                       aria-current={
                         conversationId === c.id ? "true" : undefined
                       }
@@ -772,10 +722,12 @@ export function Reflection({
                         setHistoryTurn(turn?.id ?? null);
                       }}
                     >
-                      {c.title}
+                      <span>{c.title}</span>
                       {turn && turn.question !== c.title && <small>{turn.question}</small>}
                     </button>
                     <button
+                      type="button"
+                      className="h-btn h-btn-0 h-btn-i"
                       disabled={busy}
                       aria-label={
                         t("Eliminar conversación: ", "Delete conversation: ") +
@@ -801,9 +753,11 @@ export function Reflection({
                 ))}
               </aside>
             </div>
+            </Frame>
           )}
           {section === "portrait" && (
             <Portrait
+              above={above}
               profile={data.profile}
               saved={data.revision !== "empty"}
               busy={busy}
@@ -820,6 +774,7 @@ export function Reflection({
           )}
           {section === "memories" && (
             <Memories
+              above={above}
               cards={data.cards}
               discuss={discuss}
               targetCardId={targetCard?.id}
@@ -841,23 +796,42 @@ export function Reflection({
             />
           )}
           {section === "model" && (
-            <ModelSettings api={api} busy={busy} act={act} changed={reload} />
+            <ModelSettings title={titles.model} api={api} busy={busy} act={act} changed={reload} />
           )}
-          {section === "comparisons" && <ComparisonHistory api={api} filters={comparisonFilters}
+          {section === "comparisons" && <ComparisonHistory title={titles.comparisons} above={above} api={api} filters={comparisonFilters}
             changeFilters={setComparisonFilters} focusId={focusComparisonId} onFocusRestored={() => setFocusComparisonId(undefined)}
             openReceipt={(id, location) => { setComparisonOrigin(id); openComparisonReceipt(id, location); }} />}
-        </>
-      )}
-    </div>
+    </>
   );
 }
 
+/** A decision is kept as data; on its card it reads as what was chosen and why. */
+function readable(text: string, t: (es: string, en: string) => string) {
+  if (!text.startsWith("{")) return text;
+  try {
+    const kept = JSON.parse(text) as { situation?: string; options?: { id: string; label: string }[]; chosen?: string[]; reason?: string; considered?: string; exception?: string };
+    if (!kept.situation || !Array.isArray(kept.options)) return text;
+    const names = (ids: string[]) => kept.options!.filter((option) => ids.includes(option.id)).map((option) => option.label).join(", ");
+    const chosen = names(kept.chosen ?? []);
+    return [
+      kept.situation,
+      t("Opciones", "Options") + ": " + kept.options.map((option) => option.label).join(", "),
+      t("Elección", "Choice") + ": " + (chosen || t("ninguna preferencia", "no preference")),
+      kept.reason, kept.considered, kept.exception && t("Excepción", "Exception") + ": " + kept.exception,
+    ].filter(Boolean).join("\n");
+  } catch {
+    return text;
+  }
+}
+
 function Portrait({
+  above,
   profile,
   saved,
   busy,
   save,
 }: {
+  above: ReactNode;
   profile: Persona;
   saved: boolean;
   busy: boolean;
@@ -908,8 +882,17 @@ function Portrait({
     ],
   ];
   return (
+    <Frame title={t("Retrato", "Portrait")} tools={
+      <>
+        {saved && <CopyFamilyAddress kind="persona" id="1" />}
+        <button type="submit" form="reflection-portrait" className="h-btn h-btn-1 d-last" disabled={busy}>
+          {t("Guardar retrato", "Save portrait")}
+        </button>
+      </>
+    }>
+    {above}
     <form
-      className="reflection-editor"
+      className="reflection-editor d-form"
       id="reflection-portrait"
       tabIndex={-1}
       onSubmit={(e) => {
@@ -918,26 +901,18 @@ function Portrait({
         if (Object.keys(changes).length) void save(changes);
       }}
     >
-      <h2>{t("El retrato de una persona", "A portrait of one person")}</h2>
-      {saved && <CopyFamilyAddress kind="persona" id="1" />}
-      <p>
-        {t(
-          "Describe lo que sabes. Los recuerdos y ejemplos literales se guardan por separado, con su autor y revisión.",
-          "Describe what you know. Memories and verbatim examples are saved separately with authorship and review.",
-        )}
-      </p>
       <fieldset disabled={busy}>
         {fields.map(([key, es, en, max]) => (
           <label key={key}>
             {t(es, en)}
             {key === "name" ? (
-              <input
+              <input className="h-campo"
                 value={String(value[key])}
                 maxLength={max}
                 onChange={(e) => setValue({ ...value, [key]: e.target.value })}
               />
             ) : (
-              <textarea
+              <textarea className="h-campo"
                 value={String(value[key])}
                 rows={key === "voice" ? 4 : 3}
                 maxLength={max}
@@ -948,7 +923,7 @@ function Portrait({
         ))}
         <label>
           {t("Etapa del reflejo", "Reflection stage")}
-          <select
+          <select className="h-sel"
             value={value.life_status}
             onChange={(e) =>
               setValue({
@@ -964,7 +939,7 @@ function Portrait({
           </select>
         </label>
         <label className="reflection-check">
-          <input
+          <input className="h-cas"
             type="checkbox"
             checked={value.consent}
             onChange={(e) => setValue({ ...value, consent: e.target.checked })}
@@ -978,19 +953,18 @@ function Portrait({
         </label>
         <p className="reflection-note">
           {t(
-            "Guardar cambios retira las conversaciones anteriores para que un retrato antiguo no siga aportando información. El modo legado todavía no concede acceso a familiares.",
-            "Saving changes removes previous conversations so an old portrait cannot keep supplying information. Legacy mode does not yet grant relatives access.",
+            "Guardar cambios retira las conversaciones anteriores.",
+            "Saving changes removes the previous conversations.",
           )}
         </p>
-        <button className="primary">
-          {t("Guardar retrato", "Save portrait")}
-        </button>
       </fieldset>
     </form>
+    </Frame>
   );
 }
 
 function Memories({
+  above,
   cards,
   discuss,
   targetCardId,
@@ -1004,6 +978,7 @@ function Memories({
   act,
   reload,
 }: {
+  above: ReactNode;
   cards: Card[];
   discuss: (card: Card) => void;
   targetCardId?: string;
@@ -1082,455 +1057,84 @@ function Memories({
     setAdding(true);
     setPrompt(null);
   };
+  // The list on the left, one card on the right. The others stay mounted: what was typed in them is kept.
+  const [picked, setPicked] = useState<string>();
+  useEffect(() => {
+    if (targetCardId) setPicked(targetCardId);
+  }, [targetCardId]);
+  // A card just saved opens beside the list.
+  const before = useRef<Set<string> | null>(null);
+  const openSaved = () => {
+    before.current = new Set(cards.map((card) => card.id));
+  };
+  useEffect(() => {
+    const added = before.current && cards.find((card) => !before.current!.has(card.id));
+    if (!added) return;
+    before.current = null;
+    setPicked(added.id);
+  }, [cards]);
+  const current = visibleCards.find((card) => card.id === (targetCardId ?? picked))?.id ?? visibleCards[0]?.id;
+  const cardTitle = (card: Card) => card.style_proposal && card.expression
+    ? t(...(styleLabels[card.expression.feature] ?? styleLabels.vocabulary)) : card.title;
+  const guide = () => void act(async () => {
+    const p = await api<{ kind: string; title: string; question: string }>("/reflection/interview?language=" + lang);
+    setPrompt(p);
+    setKind(p.kind);
+    setTitle(p.title);
+    setAdding(true);
+  });
   return (
-    <div className="reflection-memories">
-      <div className="reflection-title">
-        <div>
-          <h2>
-            {t(
-              "Lo que hace reconocible a alguien",
-              "What makes someone recognizable",
-            )}
-          </h2>
-          <p>
-            {t(
-              "Una historia concreta. Una frase suya. El motivo de una elección.",
-              "A particular story. A familiar phrase. The reason behind a choice.",
-            )}
-          </p>
-        </div>
-        <div className="reflection-actions">
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() =>
-              void act(async () => {
-                const p = await api<{
-                  kind: string;
-                  title: string;
-                  question: string;
-                }>("/reflection/interview?language=" + lang);
-                setPrompt(p);
-                setKind(p.kind);
-                setTitle(p.title);
-                setAdding(true);
-              })
-            }
-          >
-            <BookOpen size={16} />
-            {t("Guiarme con una pregunta", "Guide me with a question")}
-          </button>
-          <button className="primary" disabled={busy} onClick={open}>
-            <Plus size={16} />
-            {t("Añadir recuerdo o expresión", "Add memory or expression")}
-          </button>
-        </div>
-      </div>
-      <div className="reflection-actions">
-        <label>
-          {t("Audiencia", "Audience")}{" "}
-          <select value={proposalAudience} disabled={busy}
-                  onChange={(event) => {
-                    setProposalAudience(event.target.value as Audience);
-                    setProposalResult(undefined);
-                  }}>
-            <option value="owner">{t(...audienceLabels.owner)}</option>
-            <option value="third_party">{t(...audienceLabels.third_party)}</option>
-          </select>
-        </label>
-        <button className="secondary" disabled={busy} onClick={() => {
-          void act(async () => {
-            setProposalResult(undefined);
-            const result = await api<{ created: number; updated: number }>(
-              "/persona/proposals/" + proposalAudience, {},
-            );
-            setFilter("voice");
-            await reload();
-            setProposalResult(result);
-          });
-        }}>
-          {t("Proponer rasgos de estilo", "Suggest style traits")}
-        </button>
-        {proposalResult && <span role="status">
-          {proposalResult.created} {t("nuevas", "new")}, {proposalResult.updated} {t("actualizadas", "updated")}.
-        </span>}
-      </div>
-      {adding && (
-        <form
-          className="reflection-editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act(async () => {
-              await api("/reflection/cards", {
-                kind,
-                title,
-                text,
-                attribution,
-                author:
-                  author.trim() ||
-                  (attribution === "owner_statement"
-                    ? "owner"
-                    : "attributed author"),
-                period,
-                domain,
-                ...(kind === "voice"
-                  ? {
-                      expression: {
-                        feature,
-                        exact_examples: examples
-                          .split("\n")
-                          .filter((x) => x.trim()),
-                        use_when: useWhen,
-                        avoid_when: avoidWhen,
-                        relationship,
-                        frequency,
-                        language: expressionLanguage,
-                      },
-                    }
-                  : {}),
-              });
-              if (prompt)
-                await api("/reflection/interview", {
-                  kind: prompt.kind,
-                  action: "answered",
-                });
-              setAdding(false);
-              setPrompt(null);
-              setTitle("");
-              setText("");
-              setExamples("");
-              await reload();
-            });
-          }}
-        >
-          {prompt && (
-            <div className="reflection-interview">
-              <h3>{prompt.title}</h3>
-              <p>{prompt.question}</p>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    await api("/reflection/interview", {
-                      kind: prompt.kind,
-                      action: "skipped",
-                    });
-                    const p = await api<{
-                      kind: string;
-                      title: string;
-                      question: string;
-                    }>("/reflection/interview?language=" + lang);
-                    setPrompt(p);
-                    setTitle(p.title);
-                    setKind(p.kind);
-                  })
-                }
-              >
-                {t("Otra pregunta", "Another question")}
-              </button>
-            </div>
-          )}
-          <fieldset disabled={busy}>
-            <div className="reflection-form-grid">
-              <label>
-                {t("Tipo de recuerdo", "Memory type")}
-                <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                  {Object.entries(kinds).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {t(...label)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t("Título", "Title")}
-                <input
-                  required
-                  maxLength={200}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-            </div>
-            <label>
-              {t(
-                "Texto original o relato atribuido",
-                "Original text or attributed account",
-              )}
-              <textarea
-                required
-                rows={5}
-                maxLength={12000}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </label>
-            <div className="reflection-form-grid">
-              <label>
-                {t("De dónde procede", "Where it comes from")}
-                <select
-                  value={attribution}
-                  onChange={(e) => setAttribution(e.target.value)}
-                >
-                  {Object.entries(kindLabels)
-                    .filter(([id]) => id !== "fiction")
-                    .map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {t(...label)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                {t("Autor", "Author")}
-                <input
-                  value={author}
-                  required={attribution !== "owner_statement"}
-                  maxLength={100}
-                  placeholder={
-                    attribution === "owner_statement"
-                      ? t("La propia persona", "The person themselves")
-                      : t("Quién lo cuenta", "Who is telling it")
-                  }
-                  onChange={(e) => setAuthor(e.target.value)}
-                />
-              </label>
-              <label>
-                {t("Época o fecha aproximada", "Period or approximate date")}
-                <input
-                  maxLength={120}
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value)}
-                />
-              </label>
-              <label>
-                {t("Contexto o tema", "Context or topic")}
-                <input
-                  maxLength={100}
-                  value={domain}
-                  onChange={(e) => setDomain(e.target.value)}
-                />
-              </label>
-            </div>
-            {kind === "voice" && (
-              <div className="reflection-expression">
-                <h3>{t("Su forma de decirlo", "Their way of saying it")}</h3>
-                <p>
-                  {t(
-                    "Guarda el ejemplo y sus matices. Una muletilla no tiene que aparecer en cada respuesta. Los gestos se documentan; el reflejo de texto no los ejecuta.",
-                    "Preserve the example and its nuances. A catchphrase need not appear in every reply. Gestures are documented; the text reflection does not perform them.",
-                  )}
-                </p>
-                <div className="reflection-form-grid">
-                  <label>
-                    {t("Rasgo de expresión", "Expression feature")}
-                    <select
-                      value={feature}
-                      onChange={(e) => setFeature(e.target.value)}
-                    >
-                      {[
-                        [
-                          "catchphrase",
-                          "Muletilla o frase habitual",
-                          "Catchphrase",
-                        ],
-                        ["vocabulary", "Vocabulario", "Vocabulary"],
-                        [
-                          "rhythm",
-                          "Ritmo y estructura",
-                          "Rhythm and structure",
-                        ],
-                        ["humor", "Humor", "Humor"],
-                        [
-                          "address",
-                          "Forma de dirigirse a alguien",
-                          "Forms of address",
-                        ],
-                        [
-                          "storytelling",
-                          "Forma de contar historias",
-                          "Storytelling",
-                        ],
-                        [
-                          "gesture",
-                          "Gesto o manierismo descrito",
-                          "Described gesture or mannerism",
-                        ],
-                      ].map(([id, es, en]) => (
-                        <option key={id} value={id}>
-                          {t(es, en)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {t("Frecuencia observada", "Observed frequency")}
-                    <select
-                      value={frequency}
-                      onChange={(e) => setFrequency(e.target.value)}
-                    >
-                      {[
-                        ["unknown", "No lo sé", "Unknown"],
-                        ["rare", "Rara vez", "Rarely"],
-                        ["sometimes", "A veces", "Sometimes"],
-                        ["often", "A menudo", "Often"],
-                      ].map(([id, es, en]) => (
-                        <option key={id} value={id}>
-                          {t(es, en)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <label>
-                  {t(
-                    "Fragmentos literales, uno por línea (hasta 8)",
-                    "Verbatim excerpts, one per line (up to 8)",
-                  )}
-                  <textarea
-                    rows={3}
-                    maxLength={8000}
-                    value={examples}
-                    onChange={(e) => setExamples(e.target.value)}
-                  />
-                  <small>
-                    {t(
-                      "Cada fragmento debe aparecer exactamente en el texto original de arriba.",
-                      "Each excerpt must appear exactly in the original text above.",
-                    )}
-                  </small>
-                </label>
-                <div className="reflection-form-grid">
-                  <label>
-                    {t("Cuándo lo usa", "When they use it")}
-                    <textarea
-                      rows={2}
-                      maxLength={1000}
-                      value={useWhen}
-                      onChange={(e) => setUseWhen(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t("Cuándo no encaja", "When it would not fit")}
-                    <textarea
-                      rows={2}
-                      maxLength={1000}
-                      value={avoidWhen}
-                      onChange={(e) => setAvoidWhen(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t("Con quién habla así", "Who they speak this way with")}
-                    <input
-                      maxLength={200}
-                      value={relationship}
-                      onChange={(e) => setRelationship(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t("Idioma del ejemplo", "Example language")}
-                    <input
-                      maxLength={80}
-                      value={expressionLanguage}
-                      onChange={(e) => setExpressionLanguage(e.target.value)}
-                    />
-                  </label>
-                </div>
-              </div>
-            )}
-            <div className="reflection-actions">
-              <button className="primary">
-                {t("Guardar para revisar", "Save for review")}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setAdding(false)}
-              >
-                {t("Cerrar formulario", "Close form")}
-              </button>
-            </div>
-          </fieldset>
-        </form>
-      )}
-      {!adding && <SpeechRhythm api={api} act={act} busy={busy} onSaved={async () => {
-        setFilter("all");
-        setQuery("");
-        clearTarget();
-        await reload();
-      }} />}
-      <div className="reflection-filters">
-        <label className="searchbox">
-          <Search size={20} aria-hidden="true" />
-          <input type="search" value={query} onChange={(event) => {
+    <Frame title={t("Recuerdos y expresión", "Memories and expression")} detailLabel={t("Ficha abierta", "Open card")}
+      detailOpen={!adding && Boolean(targetCardId ?? picked)}
+      tools={
+        <>
+          <input className="h-campo d-grow" type="search" value={query} onChange={(event) => {
             setQuery(event.target.value);
             clearTarget();
           }}
             aria-label={t("Buscar recuerdos", "Search memories")}
             placeholder={t("Título, texto, autor o tema", "Title, text, author or topic")} />
-        </label>
-        <div className="reflection-filter">
-          <label htmlFor="reflection-card-kind">{t("Tipo de ficha", "Card type")}</label>
-          <select id="reflection-card-kind" value={filter} onChange={(event) => {
+          <select className="h-sel d-pick" aria-label={t("Tipo de ficha", "Card type")} value={filter} onChange={(event) => {
             setFilter(event.target.value);
             clearTarget();
           }}>
-            <option value="all">
-              {t("Todos los recuerdos", "All memories")}
-            </option>
-            {Object.entries(kinds).map(([id, label]) => (
-              <option key={id} value={id}>
-                {t(...label)}
-              </option>
-            ))}
+            <option value="all">{t("Todos los recuerdos", "All memories")}</option>
+            {Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{t(...label)}</option>)}
           </select>
-        </div>
-      </div>
-      {!cards.length && (
-        <div className="reflection-empty">
-          <h3>
-            {t("Todavía no hay recuerdos guardados.", "No memories saved yet.")}
-          </h3>
-          <p>
-            {t(
-              "Empieza por una escena que quieras conservar o una expresión que sus seres queridos reconocerían.",
-              "Start with a scene you want to preserve or an expression their loved ones would recognize.",
-            )}
-          </p>
-        </div>
-      )}
-      {cards.length > 0 && !visibleCards.length && (
-        <p className="reflection-note" role="status">{t("No hay fichas que coincidan.", "No matching cards.")}</p>
-      )}
-      {visibleCards.map((c) => (
-          <article className="reflection-memory" key={c.id} id={"reflection-card-" + c.id} tabIndex={-1}>
-            <div className="reflection-title">
-              <div>
-                <span>
-                  {t(...(kinds[c.kind] ?? kinds.memory))} ·{" "}
-                  {t(...(kindLabels[c.attribution] ?? kindLabels.attributed))}
-                </span>
-                <h3>{c.style_proposal && c.expression ? t(...(styleLabels[c.expression.feature] ?? styleLabels.vocabulary)) : c.title}</h3>
-              </div>
-              <Status state={c.state} />
+          <button type="button" className="h-btn h-btn-1 d-last" disabled={busy} onClick={open}>
+            <Plus size={16} />{t("Añadir recuerdo o expresión", "Add memory or expression")}
+          </button>
+        </>
+      }
+      detail={visibleCards.length > 0 && <>{visibleCards.map((c) => (
+          <article className="reflection-memory" hidden={c.id !== current} key={c.id} id={"reflection-card-" + c.id} tabIndex={-1}>
+            <div className="d-detail-bar return-to-claim">
+              <button type="button" className="h-btn h-btn-0" onClick={() => {
+                clearTarget();
+                setPicked(undefined);
+              }}><ArrowLeft size={16} />{t("Volver a las fichas", "Back to the cards")}</button>
             </div>
-            <p className="reflection-answer"><FamilyText text={c.text} /></p>
+            <h2>{cardTitle(c)}</h2>
+            <div className="d-meta">
+              <Status state={c.state} />
+              <span>{t(...(kinds[c.kind] ?? kinds.memory))}</span>
+              <span>{t(...(kindLabels[c.attribution] ?? kindLabels.attributed))}</span>
+            </div>
+            <p className="reflection-answer"><FamilyText text={readable(c.text, t)} /></p>
             <CopyFamilyAddress kind="card" id={c.id} />
             {c.id === targetCardId && returnTurnId && (
-              <a className="text-button" href={`#/turn/${encodeURIComponent(returnTurnId)}`}>
+              <a className="h-btn h-btn-0" href={`#/turn/${encodeURIComponent(returnTurnId)}`}>
                 {t("Volver al turno", "Back to the turn")}
               </a>
             )}
             {c.source_id && (
-              <a className="text-button" href={`#/source/${encodeURIComponent(c.source_id)}`}>
+              <a className="h-btn h-btn-0" href={`#/source/${encodeURIComponent(c.source_id)}`}>
                 {t("Ver fuente original", "View original source")}
               </a>
             )}
             {c.state === "confirmed" && (
               <>
-                <button type="button" className="secondary small" disabled={busy} onClick={() => discuss(c)}>
+                <button type="button" className="h-btn" disabled={busy} onClick={() => discuss(c)}>
                   <MessageCircle size={16} />
                   {t("Conversar sobre esta ficha", "Discuss this memory")}
                 </button>
@@ -1543,15 +1147,15 @@ function Memories({
                 backToComparisons={c.id === targetCardId ? backToComparisons : undefined} />
             )}
             {!!c.supporting_claims?.length && (
-              <a className="text-button" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>
+              <a className="h-btn h-btn-0" href={`#/claim/${encodeURIComponent(c.supporting_claims[0])}`}>
                 {t("Ver afirmación de origen", "View supporting claim")}
               </a>
             )}
             {c.source_id && <RelatedSources api={api} sourceId={c.source_id} />}
             {c.style_proposal && (
               <p className="reflection-note">
-                {t("Audiencia", "Audience")}: {t(...audienceLabels[c.style_proposal.audience])} ·{" "}
-                {t("Fuentes", "Sources")}: {c.style_proposal.source_count} ·{" "}
+                {t("Audiencia", "Audience")}: {t(...audienceLabels[c.style_proposal.audience])},{" "}
+                {t("Fuentes", "Sources")}: {c.style_proposal.source_count},{" "}
                 {t("Confianza", "Confidence")}: {t(...confidenceLabels[c.style_proposal.confidence])}
                 {c.expression?.feature === "rhythm" && <>, {t(...(rhythmLabels[c.style_proposal.signal] ?? styleLabels.rhythm))}</>}
               </p>
@@ -1654,8 +1258,8 @@ function Memories({
                         <li key={[item.source_id, item.start, item.end].join(":")}>
                           <blockquote>{item.text}</blockquote>
                           <small>
-                            {t("Fuente", "Source")} {item.source_id} ·{" "}
-                            {t("Tramo", "Span")} {item.start}–{item.end} ·{" "}
+                            {t("Fuente", "Source")} {item.source_id},{" "}
+                            {t("Tramo", "Span")} {item.start}–{item.end},{" "}
                             {t(...(contextLabels[item.context] ?? contextLabels.general))}
                           </small>
                         </li>
@@ -1680,7 +1284,7 @@ function Memories({
               {c.state === "proposed" && (
                 <>
                   <button
-                    className="primary small"
+                    className="h-btn h-btn-1"
                     disabled={busy}
                     onClick={() =>
                       void act(async () => {
@@ -1697,7 +1301,7 @@ function Memories({
                       : t("Confirmar para el reflejo", "Confirm for the reflection")}
                   </button>
                   <button
-                    className="secondary small"
+                    className="h-btn"
                     disabled={busy}
                     onClick={() =>
                       void act(async () => {
@@ -1714,7 +1318,7 @@ function Memories({
               )}
               {c.state === "confirmed" && (
                 <button
-                  className="secondary small"
+                  className="h-btn"
                   disabled={busy}
                   onClick={() =>
                     void act(async () => {
@@ -1731,7 +1335,7 @@ function Memories({
                 </button>
               )}
               <button
-                className="secondary small"
+                className="h-btn"
                 disabled={busy}
                 onClick={() =>
                   void act(async () => {
@@ -1744,14 +1348,369 @@ function Memories({
                 {t("Eliminar ficha", "Delete entry")}
               </button>
             </div>
-            <small>
-              {t(
-                "La fuente original se conserva en Fuentes. Retirar esta ficha elimina las conversaciones que dependan de ella.",
-                "The original source remains in Sources. Withdrawing this entry deletes conversations that depend on it.",
-              )}
+            <small className="d-note">
+              {t("Retirar o eliminar la ficha borra las conversaciones que dependen de ella. La fuente se conserva.",
+                "Withdrawing or deleting the card removes the conversations that depend on it. The source stays.")}
             </small>
           </article>
         ))}
+</>}
+    >
+    {above}
+    <div className="reflection-memories">
+      <div className="d-strip">
+        <label>
+          {t("Audiencia", "Audience")}{" "}
+          <select className="h-sel" value={proposalAudience} disabled={busy}
+                  onChange={(event) => {
+                    setProposalAudience(event.target.value as Audience);
+                    setProposalResult(undefined);
+                  }}>
+            <option value="owner">{t(...audienceLabels.owner)}</option>
+            <option value="third_party">{t(...audienceLabels.third_party)}</option>
+          </select>
+        </label>
+        <button className="h-btn" disabled={busy} onClick={() => {
+          void act(async () => {
+            setProposalResult(undefined);
+            const result = await api<{ created: number; updated: number }>(
+              "/persona/proposals/" + proposalAudience, {},
+            );
+            setFilter("voice");
+            await reload();
+            setProposalResult(result);
+          });
+        }}>
+          {t("Proponer rasgos de estilo", "Suggest style traits")}
+        </button>
+        {proposalResult && <span role="status">
+          {proposalResult.created} {t("nuevas", "new")}, {proposalResult.updated} {t("actualizadas", "updated")}.
+        </span>}
+        <button type="button" className="h-btn d-last" disabled={busy} onClick={guide}>
+          {t("Guiarme con una pregunta", "Guide me with a question")}
+        </button>
+      </div>
+      {adding && (
+        <form
+          className="reflection-editor d-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(async () => {
+              await api("/reflection/cards", {
+                kind,
+                title,
+                text,
+                attribution,
+                author:
+                  author.trim() ||
+                  (attribution === "owner_statement"
+                    ? "owner"
+                    : "attributed author"),
+                period,
+                domain,
+                ...(kind === "voice"
+                  ? {
+                      expression: {
+                        feature,
+                        exact_examples: examples
+                          .split("\n")
+                          .filter((x) => x.trim()),
+                        use_when: useWhen,
+                        avoid_when: avoidWhen,
+                        relationship,
+                        frequency,
+                        language: expressionLanguage,
+                      },
+                    }
+                  : {}),
+              });
+              if (prompt)
+                await api("/reflection/interview", {
+                  kind: prompt.kind,
+                  action: "answered",
+                });
+              setAdding(false);
+              setPrompt(null);
+              setTitle("");
+              setText("");
+              setExamples("");
+              openSaved();
+              await reload();
+            });
+          }}
+        >
+          {prompt && (
+            <div className="reflection-interview">
+              <h3>{prompt.title}</h3>
+              <p>{prompt.question}</p>
+              <button
+                type="button"
+                className="h-btn"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await api("/reflection/interview", {
+                      kind: prompt.kind,
+                      action: "skipped",
+                    });
+                    const p = await api<{
+                      kind: string;
+                      title: string;
+                      question: string;
+                    }>("/reflection/interview?language=" + lang);
+                    setPrompt(p);
+                    setTitle(p.title);
+                    setKind(p.kind);
+                  })
+                }
+              >
+                {t("Otra pregunta", "Another question")}
+              </button>
+            </div>
+          )}
+          <fieldset disabled={busy}>
+            <div className="reflection-form-grid">
+              <label>
+                {t("Tipo de recuerdo", "Memory type")}
+                <select className="h-sel" value={kind} onChange={(e) => setKind(e.target.value)}>
+                  {Object.entries(kinds).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {t(...label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("Título", "Title")}
+                <input className="h-campo"
+                  required
+                  maxLength={200}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+            </div>
+            <label>
+              {t(
+                "Texto original o relato atribuido",
+                "Original text or attributed account",
+              )}
+              <textarea className="h-campo"
+                required
+                rows={5}
+                maxLength={12000}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+            <div className="reflection-form-grid">
+              <label>
+                {t("De dónde procede", "Where it comes from")}
+                <select className="h-sel"
+                  value={attribution}
+                  onChange={(e) => setAttribution(e.target.value)}
+                >
+                  {Object.entries(kindLabels)
+                    .filter(([id]) => id !== "fiction")
+                    .map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {t(...label)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                {t("Autor", "Author")}
+                <input className="h-campo"
+                  value={author}
+                  required={attribution !== "owner_statement"}
+                  maxLength={100}
+                  placeholder={
+                    attribution === "owner_statement"
+                      ? t("La propia persona", "The person themselves")
+                      : t("Quién lo cuenta", "Who is telling it")
+                  }
+                  onChange={(e) => setAuthor(e.target.value)}
+                />
+              </label>
+              <label>
+                {t("Época o fecha aproximada", "Period or approximate date")}
+                <input className="h-campo"
+                  maxLength={120}
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                />
+              </label>
+              <label>
+                {t("Contexto o tema", "Context or topic")}
+                <input className="h-campo"
+                  maxLength={100}
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                />
+              </label>
+            </div>
+            {kind === "voice" && (
+              <div className="reflection-expression">
+                <h3>{t("Su forma de decirlo", "Their way of saying it")}</h3>
+                <div className="reflection-form-grid">
+                  <label>
+                    {t("Rasgo de expresión", "Expression feature")}
+                    <select className="h-sel"
+                      value={feature}
+                      onChange={(e) => setFeature(e.target.value)}
+                    >
+                      {[
+                        [
+                          "catchphrase",
+                          "Muletilla o frase habitual",
+                          "Catchphrase",
+                        ],
+                        ["vocabulary", "Vocabulario", "Vocabulary"],
+                        [
+                          "rhythm",
+                          "Ritmo y estructura",
+                          "Rhythm and structure",
+                        ],
+                        ["humor", "Humor", "Humor"],
+                        [
+                          "address",
+                          "Forma de dirigirse a alguien",
+                          "Forms of address",
+                        ],
+                        [
+                          "storytelling",
+                          "Forma de contar historias",
+                          "Storytelling",
+                        ],
+                        [
+                          "gesture",
+                          "Gesto o manierismo descrito",
+                          "Described gesture or mannerism",
+                        ],
+                      ].map(([id, es, en]) => (
+                        <option key={id} value={id}>
+                          {t(es, en)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t("Frecuencia observada", "Observed frequency")}
+                    <select className="h-sel"
+                      value={frequency}
+                      onChange={(e) => setFrequency(e.target.value)}
+                    >
+                      {[
+                        ["unknown", "No lo sé", "Unknown"],
+                        ["rare", "Rara vez", "Rarely"],
+                        ["sometimes", "A veces", "Sometimes"],
+                        ["often", "A menudo", "Often"],
+                      ].map(([id, es, en]) => (
+                        <option key={id} value={id}>
+                          {t(es, en)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  {t(
+                    "Fragmentos literales, uno por línea (hasta 8)",
+                    "Verbatim excerpts, one per line (up to 8)",
+                  )}
+                  <textarea className="h-campo"
+                    rows={3}
+                    maxLength={8000}
+                    value={examples}
+                    onChange={(e) => setExamples(e.target.value)}
+                  />
+                  <small>
+                    {t(
+                      "Cada fragmento debe aparecer exactamente en el texto original de arriba.",
+                      "Each excerpt must appear exactly in the original text above.",
+                    )}
+                  </small>
+                </label>
+                <div className="reflection-form-grid">
+                  <label>
+                    {t("Cuándo lo usa", "When they use it")}
+                    <textarea className="h-campo"
+                      rows={2}
+                      maxLength={1000}
+                      value={useWhen}
+                      onChange={(e) => setUseWhen(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t("Cuándo no encaja", "When it would not fit")}
+                    <textarea className="h-campo"
+                      rows={2}
+                      maxLength={1000}
+                      value={avoidWhen}
+                      onChange={(e) => setAvoidWhen(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t("Con quién habla así", "Who they speak this way with")}
+                    <input className="h-campo"
+                      maxLength={200}
+                      value={relationship}
+                      onChange={(e) => setRelationship(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t("Idioma del ejemplo", "Example language")}
+                    <input className="h-campo"
+                      maxLength={80}
+                      value={expressionLanguage}
+                      onChange={(e) => setExpressionLanguage(e.target.value)}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+            <div className="reflection-actions">
+              <button className="h-btn h-btn-1">
+                {t("Guardar para revisar", "Save for review")}
+              </button>
+              <button
+                type="button"
+                className="h-btn"
+                onClick={() => setAdding(false)}
+              >
+                {t("Cerrar formulario", "Close form")}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {!adding && <SpeechRhythm api={api} act={act} busy={busy} onSaved={async () => {
+        setFilter("all");
+        setQuery("");
+        clearTarget();
+        openSaved();
+        await reload();
+      }} />}
+      {!cards.length && (
+        <div className="h-vacio"><h2>{t("Todavía no hay recuerdos guardados.", "No memories saved yet.")}</h2></div>
+      )}
+      {cards.length > 0 && !visibleCards.length && (
+        <p className="d-none" role="status">{t("No hay fichas que coincidan.", "No matching cards.")}</p>
+      )}
+      {visibleCards.map((card) => (
+        <button type="button" key={card.id} className="d-row d-card-row" aria-pressed={card.id === current} onClick={() => {
+          clearTarget();
+          setAdding(false);
+          setPicked(card.id);
+        }}>
+          <b>{cardTitle(card)}</b>
+          <span className="d-from">{readable(card.text, t)}</span>
+          <span className="d-kind">{t(...(kinds[card.kind] ?? kinds.memory))}</span>
+          <Status state={card.state} />
+        </button>
+      ))}
     </div>
+    </Frame>
   );
 }

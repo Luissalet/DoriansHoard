@@ -1,26 +1,27 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import {
   Archive as ArchiveIcon,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
+  BrainCircuit,
+  Cable,
+  Check,
+  ContactRound,
+  Cpu,
+  Download,
+  Files,
+  FlaskConical,
+  GitCompare,
+  MessageCircle,
+  NotebookPen,
   Plus,
   Search,
   ShieldCheck,
-  FlaskConical,
-  ArrowLeft,
-  ArrowUpRight,
-  ArrowRight,
-  Files,
-  Check,
-  ChevronRight,
-  X,
   Trash2,
-  Download,
   Upload,
-  PanelLeftClose,
-  BrainCircuit,
-  Cable,
-  MessageCircle,
-  ContactRound,
+  UserRound,
+  X,
 } from "lucide-react";
 import {
   Locale,
@@ -31,13 +32,15 @@ import {
   Source,
   API,
   Status,
+  authorName,
   kindLabels,
   errors,
 } from "./shared";
 import { Lab } from "./Lab";
 import { Neuro } from "./Neuro";
 import { Agents } from "./Agents";
-import { Reflection } from "./Reflection";
+import { Reflection, type ReflectionSection } from "./Reflection";
+import { Frame, type NavGroup, type NavItem, Notices, type PaletteItem, Shell, toggleTheme, usePalette } from "./Shell";
 import { PersonaSheet, usePersonaPermissionWrites } from "./PersonaSheet";
 import { editorSnapshot, onRefresh, setView } from "./copilot-context";
 import { useEditorContext } from "./copilot-react";
@@ -62,6 +65,7 @@ export default function App() {
   );
 }
 
+const wide = () => window.innerWidth > 760;
 const foldSourceText = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 function Workspace({
@@ -73,6 +77,8 @@ function Workspace({
 }) {
   const t = useText(),
     [page, setPage] = useState<Page>("reflection"),
+    [section, setSection] = useState<ReflectionSection>("conversation"),
+    [menu, setMenu] = useState(false),
     [space, setSpace] = useState("personal");
   const [archive, setArchive] = useState<Archive>({
       sources: [],
@@ -199,14 +205,21 @@ function Workspace({
       unsubscribe();
     };
   }, [api, ready]);
-  const navigate = (p: Page) => {
+  const navigate = (p: Page, part: ReflectionSection = "conversation") => {
     setLinked(null);
     setReviewing(false);
     setPage(p);
+    setSection(part);
+    setMenu(false);
     setAdding(false);
-    setSelected(null);
-    setSourceId(null);
+    // With room for both, a list opens with its first row beside it.
+    setSelected(p === "archive" && wide() ? (archive.claims[0]?.id ?? null) : null);
+    setSourceId(p === "sources" && wide() ? (archive.sources[0]?.id ?? null) : null);
     setNotice("");
+  };
+  const addSource = () => {
+    navigate("sources");
+    setAdding(true);
   };
   const switchSpace = () => {
     setReady(false);
@@ -239,6 +252,7 @@ function Workspace({
         ? archiveRef.current.events.find((entry) => entry.id === target.id)
         : undefined;
       setPage(itemPages[target.kind]);
+      setMenu(false);
       setLinked(target);
       setReviewing(false);
       setAdding(false);
@@ -297,16 +311,42 @@ function Workspace({
             ? c.kind === "inference"
             : c.state === filter)),
       );
-  const navItems: [Page, typeof ArchiveIcon, string][] = [
-    ["reflection", MessageCircle, t("El reflejo", "The reflection")],
-    ["persona", ContactRound, t("Ficha de persona", "Persona sheet")],
-    ["archive", ArchiveIcon, t("Mi archivo", "My archive")],
-    ["sources", Files, t("Fuentes", "Sources")],
-    ["lab", FlaskConical, t("Laboratorio", "Laboratory")],
-    ["neuro", BrainCircuit, t("Neurociencia", "Neuroscience")],
-    ["privacy", ShieldCheck, t("Mis datos", "My data")],
-    ["agents", Cable, t("Conexiones IA", "AI connections")],
+  const reflectionItem = (id: ReflectionSection, Icon: NavItem["Icon"], label: string): NavItem => ({
+    id, Icon, label, here: page === "reflection" && section === id, disabled: busy, open: () => navigate("reflection", id),
+  });
+  const pageItem = (id: Page, Icon: NavItem["Icon"], label: string, count?: number, quiet?: boolean): NavItem => ({
+    id, Icon, label, count, quiet, here: page === id, open: () => navigate(id),
+  });
+  const groups: NavGroup[] = [
+    { title: t("El reflejo", "The reflection"), label: t("Secciones del reflejo", "Reflection sections"), items: [
+      reflectionItem("conversation", MessageCircle, t("Conversar", "Talk")),
+      reflectionItem("portrait", UserRound, t("Retrato", "Portrait")),
+      reflectionItem("memories", NotebookPen, t("Recuerdos y expresión", "Memories and expression")),
+      reflectionItem("comparisons", GitCompare, t("Comparaciones", "Comparisons")),
+      reflectionItem("model", Cpu, t("Modelo", "Model")),
+    ] },
+    { title: t("Archivo", "Archive"), items: [
+      pageItem("archive", ArchiveIcon, t("Mi archivo", "My archive"), pending),
+      pageItem("sources", Files, t("Fuentes", "Sources"), archive.sources.length, true),
+      pageItem("persona", ContactRound, t("Ficha de persona", "Persona sheet")),
+    ] },
+    { title: t("Estudio", "Study"), items: [
+      pageItem("lab", FlaskConical, t("Laboratorio", "Laboratory")),
+      pageItem("neuro", BrainCircuit, t("Neurociencia", "Neuroscience")),
+    ] },
+    { title: t("Acceso y copias", "Access and backups"), items: [
+      pageItem("agents", Cable, t("Conexiones IA", "AI connections")),
+      pageItem("privacy", ShieldCheck, t("Mis datos", "My data")),
+    ] },
   ];
+  const everywhere = groups.flatMap((group) => group.items);
+  const here = everywhere.find((item) => item.here);
+  const tabs: NavItem[] = [
+    { ...groups[0].items[0], label: t("Reflejo", "Reflection"), here: page === "reflection" },
+    { ...groups[1].items[0], label: t("Archivo", "Archive") },
+    groups[1].items[1],
+    groups[1].items[2],
+  ].map((item, index) => index === 3 ? { ...item, label: t("Ficha", "Sheet") } : item);
   const scrollBehavior = (): ScrollBehavior =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "auto"
@@ -317,11 +357,6 @@ function Workspace({
     setSourceId(null);
     setTimeout(() => {
       detailRef.current?.focus({ preventScroll: true });
-      if (window.innerWidth < 1050)
-        detailRef.current?.scrollIntoView({
-          behavior: scrollBehavior(),
-          block: "start",
-        });
     }, 20);
   };
   const reviewPending = (claims: Claim[], after: string | null = null) => {
@@ -348,6 +383,19 @@ function Workspace({
       row?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     });
   };
+  const goTo = (hash: string) => {
+    window.location.hash = hash;
+  };
+  const paletteItems: PaletteItem[] = [
+    { id: "new-source", title: t("Nueva fuente", "New source"), keywords: "añadir nota texto add note text", run: addSource },
+    ...everywhere.map((item) => ({ id: "page-" + item.id, title: item.label, keywords: "ir abrir go open", run: item.open })),
+    { id: "theme", title: t("Claro u oscuro", "Light or dark"), keywords: "tema theme", run: toggleTheme },
+    { id: "language", title: lang === "es" ? "English" : "Español", keywords: "idioma language", run: () => setLang(lang === "es" ? "en" : "es") },
+    { id: "space", title: space === "personal" ? t("Explorar una demo", "Explore a demo") : t("Volver a mis datos", "Back to my data"),
+      keywords: "ejemplo example demo", run: () => switchSpace() },
+  ];
+  usePalette(paletteItems);
+  useArchiveSearch(archive, t("Mi archivo", "My archive"), goTo);
   const download = async (format: string) => {
     const response = await fetch("/api/export?format=" + format, {
       headers: { "X-Hoard-Space": space },
@@ -356,128 +404,26 @@ function Workspace({
     const url = URL.createObjectURL(await response.blob());
     const a = document.createElement("a");
     a.href = url;
-    a.download = "SelfHoard-" + space + "." + format;
+    a.download = "Dorian-" + space + "." + format;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return (
-    <div className="app-shell">
-      <a className="skip" href="#main">
-        {t("Saltar al contenido", "Skip to content")}
-      </a>
-      <aside className="sidebar">
-        <a
-          className="brand"
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("reflection");
-          }}
-        >
-          <span className="brand-mark">
-            <ArchiveIcon size={22} />
-          </span>
-          <span>
-            self<span className="brand-light">hoard</span>
-            <small>
-              {t("Archivo personal", "Personal archive")}
-            </small>
-          </span>
-        </a>
-        <nav aria-label={t("Navegación principal", "Main navigation")}>
-          {navItems.map(([id, Icon, label]) => (
-            <button
-              key={id}
-              className={page === id ? "nav-item active" : "nav-item"}
-              aria-current={page === id ? "page" : undefined}
-              onClick={() => navigate(id)}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-              {id === "archive" && pending > 0 && (
-                <span className="nav-count">{pending}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="local-info">
-            <ShieldCheck size={18} />
-            <div>
-              <strong>
-                {t("Archivo en este equipo", "Archive on this device")}
-              </strong>
-              <small>
-                {t("Tú controlas el acceso de IA", "You control AI access")}
-              </small>
-            </div>
-          </div>
-          <button
-            className="space-switch"
-            disabled={busy}
-            onClick={switchSpace}
-          >
-            <span className="avatar">{space === "personal" ? "P" : "D"}</span>
-            <span>
-              {space === "personal"
-                ? t("Archivo personal", "Personal archive")
-                : t("Ejemplo sintético", "Synthetic example")}
-              <small>
-                {space === "personal"
-                  ? t("Explorar una demo", "Explore a demo")
-                  : t("Volver a mis datos", "Back to my data")}
-              </small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
+  const detailBack = page === "archive" && selected ? () => setSelected(null)
+    : page === "sources" && sourceId && !adding ? () => setSourceId(null) : undefined;
+  const notices = (
+    <>
+      {arrival}
+      {missing && <MissingFamilyItem back={() => navigate(page)} />}
+      {space === "demo" && (
+        <div className="h-aviso d-plain">
+          <span className="h-crece">{t("Espacio de demostración. Datos inventados, aparte de tu archivo.", "Demo space. Invented data, separate from your archive.")}</span>
+          <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={switchSpace}>{t("Volver a mis datos", "Back to my data")}</button>
         </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="breadcrumb">
-            Self Hoard <span>/</span> {navItems.find((n) => n[0] === page)?.[2]}
-          </div>
-          <div className="top-actions">
-            <select
-              aria-label="Language / Idioma"
-              value={lang}
-              onChange={(e) => setLang(e.target.value as Language)}
-            >
-              <option value="es">Español</option>
-              <option value="en">English</option>
-            </select>
-            <button
-              className="primary small"
-              onClick={() => {
-                setLinked(null);
-                setPage("sources");
-                setAdding(true);
-                setSourceId(null);
-                setSelected(null);
-              }}
-            >
-              <Plus size={17} />
-              {t("Nueva fuente", "New source")}
-            </button>
-          </div>
-        </header>
-        <main id="main" data-private="">
-          {arrival}
-          {missing && <MissingFamilyItem back={() => navigate(page)} />}
-          {otherSubject && <h2 id="archive-subject" tabIndex={-1}>{t("Atribuido a otras personas", "Attributed to others")}</h2>}
-          {space === "demo" && (
-            <div className="demo-banner">
-              <FlaskConical size={17} />
-              {t(
-                "Espacio de demostración. Estas memorias son sintéticas y están separadas de tu archivo.",
-                "Demo space. These memories are synthetic and separate from your archive.",
-              )}
-            </div>
-          )}
-          {error && (
-            <div className="alert error" role="alert">
-              <span>
-                {t(
+      )}
+      {error && (
+        <div className="h-aviso d-error" role="alert">
+          <span className="h-crece">
+            {t(
                   ...(errors[error] ?? [
                     t(
                       "No se pudo completar la operación",
@@ -493,288 +439,105 @@ function Workspace({
                       error,
                   ]),
                 )}
-              </span>
-              <button
-                aria-label={t("Cerrar aviso", "Dismiss message")}
-                onClick={() => setError("")}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-          {notice && (
-            <div className="alert success" role="status">
-              {notice}
-            </div>
-          )}
-          {!ready ? (
-            <div className="empty">
-              <h1>{t("Abriendo tu archivo", "Opening your archive")}</h1>
-              <p>
-                {error
-                  ? t(
-                      "Vuelve a cargar la página para reintentar.",
-                      "Reload the page to try again.",
-                    )
-                  : t(
-                      "Preparando tus fuentes locales…",
-                      "Preparing your local sources…",
-                    )}
-              </p>
-            </div>
-          ) : (
-            <>
-              {page === "archive" && (
-                <>
-                  <div className="page-heading">
-                    <h1>
-                      {t("Una memoria que puedes", "A memory you can")}
-                      <br />
-                      <span>
-                        {t("entender y corregir.", "understand and correct.")}
-                      </span>
-                    </h1>
-                    <p>
-                      {t(
-                        "Lo que has dicho, lo que está por revisar y las fuentes que lo sostienen.",
-                        "What you have said, what needs reviewing, and the sources behind it.",
-                      )}
-                    </p>
-                  </div>
-                  <div className="archive-summary">
-                    <span>
-                      <strong>{confirmed}</strong>
-                      {t("declaraciones confirmadas", "confirmed statements")}
-                    </span>
-                    <span>
-                      <strong>{pending}</strong>
-                      {t("por revisar", "to review")}
-                    </span>
-                    <span>
-                      <strong>{interpretations}</strong>
-                      {t("interpretaciones", "interpretations")}
-                    </span>
-                    {pending > 0 && !reviewing && (
-                      <button className="secondary small" onClick={() => {
-                        setLinked(null);
-                        setNotice("");
-                        setResult(null);
-                        setQuery("");
-                        setFilter("proposed");
-                        reviewPending(archive.claims);
-                      }}>
-                        {t("Revisar pendientes", "Review pending claims")}
-                      </button>
-                    )}
-                  </div>
-                  <form
-                    className="searchbox"
-                    onSubmit={(e) => {
+          </span>
+          <button type="button" className="h-btn h-btn-0 h-btn-i" aria-label={t("Cerrar aviso", "Dismiss message")} onClick={() => setError("")}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {notice && <div className="h-aviso d-plain" role="status"><span className="h-crece">{notice}</span></div>}
+    </>
+  );
+  return (
+    <Shell
+      title={here?.label ?? "Dorian"} groups={groups} tabs={tabs} menu={menu} setMenu={setMenu} back={detailBack}
+      lang={lang} setLang={setLang} add={addSource}
+      space={
+        <button type="button" className="h-fila" disabled={busy} onClick={switchSpace}>
+          <FlaskConical size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span className="h-crece">{space === "personal" ? t("Explorar una demo", "Explore a demo") : t("Volver a mis datos", "Back to my data")}</span>
+        </button>
+      }
+      status={
+        <>
+          <span>{archive.sources.length} {archive.sources.length === 1 ? t("fuente", "source") : t("fuentes", "sources")}</span>
+          <span>{confirmed} {confirmed === 1 ? t("declaración confirmada", "confirmed statement") : t("declaraciones confirmadas", "confirmed statements")}</span>
+          <span>{pending} {t("por revisar", "to review")}</span>
+          <span>{interpretations} {interpretations === 1 ? t("interpretación", "interpretation") : t("interpretaciones", "interpretations")}</span>
+          <span className="h-crece" />
+          {busy && <span role="status">{t("Trabajando…", "Working…")}</span>}
+          <span>{space === "demo" ? t("Ejemplo sintético", "Synthetic example") : t("Archivo en este equipo", "Archive on this device")}</span>
+        </>
+      }
+    >
+      <Notices.Provider value={notices}>
+        {!ready ? (
+          <Frame title={t("Abriendo tu archivo", "Opening your archive")}>
+            {error && <div className="h-vacio">
+              <button type="button" className="h-btn" onClick={() => window.location.reload()}>{t("Reintentar", "Retry")}</button>
+            </div>}
+          </Frame>
+        ) : (
+          <>
+            {page === "archive" && (
+              <Frame
+                title={t("Mi archivo", "My archive")}
+                tools={
+                  <>
+                    <form className="d-find" role="search" onSubmit={(e) => {
                       e.preventDefault();
                       act(async () => {
                         setResult(await api("/search", { query }));
                         setSelected(null);
                         setReviewing(false);
                       });
-                    }}
-                  >
-                    <Search size={20} />
-                    <input
-                      aria-label={t("Buscar evidencia", "Search evidence")}
-                      placeholder={t(
-                        "Busca palabras de tus declaraciones…",
-                        "Search words in your statements…",
-                      )}
-                      value={query}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        if (!e.target.value) setResult(null);
-                      }}
-                    />
-                    <button
-                      className="text-button"
-                      disabled={!query.trim() || busy}
-                    >
-                      {t("Consultar", "Search")}
-                      <ArrowRight size={16} />
-                    </button>
-                  </form>
-                  <p className="search-note">
-                    {t(
-                      "Búsqueda literal en declaraciones propias confirmadas y vigentes.",
-                      "Literal search of current, confirmed own statements.",
-                    )}
-                  </p>
-                  <div
-                    className={"archive-grid " + (claim ? "with-detail" : "")}
-                  >
-                    <section
-                      className="memory-index"
-                      aria-label={t("Afirmaciones", "Claims")}
-                    >
-                      <div className="list-toolbar">
-                        <div className="tabs">
-                          {[
-                            ["all", t("Todo", "All")],
-                            ["confirmed", t("Confirmado", "Confirmed")],
-                            ["proposed", t("Por revisar", "To review")],
-                            [
-                              "inference",
-                              t("Interpretaciones", "Interpretations"),
-                            ],
-                          ].map(([id, label]) => (
-                            <button
-                              key={id}
-                              className={
-                                !result && filter === id ? "selected" : ""
-                              }
-                              aria-pressed={!result && filter === id}
-                              onClick={() => {
-                                setFilter(id);
-                                setResult(null);
-                                setReviewing(false);
-                              }}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        <span className="muted">{list.length}</span>
-                      </div>
-                      {!list.length && filter === "proposed" && !result ? (
-                        <div className="empty">
-                          <Check size={30} />
-                          <h2 tabIndex={-1} ref={emptyPendingRef}>
-                            {t("No quedan afirmaciones por revisar", "No claims left to review")}
-                          </h2>
-                          <button className="secondary" onClick={() => setFilter("all")}>
-                            {t("Ver todas", "View all claims")}
-                          </button>
-                        </div>
-                      ) : list.length === 0 ? (
-                        <div className="empty">
-                          <BookOpen size={38} strokeWidth={1.25} />
-                          <h2>
-                            {result
-                              ? t(
-                                  "No tengo evidencia para esa búsqueda.",
-                                  "I have no evidence for that search.",
-                                )
-                              : t(
-                                  "Tu historia empieza con una fuente.",
-                                  "Your story starts with a source.",
-                                )}
-                          </h2>
-                          <p>
-                            {result
-                              ? t(
-                                  "Prueba con palabras exactas de una declaración. No se completan los huecos con suposiciones.",
-                                  "Try exact words from a statement. Gaps are never filled with assumptions.",
-                                )
-                              : t(
-                                  "Añade un fragmento, revisa lo que dice y conserva su contexto.",
-                                  "Add a passage, review what it says, and preserve its context.",
-                                )}
-                          </p>
-                          <button
-                            className="primary"
-                            onClick={() => {
-                              navigate("sources");
-                              setAdding(true);
-                            }}
-                          >
-                            <Plus size={17} />
-                            {t("Añadir una fuente", "Add a source")}
-                          </button>
-                          {!result && (
-                            <button
-                              className="text-button"
-                              onClick={switchSpace}
-                            >
-                              {space === "personal"
-                                ? t(
-                                    "Ver cómo funciona con un ejemplo",
-                                    "See how it works with an example",
-                                  )
-                                : t(
-                                    "Volver al archivo personal",
-                                    "Back to personal archive",
-                                  )}
-                              <ArrowUpRight size={15} />
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        list.map((c) => (
-                          <button
-                            className={
-                              "memory-row " +
-                              (selected === c.id ? "is-selected" : "")
-                            }
-                            id={"claim-" + c.id}
-                            aria-expanded={selected === c.id}
-                            aria-controls={
-                              selected === c.id ? "evidence-panel" : undefined
-                            }
-                            key={c.id}
-                            onClick={() => pick(c.id)}
-                          >
-                            <div className="row-meta">
-                              <Status state={c.state} />
-                              <span>{t(...kindLabels[c.kind])}</span>
-                            </div>
-                            <h3>{c.text}</h3>
-                            <div className="row-source">
-                              <Files size={13} />
-                              <span>
-                                {
-                                  archive.sources.find(
-                                    (s) => s.id === c.source_id,
-                                  )?.title
-                                }
-                              </span>
-                              <ChevronRight size={15} />
-                            </div>
-                          </button>
-                        ))
-                      )}
-                    </section>
-                    {claim && source && (
-                      <aside
-                        ref={detailRef}
-                        id="evidence-panel"
-                        tabIndex={-1}
-                        aria-label={t(
-                          "Detalle de la memoria",
-                          "Memory details",
-                        )}
-                        className="evidence-panel"
-                      >
-                        <div className="panel-title">
-                          <h2>
-                            {t("Detrás de esta memoria", "Behind this memory")}
-                          </h2>
-                          <button
-                            aria-label={t("Cerrar detalle", "Close details")}
-                            onClick={returnToClaim}
-                          >
-                            <X size={18} />
-                          </button>
-                        </div>
-                        <button
-                          className="text-button return-to-claim"
-                          onClick={returnToClaim}
-                        >
-                          <PanelLeftClose size={16} />
-                          {t("Volver a la afirmación", "Back to the claim")}
+                    }}>
+                      <input
+                        className="h-campo"
+                        aria-label={t("Buscar evidencia", "Search evidence")}
+                        title={t("Palabras exactas de declaraciones propias confirmadas y vigentes", "Exact words in current, confirmed own statements")}
+                        placeholder={t("Palabras de tus declaraciones", "Words in your statements")}
+                        value={query}
+                        onChange={(e) => {
+                          setQuery(e.target.value);
+                          if (!e.target.value) setResult(null);
+                        }}
+                      />
+                      <button className="h-btn" disabled={!query.trim() || busy}>{t("Consultar", "Search")}</button>
+                    </form>
+                    <div className="h-seg" role="group" aria-label={t("Estado", "Status")}>
+                      {[
+                        ["all", t("Todo", "All")],
+                        ["confirmed", t("Confirmado", "Confirmed")],
+                        ["proposed", t("Por revisar", "To review")],
+                        ["inference", t("Interpretaciones", "Interpretations")],
+                      ].map(([id, label]) => (
+                        <button type="button" key={id} aria-pressed={!result && filter === id} onClick={() => {
+                          setFilter(id);
+                          setResult(null);
+                          setReviewing(false);
+                        }}>{label}</button>
+                      ))}
+                    </div>
+                    <span className="d-count">{list.length}</span>
+                  </>
+                }
+                detail={claim && source && (
+                  <>
+                    <div className="d-detail-bar">
+                      <button type="button" className="h-btn h-btn-0 return-to-claim" onClick={returnToClaim}>
+                        <ArrowLeft size={16} />{t("Volver a la afirmación", "Back to the claim")}
+                      </button>
+                      {reviewing && pending > 1 && (
+                        <button type="button" className="h-btn h-btn-0" disabled={busy} onClick={() => reviewPending(archive.claims, claim.id)}>
+                          {t("Siguiente pendiente", "Next pending claim")}<ArrowRight size={16} />
                         </button>
-                        {reviewing && pending > 1 && (
-                          <button className="text-button" disabled={busy} onClick={() => reviewPending(archive.claims, claim.id)}>
-                            {t("Siguiente pendiente", "Next pending claim")}
-                            <ArrowRight size={16} />
-                          </button>
-                        )}
-                        <ClaimDetail
+                      )}
+                      <button type="button" className="h-btn h-btn-0 h-btn-i d-close" aria-label={t("Cerrar detalle", "Close details")} onClick={returnToClaim}>
+                        <X size={16} />
+                      </button>
+                    </div>
+                    <ClaimDetail
                           claim={claim}
                           reviewId={review ? review.id : undefined}
                           source={source}
@@ -788,30 +551,69 @@ function Workspace({
                           }}
                           openReflectionCard={openReflectionCard}
                         />
-                      </aside>
-                    )}
+                  </>
+                )}
+                detailId="evidence-panel" detailRef={detailRef} detailOpen={Boolean(claim)}
+                detailLabel={t("Detalle de la memoria", "Memory details")}
+              >
+                {otherSubject && <h2 id="archive-subject" className="d-sub" tabIndex={-1}>{t("Atribuido a otras personas", "Attributed to others")}</h2>}
+                {pending > 0 && !reviewing && (
+                  <div className="h-aviso">
+                    <span className="h-crece">{pending === 1 ? t("1 afirmación espera tu revisión", "1 claim awaits your review")
+                      : t(`${pending} afirmaciones esperan tu revisión`, `${pending} claims await your review`)}</span>
+                    <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => {
+                      setLinked(null);
+                      setNotice("");
+                      setResult(null);
+                      setQuery("");
+                      setFilter("proposed");
+                      reviewPending(archive.claims);
+                    }}>{t("Revisar pendientes", "Review pending claims")}</button>
                   </div>
-                </>
-              )}
-              {page === "sources" && (
-                <>
-                  <div className="page-heading compact">
-                    <h1>
-                      {t("Cada recuerdo tiene", "Every memory has")}
-                      <br />
-                      <span>
-                        {t("un punto de partida.", "a starting point.")}
-                      </span>
-                    </h1>
-                    <p>
-                      {t(
-                        "Conserva las palabras originales y decide qué deben significar.",
-                        "Keep the original words and decide what they should mean.",
-                      )}
-                    </p>
-                  </div>
-                  {adding ? (
-                    <SourceForm
+                )}
+                <section aria-label={t("Afirmaciones", "Claims")}>
+                  {!list.length && filter === "proposed" && !result ? (
+                    <div className="h-vacio">
+                      <h2 tabIndex={-1} ref={emptyPendingRef}>{t("No quedan afirmaciones por revisar", "No claims left to review")}</h2>
+                      <button type="button" className="h-btn" onClick={() => setFilter("all")}>{t("Ver todas", "View all claims")}</button>
+                    </div>
+                  ) : list.length === 0 ? (
+                    <div className="h-vacio">
+                      <h2>{result ? t("No tengo evidencia para esa búsqueda.", "I have no evidence for that search.")
+                        : t("Todavía no hay afirmaciones", "There are no claims yet")}</h2>
+                      {result && <p>{t("Busca palabras exactas de una declaración confirmada.", "Search for exact words from a confirmed statement.")}</p>}
+                      <div className="button-row">
+                        <button type="button" className="h-btn h-btn-1" onClick={addSource}>
+                          <Plus size={16} />{t("Añadir una fuente", "Add a source")}
+                        </button>
+                        {!result && <button type="button" className="h-btn" onClick={switchSpace}>
+                          {space === "personal" ? t("Ver un ejemplo", "See an example") : t("Volver al archivo personal", "Back to personal archive")}
+                        </button>}
+                      </div>
+                    </div>
+                  ) : list.map((c) => (
+                    <button
+                      type="button"
+                      className="d-row d-claim memory-row"
+                      id={"claim-" + c.id}
+                      aria-pressed={selected === c.id}
+                      aria-expanded={selected === c.id}
+                      aria-controls={selected === c.id ? "evidence-panel" : undefined}
+                      key={c.id}
+                      onClick={() => pick(c.id)}
+                    >
+                      <b>{c.text}</b>
+                      <span className="d-from">{archive.sources.find((s) => s.id === c.source_id)?.title}</span>
+                      <span className="d-kind">{t(...kindLabels[c.kind])}</span>
+                      <Status state={c.state} />
+                    </button>
+                  ))}
+                </section>
+              </Frame>
+            )}
+            {page === "sources" && adding && (
+              <Frame title={t("Nueva fuente", "New source")}>
+                <SourceForm
                       api={api}
                       busy={busy}
                       act={act}
@@ -828,89 +630,32 @@ function Workspace({
                         );
                       }}
                     />
-                  ) : (
-                    <div className="source-layout">
-                      <section>
-                        <div className="section-line">
-                          <h2>
-                            {t("Tus fuentes", "Your sources")}{" "}
-                            <span>{archive.sources.length}</span>
-                          </h2>
-                          <button
-                            className="text-button"
-                            onClick={() => setAdding(true)}
-                          >
-                            <Plus size={16} />
-                            {t("Añadir", "Add")}
-                          </button>
-                        </div>
-                        <FamilySources api={api} onImported={(imported) => {
-                          openSource(imported.id);
-                          setNotice(imported.partial
-                            ? t("Se ha guardado el texto que ofrece el original.", "Saved the text available from the original.")
-                            : t("Fuente importada.", "Source imported."));
-                        }} />
-                        {archive.sources.length > 0 && (
-                          <label className="searchbox source-search">
-                            <Search size={20} aria-hidden="true" />
-                            <input
-                              ref={sourceSearchRef}
-                              type="search"
-                              aria-label={t("Buscar en tus fuentes", "Search your sources")}
-                              placeholder={t("Título, autor o texto", "Title, author or text")}
-                              value={sourceQuery}
-                              onChange={(event) => setSourceQuery(event.target.value)}
-                            />
-                          </label>
-                        )}
-                        {!archive.sources.length ? (
-                          <div className="empty">
-                            <Files size={36} />
-                            <h2>
-                              {t(
-                                "Todo empieza por tus palabras.",
-                                "It all starts with your words.",
-                              )}
-                            </h2>
-                            <p>
-                              {t(
-                                "Pega una nota o importa un archivo de texto.",
-                                "Paste a note or import a text file.",
-                              )}
-                            </p>
-                            <button
-                              className="primary"
-                              onClick={() => setAdding(true)}
-                            >
-                              {t("Nueva fuente", "New source")}
-                            </button>
-                          </div>
-                        ) : !sourceResults.length ? (
-                          <p className="muted" role="status">{t("No hay fuentes que coincidan.", "No sources match.")}</p>
-                        ) : (
-                          sourceResults.map((s) => (
-                            <button
-                              className={
-                                "source-row " +
-                                (sourceId === s.id ? "is-selected" : "")
-                              }
-                              key={s.id}
-                              onClick={() => openSource(s.id)}
-                            >
-                              <Files size={21} />
-                              <div>
-                                <h3>{s.title}</h3>
-                                <p>
-                                  {t(...kindLabels[s.kind])}, {s.author}
-                                </p>
-                              </div>
-                              <ChevronRight size={17} />
-                            </button>
-                          ))
-                        )}
-                      </section>
-                      {source && (
-                        <SourceDetail
+              </Frame>
+            )}
+            {page === "sources" && !adding && (
+              <Frame
+                title={t("Fuentes", "Sources")}
+                tools={
+                  <>
+                    {archive.sources.length > 0 && (
+                      <input
+                        ref={sourceSearchRef}
+                        className="h-campo d-grow"
+                        type="search"
+                        aria-label={t("Buscar en tus fuentes", "Search your sources")}
+                        placeholder={t("Título, autor o texto", "Title, author or text")}
+                        value={sourceQuery}
+                        onChange={(event) => setSourceQuery(event.target.value)}
+                      />
+                    )}
+                    <span className="d-count">{sourceResults.length}</span>
+                    <button type="button" className="h-btn h-btn-1 d-last" onClick={() => setAdding(true)}>
+                      <Plus size={16} />{t("Añadir", "Add")}
+                    </button>
+                  </>
+                }
+                detail={source && (
+                  <SourceDetail
                           key={source.id}
                           source={source}
                           archive={archive}
@@ -922,135 +667,99 @@ function Workspace({
                           backToSources={() => {
                             setLinked(null);
                             setSourceId(null);
-                            sourceSearchRef.current?.focus();
+                            requestAnimationFrame(() => sourceSearchRef.current?.focus());
                           }}
                           removed={(message) => {
                             navigate("sources");
                             if (message) setNotice(message);
                           }}
                         />
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-              {page === "lab" && <Lab key={space} api={api} busy={busy} act={act} target={linked} clearTarget={() => setLinked(null)} /> }
-              {page === "reflection" && (
-                <Reflection
-                  key={space}
-                  api={api}
-                  busy={busy}
-                  act={act}
-                  refreshArchive={refresh}
-                  target={linked}
-                  clearTarget={() => setLinked(null)}
-                  openReflectionCard={openReflectionCard}
-                  openComparisonReceipt={(id, location) => setLinked({ ...location, kind: "comparison", id, local: true })}
-                  openSavedSource={(id) => {
-                    navigate("sources");
-                    openSource(id);
-                  }}
-                />
-              )}
-                {page === "persona" && (
-                  <PersonaSheet
+                )}
+                detailOpen={Boolean(sourceId)}
+                detailLabel={t("Fuente abierta", "Open source")}
+              >
+                <FamilySources api={api} onImported={(imported) => {
+                          openSource(imported.id);
+                          setNotice(imported.partial
+                            ? t("Se ha guardado el texto que ofrece el original.", "Saved the text available from the original.")
+                            : t("Fuente importada.", "Source imported."));
+                        }} />
+                {!archive.sources.length ? (
+                  <div className="h-vacio">
+                    <h2>{t("Todavía no hay fuentes", "There are no sources yet")}</h2>
+                    <button type="button" className="h-btn" onClick={() => setAdding(true)}>
+                      {t("Pegar una nota o importar un texto", "Paste a note or import a text")}
+                    </button>
+                  </div>
+                ) : !sourceResults.length ? (
+                  <p className="d-none" role="status">{t("No hay fuentes que coincidan.", "No sources match.")}</p>
+                ) : (
+                  sourceResults.map((s) => (
+                    <button type="button" className="d-row d-source source-row" aria-pressed={sourceId === s.id} key={s.id} onClick={() => openSource(s.id)}>
+                      <b>{s.title}</b>
+                      <span className="d-from">{authorName(s.author, t)}</span>
+                      <span className="d-kind">{t(...kindLabels[s.kind])}</span>
+                      <time dateTime={s.created_at}>{shortDay(s.created_at, lang)}</time>
+                    </button>
+                  ))
+                )}
+              </Frame>
+            )}
+            {page === "lab" && <Lab key={space} api={api} busy={busy} act={act} target={linked} clearTarget={() => setLinked(null)} /> }
+            {page === "reflection" && (
+              <Reflection
+                key={space}
+                api={api}
+                busy={busy}
+                act={act}
+                section={section}
+                setSection={setSection}
+                refreshArchive={refresh}
+                target={linked}
+                clearTarget={() => setLinked(null)}
+                openReflectionCard={openReflectionCard}
+                openComparisonReceipt={(id, location) => setLinked({ ...location, kind: "comparison", id, local: true })}
+                openSavedSource={(id) => {
+                  navigate("sources");
+                  openSource(id);
+                }}
+              />
+            )}
+            {page === "persona" && (
+              <PersonaSheet
                     key={space}
                     api={api}
                     sources={archive.sources}
-                    openPortrait={() => navigate("reflection")}
+                    openPortrait={() => navigate("reflection", "portrait")}
                     writes={personaWrites}
                   />
-                )}
-              {page === "neuro" && <Neuro />}
-              {page === "agents" && (
-                <Agents key={space} api={api} busy={busy} act={act} personal={space === "personal"} />
-              )}
-              {page === "privacy" && (
-                <>
-                  <div className="page-heading">
-                    <h1>
-                      {t("Tus datos.", "Your data.")}
-                      <br />
-                      <span>{t("Bajo tu control.", "In your hands.")}</span>
-                    </h1>
-                    <p>
-                      {t(
-                        "Un archivo local que puedes llevarte contigo.",
-                        "A local archive you can take with you.",
-                      )}
-                    </p>
-                  </div>
-                  <div className="privacy-content">
-                    <section className="privacy-row">
-                      <ShieldCheck size={26} />
-                      <div>
-                        <h2>
-                          {t(
-                            "Este equipo es el destino",
-                            "This device is the destination",
-                          )}
-                        </h2>
-                        <p>
-                          {t(
-                            "Las fuentes se guardan localmente y no hay telemetría. Si autorizas una conexión IA, su cliente podrá consultar el contexto permitido y procesarlo con su proveedor.",
-                            "Sources are stored locally and there is no telemetry. If you authorize an AI connection, its client can read the permitted context and process it with its provider.",
-                          )}
-                        </p>
-                        <p className="muted">
-                          {t(
-                            "El almacenamiento todavía no está cifrado por la aplicación. Los enlaces de investigación abren sitios externos.",
-                            "Storage is not yet encrypted by the application. Research links open external sites.",
-                          )}
-                        </p>
+            )}
+            {page === "neuro" && <Neuro />}
+            {page === "agents" && <Agents key={space} api={api} busy={busy} act={act} personal={space === "personal"} />}
+            {page === "privacy" && (
+              <Frame title={t("Mis datos", "My data")}>
+                <div className="d-settings">
+                  <section>
+                    <h2>{t("Llevarte el archivo", "Take the archive with you")}</h2>
+                    <div>
+                      <div className="button-row">
+                        <button type="button" className="h-btn h-btn-1" disabled={busy} onClick={() => act(() => download("json"))}>
+                          <Download size={16} />{t("Exportar JSON", "Export JSON")}
+                        </button>
+                        <button type="button" className="h-btn" disabled={busy} onClick={() => act(() => download("md"))}>Markdown</button>
                       </div>
-                    </section>
-                    <section className="privacy-row">
-                      <Download size={26} />
-                      <div>
-                        <h2>
-                          {t(
-                            "Llévate tu archivo",
-                            "Take your archive with you",
-                          )}
-                        </h2>
-                        <p>
-                          {t(
-                            "JSON conserva las fuentes, estados y dependencias para restaurarlos. Markdown ofrece una copia legible. Estas copias todavía no incluyen el retrato, los detalles de expresión ni las conversaciones del reflejo. Las copias descargadas quedan bajo tu gestión.",
-                            "JSON preserves sources, states and dependencies for restoration. Markdown provides a readable copy. These copies do not yet include the portrait, expression metadata or reflection conversations. You manage downloaded copies yourself.",
-                          )}
-                        </p>
-                        <div className="button-row">
-                          <button
-                            className="primary"
-                            disabled={busy}
-                            onClick={() => act(() => download("json"))}
-                          >
-                            <Download size={16} />
-                            {t("Exportar JSON", "Export JSON")}
-                          </button>
-                          <button
-                            className="secondary"
-                            disabled={busy}
-                            onClick={() => act(() => download("md"))}
-                          >
-                            Markdown
-                          </button>
-                        </div>
-                      </div>
-                    </section>
-                    <section className="privacy-row">
-                      <Upload size={26} />
-                      <div>
-                        <h2>{t("Restaurar una copia", "Restore a backup")}</h2>
-                        <p>
-                          {t(
-                            "Se restaura en un archivo vacío para evitar sobrescrituras. Las predicciones del laboratorio se exportan desde su propia sección.",
-                            "Restore into an empty archive to prevent overwrites. Laboratory predictions are exported from their own section.",
-                          )}
-                        </p>
-                        <label
+                      <p>{t(
+                        "El JSON se puede restaurar. Ninguno de los dos incluye el retrato, los detalles de expresión ni las conversaciones.",
+                        "The JSON can be restored. Neither includes the portrait, the expression details or the conversations.",
+                      )}</p>
+                    </div>
+                  </section>
+                  <section>
+                    <h2>{t("Restaurar una copia", "Restore a backup")}</h2>
+                    <div>
+                      <label
                           className={
-                            "secondary upload-button " +
+                            "h-btn upload-button " +
                             (archive.sources.length ? "disabled" : "")
                           }
                         >
@@ -1085,46 +794,80 @@ function Workspace({
                             }}
                           />
                         </label>
-                      </div>
-                    </section>
-                    <section className="privacy-row">
-                      <Trash2 size={26} />
-                      <div>
-                        <h2>
-                          {t(
-                            "Eliminado con sus derivados",
-                            "Delete with its derivatives",
-                          )}
-                        </h2>
-                        <p>
-                          {t(
-                            "Abre una fuente para ver qué afirmaciones y derivados se eliminarían. El borrado también retira sus registros de revisión. Las copias que hayas descargado deben eliminarse por separado.",
-                            "Open a source to see which claims and derivatives would be removed. Deletion also removes their review records. Downloaded copies must be deleted separately.",
-                          )}
-                        </p>
-                        <button
-                          className="text-button"
-                          onClick={() => navigate("sources")}
-                        >
-                          {t("Ir a las fuentes", "Go to sources")}
-                          <ArrowRight size={16} />
-                        </button>
-                      </div>
-                    </section>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </main>
-        <footer>
-          <span>
-            Self Hoard: {t("Primera versión local", "First local release")}
-          </span>
-        </footer>
-      </div>
-    </div>
+                      {archive.sources.length > 0 && <p>{t(
+                        "Solo se restaura en un archivo vacío: este tiene fuentes.",
+                        "A backup is only restored into an empty archive: this one has sources.",
+                      )}</p>}
+                    </div>
+                  </section>
+                  <section>
+                    <h2>{t("Borrar", "Delete")}</h2>
+                    <div>
+                      <button type="button" className="h-btn" onClick={() => navigate("sources")}>{t("Ir a las fuentes", "Go to sources")}</button>
+                      <p>{t(
+                        "Se borra fuente a fuente, con sus afirmaciones y sus revisiones. Las copias descargadas no se tocan.",
+                        "Sources are deleted one by one, with their claims and reviews. Downloaded copies are not touched.",
+                      )}</p>
+                    </div>
+                  </section>
+                  <section>
+                    <h2>{t("Dónde está", "Where it is")}</h2>
+                    <div>
+                      <p>{t("En este equipo, sin telemetría y sin cifrar.", "On this device, without telemetry and unencrypted.")}</p>
+                      <p>{t(
+                        "Una IA conectada lee el contexto que le permitas y lo procesa con su proveedor.",
+                        "A connected AI reads the context you allow and processes it with its provider.",
+                      )}</p>
+                    </div>
+                  </section>
+                </div>
+              </Frame>
+            )}
+          </>
+        )}
+      </Notices.Provider>
+    </Shell>
   );
+}
+
+const shortDay = (value: string, lang: Language) => {
+  const day = new Date(value);
+  return Number.isNaN(day.getTime()) ? "" : day.toLocaleDateString(lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+};
+
+/** What Ctrl K finds in this archive while something is typed. */
+function useArchiveSearch(archive: Archive, group: string, go: (hash: string) => void) {
+  const t = useText();
+  const now = useRef({ archive, group, go, t });
+  now.current = { archive, group, go, t };
+  useEffect(() => {
+    let drop: (() => void) | undefined;
+    const ready = () => {
+      drop?.();
+      const shared = (window as unknown as { hoardGestures?: { provide?: (id: string, find: (text: string) => unknown[]) => () => void } }).hoardGestures;
+      drop = shared?.provide?.("dorian-archive", (text) => {
+        const needle = foldSourceText(text.trim());
+        if (needle.length < 2) return [];
+        const { archive: { claims, sources }, group: name, go: open, t: say } = now.current;
+        const row = (kind: string, id: string, title: string, detail: string) => ({
+          id: kind + ":" + id, group: name, title, detail, icon: "document", always: true, weight: 6,
+          run: () => open(`#/${kind}/${encodeURIComponent(id)}`),
+        });
+        return [
+          ...claims.filter((claim) => foldSourceText(claim.text).includes(needle)).slice(0, 5)
+            .map((claim) => row("claim", claim.id, claim.text.slice(0, 120), "")),
+          ...sources.filter((source) => foldSourceText(source.title + "\n" + source.author + "\n" + source.text).includes(needle)).slice(0, 4)
+            .map((source) => row("source", source.id, source.title, authorName(source.author, say))),
+        ];
+      });
+    };
+    ready();
+    document.addEventListener("hoard-gestures", ready);
+    return () => {
+      drop?.();
+      document.removeEventListener("hoard-gestures", ready);
+    };
+  }, []);
 }
 type Actions = {
   api: API;
@@ -1163,7 +906,7 @@ function ClaimDetail({
       <h3>{t("Cita original", "Original quote")}</h3>
       <blockquote><FamilyText text={claim.quote} /></blockquote>
       {claim.state === "confirmed" && claim.kind !== "fiction" && (
-        <button className="secondary small" disabled={busy} onClick={() => act(async () => {
+        <button className="h-btn" disabled={busy} onClick={() => act(async () => {
           const card = await api<{ id: string }>(
             "/claims/" + encodeURIComponent(claim.id) + "/reflection-card", {},
           );
@@ -1182,7 +925,7 @@ function ClaimDetail({
         <dd><a href={`#/source/${encodeURIComponent(source.id)}`}>{source.title}</a></dd>
         <dt>{t("Atribución", "Attribution")}</dt>
         <dd>
-          {source.author}, {t(...kindLabels[claim.kind])}
+          {authorName(source.author, t)}, {t(...kindLabels[claim.kind])}
         </dd>
         <dt>{t("Se refiere a", "Subject")}</dt>
         <dd>
@@ -1191,17 +934,13 @@ function ClaimDetail({
             : t("Otra persona", "Another person")}
         </dd>
         <dt>{t("Validez", "Validity")}</dt>
-        <dd>
-          {claim.valid_from ?? t("Inicio sin precisar", "Unspecified start")} /{" "}
-          {claim.valid_to ?? t("Sin fecha de fin", "No end date")}
-        </dd>
+        <dd>{claim.valid_from || claim.valid_to
+          ? (claim.valid_from ?? t("Inicio sin precisar", "Unspecified start")) + " / " + (claim.valid_to ?? t("Sin fecha de fin", "No end date"))
+          : t("Sin precisar", "Unspecified")}</dd>
       </dl>
       {claim.kind !== "owner_statement" && (
         <p className="small-note">
-          {t(
-            "Confirmar esta atribución no la convierte en una declaración propia. No alimentará la búsqueda de hechos personales.",
-            "Confirming this attribution does not make it an own statement. It will not feed personal fact searches.",
-          )}
+          {t("Confirmarla no la convierte en declaración propia.", "Confirming it does not make it an own statement.")}
         </p>
       )}
       {claim.dependencies.length > 0 && (
@@ -1217,7 +956,7 @@ function ClaimDetail({
       <div className="review-actions">
         {!["confirmed", "rejected", "superseded"].includes(claim.state) && (
           <button
-            className="primary"
+            className="h-btn h-btn-1"
             disabled={busy}
             onClick={() =>
               act(async () => {
@@ -1234,7 +973,7 @@ function ClaimDetail({
         )}
         {claim.state !== "rejected" && (
           <button
-            className="secondary"
+            className="h-btn"
             disabled={busy}
             onClick={() => setCorrecting(!correcting)}
           >
@@ -1256,7 +995,7 @@ function ClaimDetail({
         >
           <label>
             {t("¿Qué está mal entendido?", "What was misunderstood?")}
-            <textarea
+            <textarea className="h-campo"
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -1265,11 +1004,11 @@ function ClaimDetail({
           </label>
           <p className="small-note">
             {t(
-              "Se rechazará esta afirmación y se pondrán en discusión sus derivados. No se inventará una alternativa.",
-              "This claim will be rejected and its derivatives disputed. No alternative will be invented.",
+              "La afirmación se rechaza y lo que depende de ella queda en discusión.",
+              "The claim is rejected and whatever depends on it becomes disputed.",
             )}
           </p>
-          <button className="primary" disabled={busy}>
+          <button className="h-btn h-btn-1" disabled={busy}>
             {t("Guardar corrección", "Save correction")}
           </button>
         </form>
@@ -1281,7 +1020,7 @@ function ClaimDetail({
           .map((e) => (
             <p key={e.id} id={"review-" + e.id} tabIndex={reviewId === e.id ? -1 : undefined}>
               <span>
-                {e.created_at.slice(0, 10)} ·{" "}
+                {e.created_at.slice(0, 10)},{" "}
                 {e.action === "dependency_invalidated"
                   ? t("Dependencia invalidada", "Dependency invalidated")
                   : e.action === "proposed"
@@ -1338,16 +1077,9 @@ function SourceForm({
         });
       }}
     >
-      <div className="section-line">
-        <h2>{t("Añadir una fuente", "Add a source")}</h2>
-        <button type="button" className="text-button" onClick={cancel}>
-          <X size={16} />
-          {t("Cancelar", "Cancel")}
-        </button>
-      </div>
       <label>
         {t("Título", "Title")}
-        <input
+        <input className="h-campo"
           autoFocus
           required
           maxLength={200}
@@ -1365,7 +1097,7 @@ function SourceForm({
             "¿De dónde vienen estas palabras?",
             "Where do these words come from?",
           )}
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+          <select className="h-sel" value={kind} onChange={(e) => setKind(e.target.value)}>
             {Object.entries(kindLabels)
               .filter(([k]) => k !== "inference")
               .map(([k, labels]) => (
@@ -1377,7 +1109,7 @@ function SourceForm({
         </label>
         <label>
           {t("Autor", "Author")}
-          <input
+          <input className="h-campo"
             value={author}
             maxLength={200}
             onChange={(e) => setAuthor(e.target.value)}
@@ -1389,7 +1121,7 @@ function SourceForm({
         {t("Texto original", "Original text")}
         <textarea
           required
-          className="large-textarea"
+          className="h-campo large-textarea"
           value={text}
           maxLength={100000}
           onChange={(e) => setText(e.target.value)}
@@ -1400,7 +1132,7 @@ function SourceForm({
         />
       </label>
       <div className="form-bottom">
-        <label className="text-button upload-button">
+        <label className="h-btn upload-button">
           <Upload size={16} />
           {t("Importar TXT o Markdown", "Import TXT or Markdown")}
           <input
@@ -1418,17 +1150,9 @@ function SourceForm({
             }}
           />
         </label>
-        <button className="primary" disabled={busy}>
-          {t("Guardar fuente", "Save source")}
-          <ArrowRight size={16} />
-        </button>
+        <button type="button" className="h-btn h-btn-0" onClick={cancel}>{t("Cancelar", "Cancel")}</button>
+        <button className="h-btn h-btn-1" disabled={busy}>{t("Guardar fuente", "Save source")}</button>
       </div>
-      <p className="small-note">
-        {t(
-          "Guardar no confirma nada sobre ti. Las afirmaciones se proponen y revisan después.",
-          "Saving confirms nothing about you. Claims are proposed and reviewed afterwards.",
-        )}
-      </p>
     </form>
   );
 }
@@ -1498,19 +1222,19 @@ function SourceDetail({
   );
   return (
     <section className="source-detail" id="source-detail" tabIndex={-1} aria-labelledby="source-title">
-      <button type="button" className="text-button source-back" onClick={backToSources}>
+      <button type="button" className="h-btn h-btn-0 source-back" onClick={backToSources}>
         <ArrowLeft size={16} aria-hidden="true" />
         {t("Volver a tus fuentes", "Back to your sources")}
       </button>
       <h2 id="source-title">{source.title}</h2>
       <CopyFamilyAddress kind="source" id={source.id} />
       {originalTurn && (
-        <a className="text-button" href={`#/turn/${encodeURIComponent(originalTurn.id)}`}>
+        <a className="h-btn h-btn-0" href={`#/turn/${encodeURIComponent(originalTurn.id)}`}>
           {t("Volver al turno de origen", "Return to the original turn")}
         </a>
       )}
       <p className="muted">
-        {source.author}, {t(...kindLabels[source.kind])}
+        {authorName(source.author, t)}, {t(...kindLabels[source.kind])}
       </p>
       {["attributed", "assistant"].includes(source.kind) && (
         <PublishSourceReference key={source.id} source={source} api={api} />
@@ -1553,7 +1277,7 @@ function SourceDetail({
         }}
       >
         <h3>{t("Proponer una afirmación", "Propose a claim")}</h3>
-        <button type="button" className="secondary small" disabled={!selectedQuote} onClick={() => {
+        <button type="button" className="h-btn" disabled={!selectedQuote} onClick={() => {
           setQuote(selectedQuote);
           setSelectedQuote("");
           setSavedClaimId(undefined);
@@ -1563,7 +1287,7 @@ function SourceDetail({
         </button>
         <label>
           {t("Cita literal de esta fuente", "Verbatim quote from this source")}
-          <textarea
+          <textarea className="h-campo"
             ref={quoteRef}
             required
             maxLength={2000}
@@ -1576,7 +1300,7 @@ function SourceDetail({
         </label>
         <label>
           {t("Interpretación opcional", "Optional interpretation")}
-          <textarea
+          <textarea className="h-campo"
             maxLength={2000}
             value={interpret}
             onChange={(e) => setInterpret(e.target.value)}
@@ -1589,7 +1313,7 @@ function SourceDetail({
         <div className="form-two">
           <label>
             {t("Desde", "From")}
-            <input
+            <input className="h-campo"
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
@@ -1597,7 +1321,7 @@ function SourceDetail({
           </label>
           <label>
             {t("Hasta", "Until")}
-            <input
+            <input className="h-campo"
               type="date"
               value={to}
               min={from}
@@ -1607,7 +1331,7 @@ function SourceDetail({
         </div>
         <label>
           {t("Se refiere a", "Subject")}
-          <select value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <select className="h-sel" value={subject} onChange={(e) => setSubject(e.target.value)}>
             <option value="owner">{t("Propietario", "Owner")}</option>
             <option value="other">{t("Otra persona", "Another person")}</option>
           </select>
@@ -1615,7 +1339,7 @@ function SourceDetail({
         {interpret && (
           <label>
             {t("Depende de una afirmación", "Depends on a claim")}
-            <select value={parent} onChange={(e) => setParent(e.target.value)}>
+            <select className="h-sel" value={parent} onChange={(e) => setParent(e.target.value)}>
               <option value="">
                 {t("Solo de esta fuente", "Only this source")}
               </option>
@@ -1628,11 +1352,11 @@ function SourceDetail({
           </label>
         )}
         <div className="button-row">
-          <button className="primary" disabled={busy}>
+          <button className="h-btn h-btn-1" disabled={busy}>
             {t("Enviar a revisión", "Send for review")}
           </button>
           {source.kind !== "fiction" && (
-            <button type="button" className="secondary" disabled={busy || !quote.trim()}
+            <button type="button" className="h-btn" disabled={busy || !quote.trim()}
               onClick={() => act(async () => {
                 const card = await api<{ id: string }>("/reflection/cards", {
                   kind: "memory",
@@ -1663,7 +1387,7 @@ function SourceDetail({
       <div className="source-danger">
         {!deletion ? (
           <button
-            className="danger text-button"
+            className="h-btn h-btn-0 h-btn-x"
             disabled={busy}
             onClick={() =>
               act(async () =>
@@ -1696,7 +1420,7 @@ function SourceDetail({
             )}
             <div className="button-row">
               <button
-                className="danger-button"
+                className="h-btn h-btn-x h-lleno"
                 disabled={busy}
                 onClick={() =>
                   act(async () => {
@@ -1715,7 +1439,7 @@ function SourceDetail({
               >
                 {t("Eliminar definitivamente", "Delete permanently")}
               </button>
-              <button className="secondary" onClick={() => setDeletion(null)}>
+              <button className="h-btn" onClick={() => setDeletion(null)}>
                 {t("Cancelar", "Cancel")}
               </button>
             </div>

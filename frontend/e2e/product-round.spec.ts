@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openSection } from "./sections";
 
 const owner = { "X-Hoard-Request": "1", "X-Hoard-Space": "personal" };
 
@@ -113,18 +114,17 @@ test("finds comparisons across cards and returns to the filtered result on a pho
       evaluation: { cases: [{ key: "caso mástil", left_pass: true, right_pass: false }], left_passes: 1, right_passes: 0, unreported: 0 } }],
   } }));
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Secciones del reflejo" })
-    .getByRole("button", { name: "Comparaciones", exact: true }).click();
+  await openSection(page, "Comparaciones");
   const overview = page.getByRole("region", { name: "Comparaciones guardadas" });
   await expect(overview.getByRole("heading")).toHaveText([left.title, right.title]);
-  const query = overview.getByRole("searchbox", { name: "Buscar por nombre, ficha, tipo o caso" });
+  const query = page.getByRole("searchbox", { name: "Buscar por nombre, ficha, tipo o caso" });
   await query.fill("lampara");
   await expect(overview.getByRole("heading")).toHaveText([left.title]);
-  const status = overview.getByRole("combobox", { name: "Estado" });
+  const status = page.getByRole("combobox", { name: "Estado" });
   await status.selectOption("done");
   await expect(overview.getByRole("status")).toHaveText("No hay comparaciones con estos filtros.");
   await query.fill("faro");
-  const issues = overview.getByRole("button", { name: "Con incidencias" });
+  const issues = page.getByRole("button", { name: "Con incidencias" });
   await issues.click();
   await expect(overview.getByRole("heading")).toHaveText([right.title]);
   await expect(overview.getByText("Casos con incidencias 1 de 2", { exact: true })).toBeVisible();
@@ -138,7 +138,7 @@ test("finds comparisons across cards and returns to the filtered result on a pho
   await expect(overview.getByRole("listitem")).toBeFocused();
   await query.fill("mastil");
   await expect(overview.getByRole("heading")).toHaveText([right.title]);
-  await overview.getByRole("link", { name: "Abrir caso · caso mástil" }).click();
+  await overview.getByRole("link", { name: "Abrir caso: caso mástil" }).click();
   await expect(receipt.getByRole("listitem").filter({ hasText: "caso mástil" })).toBeFocused();
   await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
   await expect(query).toHaveValue("mastil");
@@ -147,11 +147,11 @@ test("finds comparisons across cards and returns to the filtered result on a pho
   await status.selectOption("");
   await issues.click();
   await expect(overview.getByRole("heading")).toHaveText([left.title, right.title]);
-  const archived = overview.getByRole("button", { name: "Con contrastes archivados" });
+  const archived = page.getByRole("button", { name: "Con contrastes archivados" });
   await archived.click();
   await expect(overview.getByRole("heading")).toHaveText([right.title]);
   await query.fill("mastil");
-  await overview.getByRole("link", { name: "Abrir caso · caso mástil" }).click();
+  await overview.getByRole("link", { name: "Abrir caso: caso mástil" }).click();
   await receipt.getByRole("button", { name: "Volver a Comparaciones" }).click();
   await expect(query).toHaveValue("mastil");
   await expect(archived).toHaveAttribute("aria-pressed", "true");
@@ -187,8 +187,7 @@ test("checks and retries comparison deliveries from the overview and opens their
     return route.fulfill({ json: { ok: true, opened: true } });
   });
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Secciones del reflejo" })
-    .getByRole("button", { name: "Comparaciones", exact: true }).click();
+  await openSection(page, "Comparaciones");
   const overview = page.getByRole("region", { name: "Comparaciones guardadas" });
   const first = overview.getByRole("listitem").filter({ hasText: pending.card_title });
   const second = overview.getByRole("listitem").filter({ hasText: retryable.card_title });
@@ -196,13 +195,13 @@ test("checks and retries comparison deliveries from the overview and opens their
   await expect(first).toContainText("Completada");
   await expect(second).toContainText("Ha fallado");
   await first.getByRole("button", { name: "Abrir juicio de estilo" }).click();
-  await expect.poll(() => opened).toEqual([{ uri: result.uri, locator: result.locator, start: true }]);
+  await expect.poll(() => opened).toMatchObject([{ uri: result.uri, locator: result.locator, start: true }]);
   await second.getByRole("button", { name: "Reintentar envío" }).click();
   await expect(second.getByRole("button", { name: "Consultar resultado" })).toBeVisible();
   await second.getByRole("button", { name: "Consultar resultado" }).click();
   await expect(second).toContainText("Casos con incidencias 2 de 3");
   await expect(first).toContainText("Completada");
-  await overview.getByRole("button", { name: "Con incidencias" }).click();
+  await page.getByRole("button", { name: "Con incidencias" }).click();
   await expect(first).toHaveCount(0);
 });
 
@@ -259,8 +258,7 @@ test("opens, copies and reloads the exact family address of a comparison receipt
   await expect(addressedCase.getByText("Caso abierto por enlace.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  const sections = page.getByRole("navigation", { name: "Secciones del reflejo" });
-  await sections.getByRole("button", { name: "Retrato", exact: true }).click();
+  await openSection(page, "Retrato");
   await expect(page).toHaveURL((url) => !url.hash);
 });
 
@@ -446,7 +444,7 @@ test("opens both external variants at their saved locators and shows their revis
     await section.getByRole("button", { name: /Abrir variante/ }).click();
     await expect.poll(() => opened).toHaveLength(index + 1);
   }
-  expect(opened).toEqual([left, right].map(({ uri, locator }) => ({ uri, locator, start: true })));
+  expect(opened).toMatchObject([left, right].map(({ uri, locator }) => ({ uri, locator, start: true })));
   expect(localReads).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
@@ -577,21 +575,23 @@ test("filters reflection cards by content and type and still opens an addressed 
     entries.push(await response.json());
   }
   await page.goto("/");
-  await page.getByRole("button", { name: "Recuerdos y expresión", exact: true }).click();
+  await openSection(page, "Recuerdos y expresión");
   const search = page.getByRole("searchbox", { name: "Buscar recuerdos" });
-  const memory = page.locator("#reflection-card-" + entries[0].id);
-  const criterion = page.locator("#reflection-card-" + entries[1].id);
+  const memory = page.getByRole("button", { name: /^Álbum de prueba/ });
+  const criterion = page.getByRole("button", { name: /^Decisión inventada/ });
   for (const term of ["album de prueba", "cartografa ficticia", "navegacion", "brujula"]) {
     await search.fill(term);
     await expect(memory).toBeVisible();
   }
   await page.getByRole("combobox", { name: "Tipo de ficha", exact: true }).selectOption("criterion");
   await expect(memory).toHaveCount(0);
-  await expect(criterion).toBeVisible();
+  await criterion.click();
+  await expect(page.locator("#reflection-card-" + entries[1].id)).toBeVisible();
+  await page.getByRole("button", { name: "Volver a las fichas" }).click();
   await search.fill("sin coincidencias");
   await expect(page.getByText("No hay fichas que coincidan.")).toBeVisible();
   await page.goto("/#/card/" + entries[0].id);
-  await expect(memory).toBeFocused();
+  await expect(page.locator("#reflection-card-" + entries[0].id)).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   for (const entry of entries) {
     expect((await page.request.delete("/api/sources/" + entry.source_id, { headers: owner })).ok()).toBe(true);
@@ -634,7 +634,7 @@ test("finds local sources and focuses the selected original on a phone", async (
     await page.request.post("/api/sources", { headers: owner, data });
   }
   await page.goto("/");
-  await page.getByRole("button", { name: "Fuentes", exact: true }).click();
+  await openSection(page, "Fuentes");
   const search = page.getByRole("searchbox", { name: "Buscar en tus fuentes" });
   const result = page.getByRole("button", { name: /^Álbum de muestra/ });
   await search.fill("sin coincidencias");
@@ -657,7 +657,7 @@ test("opens a new source and returns to the preserved search on a phone", async 
     title: "Synthetic previous note", text: "A fabricated telescope.",
   } });
   await page.goto("/");
-  await page.getByRole("button", { name: "Fuentes", exact: true }).click();
+  await openSection(page, "Fuentes");
   const search = page.getByRole("searchbox", { name: "Buscar en tus fuentes" });
   await search.fill("telescope");
   await page.getByRole("button", { name: "Nueva fuente", exact: true }).click();
@@ -717,7 +717,7 @@ test("reviews the pending queue without returning to the list on a phone", async
     } });
   }
   await page.reload();
-  await page.getByRole("button", { name: /^Mi archivo/ }).click();
+  await openSection(page, "Mi archivo");
   await page.getByRole("button", { name: "Revisar pendientes" }).click();
   const detail = page.locator("#evidence-panel");
   await expect(detail).toBeFocused();

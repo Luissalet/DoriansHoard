@@ -44,6 +44,9 @@ export type API = <T = any>(
   method?: string,
 ) => Promise<T>;
 
+/** Who said it: the archive writes the owner as "owner". */
+export const authorName = (author: string, t: (es: string, en: string) => string) =>
+  author === "owner" ? t("Propietario", "Owner") : author;
 export const searchText = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 export const kindLabels: Record<string, [string, string]> = {
   owner_statement: ["Declaración propia", "Own statement"],
@@ -62,7 +65,7 @@ export const stateLabels: Record<string, [string, string]> = {
 export function Status({ state }: { state: string }) {
   const t = useText();
   const label = stateLabels[state] ?? [state, state];
-  return <span className={"status " + state}>{t(...label)}</span>;
+  return <span className={"status h-ins " + ({ proposed: "h-ins-on", confirmed: "h-ins-ok", disputed: "h-ins-x", rejected: "h-ins-x" }[state] ?? "")}>{t(...label)}</span>;
 }
 export const errors: Record<string, [string, string]> = {
   insufficient_decisions: [
@@ -210,8 +213,8 @@ export const errors: Record<string, [string, string]> = {
     "The backup has missing references.",
   ],
   invalid_archive: [
-    "El archivo no tiene el formato de Self Hoard.",
-    "This is not a valid Self Hoard archive.",
+    "El archivo no es una copia de Dorian.",
+    "This is not a Dorian backup.",
   ],
   file_too_large: [
     "El archivo supera el límite permitido.",
@@ -222,7 +225,7 @@ export const errors: Record<string, [string, string]> = {
     "This decision has already been recorded.",
   ],
   network: [
-    "No se ha podido conectar. Comprueba que Self Hoard está abierto y vuelve a intentarlo.",
-    "Could not connect. Check that Self Hoard is running and try again.",
+    "No se ha podido conectar. Comprueba que Dorian está abierto y vuelve a intentarlo.",
+    "Could not connect. Check that Dorian is running and try again.",
   ],
 };

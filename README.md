@@ -1,18 +1,18 @@
 # Dorian's Hoard
 
-A local-first research prototype that builds conversational reflections of people from their memories, preferences, decisions and ways of speaking. The application and its launchers are named Self Hoard.
+A local-first research prototype that builds conversational reflections of people from their memories, preferences, decisions and ways of speaking. The launchers keep the name Self Hoard.
 
 [Leer en español](README.es.md)
 
-![A generated choice, uncertainty and supporting memories](docs/media/reflection-demo.png)
+![A generated choice, uncertainty and supporting memories](docs/media/window.png)
 
-*Actual application, fictional persona and a real local model response. This shows an integration, not personality accuracy.*
+*The application with an invented persona, archive and answer.*
 
 ## What it is
 
 The prototype preserves what mattered to a person, how they weighed alternatives, exceptions to their preferences and the phrases they used with different people. Their reviewed archive supplies evidence for questions about memories, advice and new situations.
 
-Self Hoard makes those ingredients inspectable. A memory keeps its source; an interpretation stays an interpretation; a catchphrase keeps its context and frequency; a generated answer remains a generated answer and is never added to the biography by itself. It is a single-owner Windows prototype and does not claim to reproduce consciousness or a human brain.
+Dorian makes those ingredients inspectable. A memory keeps its source; an interpretation stays an interpretation; a catchphrase keeps its context and frequency; a generated answer remains a generated answer and is never added to the biography by itself. It is a single-owner Windows prototype and does not claim to reproduce consciousness or a human brain.
 
 ## What it does
 
@@ -71,7 +71,7 @@ npm --prefix frontend run build
 .venv/bin/python -m selfhoard   # http://127.0.0.1:8741
 ```
 
-Open **http://127.0.0.1:8741** and choose English or Español in the header. Switch from **Personal archive** to **Synthetic example** to explore a separate archive with sample data. Both spaces share the model configuration. **Detener Self Hoard.cmd** stops the server started by the launcher.
+Open **http://127.0.0.1:8741** and choose English or Español in the bar. The side panel groups the sections, and **Ctrl K** searches the archive and goes to any of them. **Explore a demo** opens a separate archive with example data and **Back to my data** returns to yours. Both spaces share the model configuration. **Detener Self Hoard.cmd** stops the server started by the launcher.
 
 Prepare and authorize the portrait under **The reflection → Portrait** and review the memory and expression cards before talking. Under **The reflection → Memories and expression**, **Guide me with a question** suggests a prompt from a set of bilingual questions based on reviewed cards and recent prompts. Save the answer as a card for review or choose another question.
 
