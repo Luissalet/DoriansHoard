@@ -66,6 +66,7 @@
   },
   "x-family": {
     "hosted": true,
+    "agenda": false,
     "link_check": {"health_tool": "dorian_link_health"},
     "compiled_ui": {
       "output": "frontend/dist",
