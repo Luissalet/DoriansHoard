@@ -5,9 +5,14 @@ import { API, Locale, useText } from "./shared";
 type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
 
 export async function openFamilyItem(api: API, uri: string, locator: string | null = null) {
-  const result = await api<OpenResult>("/family/open", { uri, locator, start: true });
+  const gestures = (window as unknown as { hoardGestures?: { openMode?: () => string; arrive?: (answer: OpenResult) => unknown } }).hoardGestures;
+  const result = await api<OpenResult>("/family/open", { uri, locator, start: true, mode: gestures?.openMode?.() });
   if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
-  if (!result.opened && result.url) window.location.assign(result.url);
+  // A phone, or a computer that is not the Hub's, has no window to bring: the page goes there itself (hoardGestures.arrive).
+  if (!result.opened && result.url) {
+    if (gestures?.arrive) gestures.arrive(result);
+    else window.location.assign(result.url);
+  }
   return result;
 }
 
