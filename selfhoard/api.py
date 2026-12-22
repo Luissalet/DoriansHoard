@@ -20,7 +20,7 @@ from .mopple_shadow import Knowledge, SETTING as KNOWLEDGE_SETTING, validate_bac
 from .models import StrictModel
 from .hoard_link.copilot import COPILOT_PUBLIC_PATHS, install_copilot
 from .hoard_link.guard import install_guard
-from .hoard_link import family, fam_open
+from .hoard_link import family, fam_gestures, fam_open
 from .hoard_link.uri_links_element import URI_LINKS_JS
 from pydantic import Field
 
@@ -320,6 +320,8 @@ def create_app(data_dir: Path, frontend_dir: Path | None = None, test_mode=False
     # The judges of the comparisons Dorian sends read the request's references and file their judgment here.
     install_comparison_route(app, stores, agents)
     fam_open.install_fastapi(app, timeout_s=3.0)
+    # Dorian serves its own page, so the family's look and gestures are wired here.
+    fam_gestures.install_fastapi(app, app_id='dorian', name="Dorian's Hoard")
     # The shared Faustus assistant panel: routes and launcher go before the static catch-all.
     install_copilot(app, 'dorian', str(data_dir), app_name="Dorian's Hoard")
     if frontend_dir and frontend_dir.is_dir():
