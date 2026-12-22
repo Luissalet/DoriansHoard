@@ -1,11 +1,11 @@
-import { Frame } from "./Shell";
 import { CopyFamilyAddress, FamilyText, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { LinkedItem } from "./open-uri";
-import { ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Check, LockKeyhole, Plus, X, Download } from "lucide-react";
 import { API, Locale, Status, useText } from "./shared";
 import { useEditorContext } from "./copilot-react";
 import { onRefresh } from "./copilot-context";
+import "./decisions.css";
 
 type Option = { id: string; label: string; features: Record<string, number> };
 type Case = { domain: string; situation: string; options: Option[] };
@@ -137,7 +137,7 @@ function CaseEditor({
       <div className="form-two">
         <label>
           {t("Ámbito", "Domain")}
-          <input className="h-campo"
+          <input
             value={value.domain}
             readOnly={fixed}
             maxLength={100}
@@ -151,10 +151,16 @@ function CaseEditor({
             }
           />
         </label>
+        <p className="small-note">
+          {t(
+            "Compara ejemplos del mismo ámbito con los mismos criterios. Tus valoraciones describen cada alternativa; no son rasgos psicológicos medidos.",
+            "Compare examples in one domain using the same criteria. Your ratings describe each alternative; they are not measured psychological traits.",
+          )}
+        </p>
       </div>
       <label>
         {t("Situación", "Situation")}
-        <textarea className="h-campo"
+        <textarea
           value={value.situation}
           maxLength={4000}
           required
@@ -172,7 +178,7 @@ function CaseEditor({
         {!fixed && (
           <button
             type="button"
-            className="h-btn h-btn-0"
+            className="text-button"
             disabled={value.criteria.length >= 12}
             onClick={() =>
               change({
@@ -195,7 +201,7 @@ function CaseEditor({
           <div key={index}>
             <label>
               {t("Criterio", "Criterion")} {index + 1}
-              <input className="h-campo"
+              <input
                 value={key}
                 readOnly={fixed}
                 maxLength={80}
@@ -238,7 +244,7 @@ function CaseEditor({
         <h3>{t("Alternativas", "Alternatives")}</h3>
         <button
           type="button"
-          className="h-btn h-btn-0"
+          className="text-button"
           disabled={value.options.length >= 8}
           onClick={() =>
             change({
@@ -260,8 +266,8 @@ function CaseEditor({
       </div>
       <p className="small-note">
         {t(
-          "De 0, nada, a 5, mucho.",
-          "From 0, none, to 5, a lot.",
+          "Valora de 0 a 5 cuánto ofrece cada alternativa de cada criterio. Cero significa nada y cinco, mucho.",
+          "Rate how much each alternative offers of each criterion, from 0 to 5. Zero means none and five means a lot.",
         )}
       </p>
       {value.options.map((option, index) => (
@@ -269,7 +275,7 @@ function CaseEditor({
           <div className="decision-option-heading">
             <label>
               {t("Alternativa", "Alternative")} {index + 1}
-              <input className="h-campo"
+              <input
                 value={option.label}
                 maxLength={300}
                 required
@@ -304,7 +310,7 @@ function CaseEditor({
             {value.criteria.map((key, i) => (
               <label key={i}>
                 {key || `${t("Criterio", "Criterion")} ${i + 1}`}
-                <input className="h-campo"
+                <input
                   type="number"
                   min={0}
                   max={5}
@@ -350,7 +356,7 @@ function Choice({
       <legend>{t("Tu elección", "Your choice")}</legend>
       {options.map((option, index) => (
         <label key={option.id}>
-          <input className="h-cas"
+          <input
             type="checkbox"
             checked={chosen.includes(option.id)}
             onChange={(event) => {
@@ -366,7 +372,7 @@ function Choice({
         </label>
       ))}
       <label>
-        <input className="h-cas"
+        <input
           type="checkbox"
           checked={none}
           onChange={(event) => {
@@ -378,8 +384,8 @@ function Choice({
       </label>
       <p className="small-note">
         {t(
-          "Varias, si hubo empate.",
-          "Several, for a tie.",
+          "Puedes elegir varias si hubo un empate.",
+          "You can select more than one for a tie.",
         )}
       </p>
     </fieldset>
@@ -398,7 +404,7 @@ function CaseSummary({ value }: { value: Case }) {
             <span>
               {Object.entries(option.features)
                 .map(([key, rating]) => `${key}: ${rating}/5`)
-                .join(", ") || t("Sin criterios", "No criteria")}
+                .join(" · ") || t("Sin criterios", "No criteria")}
             </span>
           </li>
         ))}
@@ -407,7 +413,7 @@ function CaseSummary({ value }: { value: Case }) {
   );
 }
 
-export function Decisions({ api, busy, act, target, clearTarget, modes }: Props & { modes: ReactNode }) {
+export function Decisions({ api, busy, act, target, clearTarget }: Props) {
   const t = useText(),
     language = useContext(Locale);
   const [data, setData] = useState<State | null>(null);
@@ -617,43 +623,224 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
 
   if (!data)
     return (
-      <Frame title={t("Laboratorio", "Laboratory")} tools={modes}>
-        <p className="d-none" role="status">{t("Cargando decisiones…", "Loading decisions…")}</p>
-      </Frame>
+      <p className="small-note" role="status">
+        {t("Cargando decisiones…", "Loading decisions…")}
+      </p>
     );
   const number = (value: number | null | undefined, digits = 4) =>
     value == null
       ? "—"
       : value.toLocaleString(language, { maximumFractionDigits: digits });
   return (
-    <Frame title={t("Laboratorio", "Laboratory")} tools={
-      <>
-        {modes}
-        <div className="h-seg" role="group" aria-label={t("Trabajo con decisiones", "Decision workspace")}>
-          <button type="button" aria-pressed={section === "examples"} disabled={busy} onClick={() => { clearTarget(); setSection("examples"); }}>
-            {t("Ejemplos y modelo", "Examples and model")} {data.episodes.length}
-          </button>
-          <button type="button" aria-pressed={section === "trials"} disabled={busy} onClick={() => { clearTarget(); setSection("trials"); }}>
-            {t("Pruebas ciegas", "Blind trials")} {data.trials.length}
-          </button>
-        </div>
-      </>
-    }>
     <div className="decisions-workspace" ref={workspace}>
       {arrival}
       {data && target && !targetExample && !targetTrial && <MissingFamilyItem back={clearTarget} />}
+      <div className="page-heading">
+        <h1>{t("Tus decisiones", "Your decisions")}</h1>
+        <p>
+          {t(
+            "Conserva ejemplos de lo que elegiste, ajusta un modelo local y ponlo a prueba con una situación nueva.",
+            "Keep examples of your choices, fit a local model, and test it with a new situation.",
+          )}
+        </p>
+      </div>
+      <nav
+        className="tabs decision-sections"
+        aria-label={t("Trabajo con decisiones", "Decision workspace")}
+      >
+        <button
+          className={section === "examples" ? "selected" : ""}
+          aria-pressed={section === "examples"}
+          disabled={busy}
+          onClick={() => { clearTarget(); setSection("examples"); }}
+        >
+          {t("Ejemplos y modelo", "Examples and model")} ·{" "}
+          {data.episodes.length}
+        </button>
+        <button
+          className={section === "trials" ? "selected" : ""}
+          aria-pressed={section === "trials"}
+          disabled={busy}
+          onClick={() => { clearTarget(); setSection("trials"); }}
+        >
+          {t("Pruebas ciegas", "Blind trials")} · {data.trials.length}
+        </button>
+      </nav>
       {notice && (
-        <p role="status" className="h-aviso d-plain">{notice}</p>
+        <p role="status" className="decision-notice">
+          {notice}
+        </p>
       )}
       {section === "examples" ? (
         <>
-          <div className="d-two decision-layout">
-            <div>
+          <div className="decision-layout">
+            <section
+              className="decision-editor"
+              aria-label={t("Nuevo ejemplo", "New example")}
+            >
+              <h2>
+                {t("Una decisión que recuerdas", "A decision you remember")}
+              </h2>
+              <p className="small-note">
+                {t(
+                  "Describe una elección propia. Se guardará como criterio pendiente de tu revisión.",
+                  "Describe a choice of your own. It will be saved as a criterion awaiting your review.",
+                )}
+              </p>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveEpisode();
+                }}
+              >
+                <CaseEditor
+                  value={draft}
+                  change={(value) => {
+                    setDraft(value);
+                    setNotice("");
+                  }}
+                  disabled={busy}
+                />
+                <Choice
+                  options={options}
+                  chosen={liveChosen}
+                  change={setChosen}
+                  none={none}
+                  setNone={setNone}
+                  disabled={busy}
+                />
+                <label>
+                  {t("Por qué lo elegiste", "Why you chose it")}
+                  <textarea
+                    value={reason}
+                    maxLength={4000}
+                    disabled={busy}
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                </label>
+                <details className="decision-more">
+                  <summary>
+                    {t("Matices y contexto", "Nuance and context")}
+                  </summary>
+                  <label>
+                    {t("Qué más consideraste", "What else you considered")}
+                    <textarea
+                      value={considered}
+                      maxLength={4000}
+                      disabled={busy}
+                      onChange={(event) => setConsidered(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t(
+                      "Cuándo elegirías otra cosa",
+                      "When you would choose differently",
+                    )}
+                    <textarea
+                      value={exception}
+                      maxLength={2000}
+                      disabled={busy}
+                      onChange={(event) => setException(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t("Época o fecha", "Period or date")}
+                    <input
+                      value={period}
+                      maxLength={120}
+                      disabled={busy}
+                      onChange={(event) => setPeriod(event.target.value)}
+                    />
+                  </label>
+                </details>
+                <button
+                  className="primary"
+                  disabled={
+                    busy || !complete(draft) || (!liveChosen.length && !none)
+                  }
+                >
+                  <Plus size={16} />
+                  {t("Guardar ejemplo para revisar", "Save example for review")}
+                </button>
+              </form>
+            </section>
+            <aside className="decision-training">
+              <h2>{t("Del ejemplo al modelo", "From examples to a model")}</h2>
+              <p className="small-note">
+                {t(
+                  "Necesitas al menos tres ejemplos confirmados con elección, del mismo ámbito y con criterios comparables. Sin preferencia se conserva como contexto, pero no entrena.",
+                  "You need at least three confirmed examples with a choice, in one domain with comparable criteria. No-preference examples remain as context but do not train the model.",
+                )}
+              </p>
+              {!domains.length && (
+                <p>
+                  {t(
+                    "Tu primer ejemplo abrirá aquí su ámbito de comparación.",
+                    "Your first example will open its comparison domain here.",
+                  )}
+                </p>
+              )}
+              {domains.map((domain) => {
+                const count = data.episodes.filter(
+                  (episode) =>
+                    episode.domain === domain &&
+                    episode.state === "confirmed" &&
+                    episode.chosen.length,
+                ).length;
+                const latest = data.models.find(
+                  (current) => current.domain === domain,
+                );
+                return (
+                  <div key={domain} className="decision-domain">
+                    <h3>{domain}</h3>
+                    <p>
+                      {count}{" "}
+                      {t(
+                        "ejemplos confirmados con elección",
+                        "confirmed examples with a choice",
+                      )}
+                    </p>
+                    <button
+                      className="secondary"
+                      disabled={busy || count < 3}
+                      onClick={() => void fit(domain)}
+                    >
+                      {t("Ajustar modelo local", "Fit local model")}
+                    </button>
+                    {latest && (
+                      <>
+                        <p className="small-note">
+                          {latest.comparisons}{" "}
+                          {t("comparaciones por pares", "pairwise comparisons")}
+                        </p>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => useModel(latest)}
+                        >
+                          {t("Probar este modelo", "Test this model")}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              <p className="small-note">
+                {t(
+                  "El ajuste usa tus valoraciones y ejemplos revisados. No carga un LLM ni mide fidelidad psicológica.",
+                  "Fitting uses your ratings and reviewed examples. It does not load an LLM or measure psychological fidelity.",
+                )}
+              </p>
+            </aside>
+          </div>
           <section className="decision-history">
             <h2>{t("Ejemplos guardados", "Saved examples")}</h2>
             {!data.episodes.length && (
               <p className="small-note">
-                {t("Todavía no hay ejemplos.", "There are no examples yet.")}
+                {t(
+                  "Aquí podrás revisar tus ejemplos antes de usarlos en el ajuste.",
+                  "Review your examples here before using them for fitting.",
+                )}
               </p>
             )}
             {data.episodes.map((episode) => (
@@ -708,7 +895,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                     <div className="decision-actions">
                       {episode.state !== "confirmed" ? (
                         <button
-                          className="h-btn"
+                          className="secondary"
                           disabled={busy}
                           onClick={() => void review(episode, "confirmed")}
                         >
@@ -717,7 +904,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                         </button>
                       ) : (
                         <button
-                          className="h-btn"
+                          className="secondary"
                           disabled={busy}
                           onClick={() => void review(episode, "proposed")}
                         >
@@ -725,7 +912,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                         </button>
                       )}
                       <button
-                        className="h-btn h-btn-0"
+                        className="text-button"
                         disabled={busy}
                         onClick={() => {
                           setDraft(fromCase(episode));
@@ -752,150 +939,87 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
               </article>
             ))}
           </section>
-            <section className="decision-training">
-              <h2>{t("Modelos por ámbito", "Models by domain")}</h2>
-              {!domains.length && (
-                <p>
-                  {t("Hacen falta tres ejemplos confirmados del mismo ámbito.", "Three confirmed examples in one domain are needed.")}
-                </p>
-              )}
-              {domains.map((domain) => {
-                const count = data.episodes.filter(
-                  (episode) =>
-                    episode.domain === domain &&
-                    episode.state === "confirmed" &&
-                    episode.chosen.length,
-                ).length;
-                const latest = data.models.find(
-                  (current) => current.domain === domain,
-                );
-                return (
-                  <div key={domain} className="decision-domain">
-                    <h3>{domain}</h3>
-                    <p>
-                      {count}{" "}
-                      {t("ejemplos confirmados con elección", "confirmed examples with a choice")}
-                      {count < 3 && t(", hacen falta 3", ", 3 are needed")}
-                    </p>
-                    <button
-                      className="h-btn"
-                      disabled={busy || count < 3}
-                      onClick={() => void fit(domain)}
-                    >
-                      {t("Ajustar modelo local", "Fit local model")}
-                    </button>
-                    {latest && (
-                      <>
-                        <p className="small-note">
-                          {latest.comparisons}{" "}
-                          {t("comparaciones por pares", "pairwise comparisons")}
-                        </p>
-                        <button
-                          className="h-btn h-btn-0"
-                          disabled={busy}
-                          onClick={() => useModel(latest)}
-                        >
-                          {t("Probar este modelo", "Test this model")}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </section>
-            </div>
-            <section
-              className="decision-editor"
-              aria-label={t("Nuevo ejemplo", "New example")}
-            >
-              <h2>{t("Nuevo ejemplo", "New example")}</h2>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void saveEpisode();
-                }}
-              >
-                <CaseEditor
-                  value={draft}
-                  change={(value) => {
-                    setDraft(value);
-                    setNotice("");
-                  }}
-                  disabled={busy}
-                />
-                <Choice
-                  options={options}
-                  chosen={liveChosen}
-                  change={setChosen}
-                  none={none}
-                  setNone={setNone}
-                  disabled={busy}
-                />
-                <label>
-                  {t("Por qué lo elegiste", "Why you chose it")}
-                  <textarea className="h-campo"
-                    value={reason}
-                    maxLength={4000}
-                    disabled={busy}
-                    onChange={(event) => setReason(event.target.value)}
-                  />
-                </label>
-                <details className="decision-more">
-                  <summary>
-                    {t("Matices y contexto", "Nuance and context")}
-                  </summary>
-                  <label>
-                    {t("Qué más consideraste", "What else you considered")}
-                    <textarea className="h-campo"
-                      value={considered}
-                      maxLength={4000}
-                      disabled={busy}
-                      onChange={(event) => setConsidered(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t(
-                      "Cuándo elegirías otra cosa",
-                      "When you would choose differently",
-                    )}
-                    <textarea className="h-campo"
-                      value={exception}
-                      maxLength={2000}
-                      disabled={busy}
-                      onChange={(event) => setException(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t("Época o fecha", "Period or date")}
-                    <input className="h-campo"
-                      value={period}
-                      maxLength={120}
-                      disabled={busy}
-                      onChange={(event) => setPeriod(event.target.value)}
-                    />
-                  </label>
-                </details>
-                <button
-                  className="h-btn h-btn-1"
-                  disabled={
-                    busy || !complete(draft) || (!liveChosen.length && !none)
-                  }
-                >
-                  <Plus size={16} />
-                  {t("Guardar ejemplo para revisar", "Save example for review")}
-                </button>
-              </form>
-            </section>
-          </div>
         </>
       ) : (
         <>
-          <div className="d-two decision-layout">
-          <div>
+          <section className="decision-trial-tools">
+            <h2>{t("Una situación nueva", "A new situation")}</h2>
+            <p className="small-note">
+              {t(
+                "El modelo sella su predicción antes de recibir tu respuesta. Los resultados se conservan aparte de la memoria conversacional.",
+                "The model seals its prediction before receiving your answer. Results remain separate from conversational memory.",
+              )}
+            </p>
+            {!data.models.length ? (
+              <p>
+                {t(
+                  "Confirma tres ejemplos y ajusta un modelo en Ejemplos y modelo para empezar.",
+                  "Confirm three examples and fit a model in Examples and model to begin.",
+                )}
+              </p>
+            ) : (
+              <label>
+                {t("Versión del modelo", "Model version")}
+                <select
+                  value={modelId}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const found = data.models.find(
+                      (current) => current.id === event.target.value,
+                    );
+                    if (found) useModel(found);
+                  }}
+                >
+                  <option value="">
+                    {t("Elige un modelo", "Choose a model")}
+                  </option>
+                  {data.models.map((current) => (
+                    <option value={current.id} key={current.id}>
+                      {current.domain} · {current.created_at} ·{" "}
+                      {current.id.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {model && !trialId && trialDraft && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void seal();
+                }}
+              >
+                <CaseEditor
+                  value={trialDraft}
+                  change={setTrialDraft}
+                  fixed
+                  disabled={busy}
+                />
+                <button
+                  className="primary"
+                  disabled={busy || !complete(trialDraft)}
+                >
+                  <LockKeyhole size={16} />
+                  {t(
+                    "Sellar predicción y responder",
+                    "Seal prediction and answer",
+                  )}
+                </button>
+              </form>
+            )}
+            {modelId && !model && (
+              <p role="status">
+                {t(
+                  "Este modelo fue retirado. Elige otro o ajusta uno con ejemplos vigentes.",
+                  "This model was withdrawn. Choose another or fit one from current examples.",
+                )}
+              </p>
+            )}
+          </section>
           {trialId && !trial && (
             <p role="status">
               {t(
-                "La prueba ya no está disponible: se retiró su modelo o se eliminaron sus datos.",
+                "La prueba ya no está disponible: se retiró su modelo o se borraron sus datos.",
                 "This trial is no longer available: its model was withdrawn or its data was deleted.",
               )}
             </p>
@@ -915,7 +1039,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                     : t("Predicción sellada", "Prediction sealed")}
                 </h2>
                 <button
-                  className="h-btn h-btn-0"
+                  className="text-button"
                   disabled={busy}
                   onClick={() => {
                     setTrialId(null);
@@ -933,11 +1057,11 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                     void reveal();
                   }}
                 >
-                  <p className="h-aviso d-plain">
+                  <p className="decision-notice">
                     <LockKeyhole size={16} />
                     {t(
-                      "La predicción está sellada. Elige lo que harías tú.",
-                      "The prediction is sealed. Choose what you would do.",
+                      "La predicción sigue oculta. Elige lo que harías antes de revelarla.",
+                      "The prediction is hidden. Choose what you would do before revealing it.",
                     )}
                   </p>
                   <Choice
@@ -953,7 +1077,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                       "Tu motivo para esta prueba",
                       "Your reason for this trial",
                     )}
-                    <textarea className="h-campo"
+                    <textarea
                       value={answerReason}
                       maxLength={4000}
                       disabled={busy}
@@ -961,7 +1085,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                     />
                   </label>
                   <button
-                    className="h-btn h-btn-1"
+                    className="primary"
                     disabled={busy || (!answer.length && !answerNone)}
                   >
                     {t("Guardar respuesta y revelar", "Save answer and reveal")}
@@ -1040,8 +1164,8 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                   </div>
                   <p className="small-note">
                     {t(
-                      "Estimaciones sin calibrar.",
-                      "Uncalibrated estimates.",
+                      "Estimaciones del modelo sin calibrar, condicionadas a tus valoraciones. No son una medida de fidelidad de la persona.",
+                      "Uncalibrated model estimates, conditional on your ratings. They do not measure fidelity to the person.",
                     )}
                   </p>
                   <dl className="decision-scores">
@@ -1061,12 +1185,12 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                           "Without a preference there is no Brier score to compare.",
                         )
                       : t(
-                          "Menor es mejor. Un solo caso no valida el modelo.",
-                          "Lower is better. One case does not validate the model.",
+                          "Menor puntuación es mejor en este caso. Un solo caso no valida el modelo ni demuestra calibración.",
+                          "A lower score is better for this case. One case does not validate the model or demonstrate calibration.",
                         )}
                   </p>
                   <button
-                    className="h-btn"
+                    className="secondary"
                     onClick={() => {
                       const url = URL.createObjectURL(
                         new Blob([JSON.stringify(trial, null, 2)], {
@@ -1075,7 +1199,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                       );
                       const link = document.createElement("a");
                       link.href = url;
-                      link.download = `Dorian-trial-${trial.id}.json`;
+                      link.download = `selfhoard-trial-${trial.id}.json`;
                       link.click();
                       setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }}
@@ -1100,13 +1224,16 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
             <h2>{t("Pruebas guardadas", "Saved trials")}</h2>
             {!data.trials.length && (
               <p className="small-note">
-                {t("Todavía no hay pruebas.", "There are no trials yet.")}
+                {t(
+                  "Tus situaciones nuevas aparecerán aquí, también si todavía no has respondido.",
+                  "Your new situations appear here, including those you have not answered yet.",
+                )}
               </p>
             )}
             {data.trials.map((current) => (
               <button
                 key={current.id}
-                className="d-row d-trial decision-trial-row"
+                className="decision-trial-row"
                 aria-pressed={trialId === current.id}
                 disabled={busy}
                 onClick={() => { clearTarget(); selectTrial(current); }}
@@ -1114,7 +1241,7 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
                 <span>
                   <strong>{current.case.situation}</strong>
                   <small>
-                    {current.case.domain}, {current.created_at}
+                    {current.case.domain} · {current.created_at}
                   </small>
                 </span>
                 <span>
@@ -1125,78 +1252,8 @@ export function Decisions({ api, busy, act, target, clearTarget, modes }: Props 
               </button>
             ))}
           </section>
-          </div>
-          <section className="decision-trial-tools">
-            <h2>{t("Una situación nueva", "A new situation")}</h2>
-            {!data.models.length ? (
-              <p>
-                {t(
-                  "Confirma tres ejemplos y ajusta un modelo en Ejemplos y modelo para empezar.",
-                  "Confirm three examples and fit a model in Examples and model to begin.",
-                )}
-              </p>
-            ) : (
-              <label>
-                {t("Versión del modelo", "Model version")}
-                <select className="h-sel"
-                  value={modelId}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const found = data.models.find(
-                      (current) => current.id === event.target.value,
-                    );
-                    if (found) useModel(found);
-                  }}
-                >
-                  <option value="">
-                    {t("Elige un modelo", "Choose a model")}
-                  </option>
-                  {data.models.map((current) => (
-                    <option value={current.id} key={current.id}>
-                      {current.domain}, {current.created_at}, {current.id.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {model && !trialId && trialDraft && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void seal();
-                }}
-              >
-                <CaseEditor
-                  value={trialDraft}
-                  change={setTrialDraft}
-                  fixed
-                  disabled={busy}
-                />
-                <button
-                  className="h-btn h-btn-1"
-                  disabled={busy || !complete(trialDraft)}
-                >
-                  <LockKeyhole size={16} />
-                  {t(
-                    "Sellar predicción y responder",
-                    "Seal prediction and answer",
-                  )}
-                </button>
-              </form>
-            )}
-            {modelId && !model && (
-              <p role="status">
-                {t(
-                  "Este modelo fue retirado. Elige otro o ajusta uno con ejemplos vigentes.",
-                  "This model was withdrawn. Choose another or fit one from current examples.",
-                )}
-              </p>
-            )}
-          </section>
-          </div>
         </>
       )}
     </div>
-    </Frame>
   );
 }

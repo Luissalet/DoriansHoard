@@ -5,14 +5,9 @@ import { API, Locale, useText } from "./shared";
 type OpenResult = { ok: boolean; opened?: boolean; exact?: boolean; url?: string };
 
 export async function openFamilyItem(api: API, uri: string, locator: string | null = null) {
-  const gestures = (window as unknown as { hoardGestures?: { openMode?: () => string; arrive?: (answer: OpenResult) => unknown } }).hoardGestures;
-  const result = await api<OpenResult>("/family/open", { uri, locator, start: true, mode: gestures?.openMode?.() });
+  const result = await api<OpenResult>("/family/open", { uri, locator, start: true });
   if (!result.ok || (!result.opened && !result.url)) throw Error("not_opened");
-  // A phone, or a computer that is not the Hub's, has no window to bring: the page goes there itself (hoardGestures.arrive).
-  if (!result.opened && result.url) {
-    if (gestures?.arrive) gestures.arrive(result);
-    else window.location.assign(result.url);
-  }
+  if (!result.opened && result.url) window.location.assign(result.url);
   return result;
 }
 
@@ -30,8 +25,7 @@ export function useFamilyArrival(target: LinkedItem | null, elementId: string | 
     element.setAttribute("data-hoard-arrived", "");
     element.focus({ preventScroll: true });
     element.scrollIntoView({
-      // Something longer than the window is read from its start.
-      block: element.offsetHeight > window.innerHeight * 0.7 ? "start" : "center",
+      block: "center",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
     setAnnouncement(target.local
@@ -53,7 +47,7 @@ export function MissingFamilyItem({ back }: { back: () => void }) {
   return (
     <section className="family-missing" tabIndex={-1} ref={ref}>
       <h2>{t("Este elemento ya no está", "This item is no longer available")}</h2>
-      <button className="h-btn" onClick={back}>{t("Volver a la lista", "Back to the list")}</button>
+      <button className="secondary" onClick={back}>{t("Volver a la lista", "Back to the list")}</button>
     </section>
   );
 }
@@ -66,7 +60,7 @@ export function CopyFamilyAddress({ kind, id, locator, label }: {
   const uri = familyUri(kind, id, locator);
   return (
     <div className="family-copy">
-      <button type="button" className="h-btn h-btn-0" onClick={async () => {
+      <button type="button" className="text-button" onClick={async () => {
         try {
           await navigator.clipboard.writeText(uri);
           setStatus("copied");

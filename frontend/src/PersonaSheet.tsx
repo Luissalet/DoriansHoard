@@ -1,7 +1,7 @@
-import { Frame } from "./Shell";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { type API, type Source, useText } from "./shared";
 import { type Span, sourceSpan } from "./persona-span";
+import "./persona-sheet.css";
 
 type Audience = "owner" | "third_party";
 const origins = {
@@ -162,22 +162,28 @@ function SourceEditor({
   return (
     <form className="persona-editor" onSubmit={submit} aria-label={t("Autorizar tramos", "Authorise excerpts")}>
       <label htmlFor="persona-source-text">{t("Texto de la fuente", "Source text")}</label>
-      <textarea className="h-campo"
+      <p id="persona-selection-help" className="muted">
+        {t(
+          "Marca el texto con el ratón, con los controles táctiles o con Mayús y las flechas. Añade cada tramo por separado.",
+          "Select text with the mouse, touch handles, or Shift and the arrow keys. Add each excerpt separately.",
+        )}
+      </p>
+      <textarea
         id="persona-source-text"
         readOnly
         rows={6}
         value={source.text}
-        title={t("Marca el texto con el ratón, con el dedo o con Mayús y las flechas", "Select text with the mouse, by touch or with Shift and the arrow keys")}
+        aria-describedby="persona-selection-help"
         onSelect={(event) => {
           const { selectionStart, selectionEnd } = event.currentTarget;
           setSelection(sourceSpan(source.text, selectionStart, selectionEnd));
         }}
       />
-      <button className="h-btn" type="button" disabled={!canAdd || busy} onClick={mark}>
+      <button className="secondary" type="button" disabled={!canAdd || busy} onClick={mark}>
         {t("Añadir tramo marcado", "Add selected excerpt")}
       </button>
       <p className="muted" aria-live="polite">
-        {t("Tramos marcados", "Selected excerpts")}: {spans.length} / 50
+        {t("Tramos marcados", "Selected excerpts")} · {spans.length} / 50
       </p>
       {spans.length > 0 && (
         <ol className="persona-excerpts">
@@ -186,7 +192,7 @@ function SourceEditor({
               <q>{excerpt(span)}</q>
               <button
                 type="button"
-                className="h-btn h-btn-0"
+                className="text-button"
                 disabled={busy}
                 aria-label={t("Quitar tramo ", "Remove excerpt ") + (index + 1)}
                 onClick={() => {
@@ -202,7 +208,7 @@ function SourceEditor({
       )}
       <label>
         {t("Origen de mis palabras", "Origin of my words")}
-        <select className="h-sel"
+        <select
           value={origin}
           disabled={busy}
           onChange={(event) => {
@@ -224,7 +230,7 @@ function SourceEditor({
         </p>
       )}
       <label className="persona-attestation">
-        <input className="h-cas"
+        <input
           type="checkbox"
           checked={confirmed}
           disabled={busy || spans.length === 0}
@@ -237,7 +243,7 @@ function SourceEditor({
           {t("La nueva selección sustituye los tramos del permiso vigente.", "The new selection replaces the excerpts in the existing permission.")}
         </p>
       )}
-      <button className="h-btn h-btn-1" disabled={!spans.length || !confirmed || !canSave || busy}>
+      <button className="primary" disabled={!spans.length || !confirmed || !canSave || busy}>
         {current ? t("Sustituir permiso", "Replace permission") : t("Guardar permiso", "Save permission")}
       </button>
     </form>
@@ -252,13 +258,13 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
         <li key={trait.id} className="persona-trait">
           <div>
             <h3>{trait.kind === "verbal_style"
-              ? t("Estilo verbal", "Verbal style") + ", " + label(t, styleFeatures[trait.feature])
+              ? t("Estilo verbal", "Verbal style") + " · " + label(t, styleFeatures[trait.feature])
               : label(t, kinds[trait.kind])}</h3>
             {trait.kind === "verbal_style" ? (
               <>
                 <p className="persona-meta">
-                  {t("Contexto", "Context")}: {label(t, contexts[trait.context])}
-                  {" / "}{t("Frecuencia", "Frequency")}: {label(t, frequencies[trait.frequency])}
+                  {t("Contexto", "Context")} · {label(t, contexts[trait.context])}
+                  {" / "}{t("Frecuencia", "Frequency")} · {label(t, frequencies[trait.frequency])}
                 </p>
                 {trait.examples.map((example, index) => (
                   <blockquote key={example.source_id + "-" + index}>
@@ -269,7 +275,7 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
               </>
             ) : <p className="persona-exact">{trait.text}</p>}
             <p className="persona-meta">
-              {t("Confianza", "Confidence")}: {trait.confidence === "high" ? t("Alta", "High") : t("Moderada", "Moderate")}
+              {t("Confianza", "Confidence")} · {trait.confidence === "high" ? t("Alta", "High") : t("Moderada", "Moderate")}
             </p>
           </div>
           <div className="persona-evidence">
@@ -338,23 +344,23 @@ function AudienceView({
   return (
     <>
       <div className="persona-messages" aria-live="polite">
-        {(phase === "saved" || phase === "revoked") && <p className="h-aviso d-plain">{phase === "saved"
+        {(phase === "saved" || phase === "revoked") && <p className="alert success">{phase === "saved"
           ? t("Permiso guardado para esta audiencia.", "Permission saved for this audience.")
           : t("Permiso revocado para esta audiencia.", "Permission revoked for this audience.")}</p>}
       </div>
       {(phase === "save_error" || phase === "revoke_error") && (
-        <p className="h-aviso d-error" role="alert">{phase === "save_error"
+        <p className="alert error" role="alert">{phase === "save_error"
           ? t("No se pudo confirmar el permiso. Comprueba el estado y vuelve a guardar.", "Could not confirm the permission. Check its status and save again.")
           : t("No se pudo confirmar la revocación. Comprueba el estado y vuelve a intentarlo.", "Could not confirm revocation. Check its status and try again.")}</p>
       )}
       {loadError && (
-        <div className="h-aviso d-error" role="alert">
+        <div className="alert error" role="alert">
           <p>{t("No se pudo cargar esta audiencia.", "Could not load this audience.")}</p>
-          <button className="h-btn" onClick={() => setRetry((value) => value + 1)}>{t("Reintentar", "Retry")}</button>
+          <button className="secondary" onClick={() => setRetry((value) => value + 1)}>{t("Reintentar", "Retry")}</button>
         </div>
       )}
-      <div className="d-two persona-layout">
-        <section className="persona-sources" aria-labelledby="persona-sources-heading">
+      <div className="persona-layout">
+        <section className="surface persona-sources" aria-labelledby="persona-sources-heading">
           <h2 id="persona-sources-heading">{t("Fuentes propias", "Own sources")}</h2>
           {!sources.length ? (
             <p className="muted">{t(
@@ -367,12 +373,11 @@ function AudienceView({
                 <li key={item.id}>
                   <button
                     type="button"
-                    className="h-fila"
                     aria-pressed={sourceId === item.id}
                     disabled={busy || !snapshot}
                     onClick={() => setSourceId(item.id)}
                   >
-                    <span className="h-crece">{item.title}</span>
+                    <span>{item.title}</span>
                     {owns.has(item.id) && <small>{t("Con permiso", "Authorised")}</small>}
                   </button>
                 </li>
@@ -404,7 +409,7 @@ function AudienceView({
                       <small>{label(t, origins[grant.origin])}</small>
                     </span>
                     <button
-                      className="h-btn h-btn-0 h-btn-x"
+                      className="danger text-button"
                       disabled={busy}
                       aria-label={t("Revocar permiso de ", "Revoke permission for ") + (titles.get(grant.source_id) ?? grant.source_id)}
                       onClick={() => void changePermission(grant.source_id)}
@@ -418,7 +423,7 @@ function AudienceView({
           </div>
         </section>
         <div className="persona-results">
-          <section className="persona-result" aria-labelledby="persona-result-heading" aria-busy={busy || (!snapshot && !loadError)}>
+          <section className="surface persona-result" aria-labelledby="persona-result-heading" aria-busy={busy || (!snapshot && !loadError)}>
             <div className="persona-result-heading">
               <h2 id="persona-result-heading">{audience === "owner" ? t("Ficha para mí", "Sheet for me") : t("Ficha para terceros", "Sheet for others")}</h2>
               {!busy && snapshot && <p className="persona-meta">{t("Versión", "Version")} {snapshot.sheet.version}</p>}
@@ -435,8 +440,8 @@ function AudienceView({
                 )}
                 {snapshot.sheet.status === "disabled" ? (
                   <>
-                    <p>{t("La ficha se activa con el consentimiento del retrato, en Retrato.", "The sheet is enabled by portrait consent, in Portrait.")}</p>
-                    <button className="h-btn" onClick={openPortrait}>{t("Abrir el retrato", "Open the portrait")}</button>
+                    <p>{t("La ficha se activa con el consentimiento del retrato, en El reflejo.", "The sheet is enabled by portrait consent in The reflection.")}</p>
+                    <button className="secondary" onClick={openPortrait}>{t("Abrir El reflejo", "Open The reflection")}</button>
                   </>
                 ) : snapshot.sheet.traits.length ? (
                   <SheetTraits traits={snapshot.sheet.traits} titles={titles} />
@@ -449,7 +454,7 @@ function AudienceView({
               </>
             )}
           </section>
-          <section className="persona-history" aria-labelledby="persona-history-heading">
+          <section className="surface persona-history" aria-labelledby="persona-history-heading">
             <h2 id="persona-history-heading">{t("Historial de permisos", "Permission history")}</h2>
             {snapshot && (snapshot.permissions.events.length ? (
               <ol>
@@ -457,7 +462,7 @@ function AudienceView({
                   <li key={event.source_id + "-" + event.created_at + "-" + index}>
                     <strong>{label(t, actions[event.action])}</strong>
                     <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString(t("es-ES", "en-GB"))}</time>
-                    <small title={event.source_id}>{titles.get(event.source_id) ?? t("Fuente", "Source") + " " + event.source_id}</small>
+                    <small>{t("Fuente", "Source")} {event.source_id}</small>
                   </li>
                 ))}
               </ol>
@@ -480,15 +485,23 @@ export function PersonaSheet({
   const t = useText();
   const [audience, setAudience] = useState<Audience>("owner");
   return (
-    <Frame title={t("Ficha de persona", "Persona sheet")} tools={
-      <label className="d-tool-label">
-        {t("Audiencia", "Audience")}
-        <select className="h-sel d-pick" value={audience} onChange={(event) => setAudience(event.target.value as Audience)}>
-          <option value="owner">{t("Solo para mí", "Only for me")}</option>
-          <option value="third_party">{t("Terceros", "Others")}</option>
-        </select>
-      </label>
-    }>
+    <>
+      <div className="page-heading compact persona-heading">
+        <div>
+          <h1>{t("Ficha de persona", "Persona sheet")}</h1>
+          <p>{t(
+            "Autoriza tus palabras y revisa qué rasgos y evidencias verá cada audiencia.",
+            "Authorise your own words and review which traits and evidence each audience will see.",
+          )}</p>
+        </div>
+        <label>
+          {t("Audiencia", "Audience")}
+          <select value={audience} onChange={(event) => setAudience(event.target.value as Audience)}>
+            <option value="owner">{t("Solo para mí", "Only for me")}</option>
+            <option value="third_party">{t("Terceros", "Others")}</option>
+          </select>
+        </label>
+      </div>
       <AudienceView
         key={audience}
         api={api}
@@ -497,6 +510,6 @@ export function PersonaSheet({
         openPortrait={openPortrait}
         writes={writes}
       />
-    </Frame>
+    </>
   );
 }

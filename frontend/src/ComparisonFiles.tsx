@@ -60,12 +60,12 @@ export function ComparisonFiles({ api, project, value, choose }: {
 
   return (
     <div className="comparison-file-picker">
-      {picked?.uri === value && <p role="status">{t("Archivo de Atlas", "Atlas file")}: {picked.title}</p>}
+      {picked?.uri === value && <p role="status">{t("Archivo de Atlas", "Atlas file")} · {picked.title}</p>}
       <details ref={picker}>
         <summary>{t("Buscar archivo en Atlas", "Find a file in Atlas")}</summary>
         <div className="family-source-search">
           <label>{t("Nombre del archivo", "File name")}
-            <input className="h-campo" type="search" value={query} disabled={!!busy} onChange={(event) => setQuery(event.target.value)}
+            <input type="search" value={query} disabled={!!busy} onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.nativeEvent.isComposing && !busy) {
                   event.preventDefault();
@@ -73,7 +73,7 @@ export function ComparisonFiles({ api, project, value, choose }: {
                 }
               }} />
           </label>
-          <button type="button" className="h-btn" disabled={!!busy} onClick={() => void search()}>
+          <button type="button" className="secondary small" disabled={!!busy} onClick={() => void search()}>
             {t("Buscar", "Search")}
           </button>
         </div>
@@ -87,11 +87,11 @@ export function ComparisonFiles({ api, project, value, choose }: {
         {!!page?.files.length && (
           <ul className="family-source-results">
             {page.files.map((file) => <li key={file.uri}>
-              <button type="button" className="h-btn h-btn-0" disabled={!!busy} onClick={() => void select(file)}>{file.title}</button>
+              <button type="button" className="text-button" disabled={!!busy} onClick={() => void select(file)}>{file.title}</button>
             </li>)}
           </ul>
         )}
-        {page?.next_offset != null && searched === query && <button type="button" className="h-btn h-btn-0"
+        {page?.next_offset != null && searched === query && <button type="button" className="text-button"
           disabled={!!busy} onClick={() => void search(true)}>{t("Ver más archivos", "Show more files")}</button>}
       </details>
     </div>

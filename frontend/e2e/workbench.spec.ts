@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { openSection } from "./sections";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
 test("files an MCP report as a source and opens it directly", async ({ page }) => {
   await page.goto("/");
-  await openSection(page, "Conexiones IA");
+  await page.getByRole("button", { name: "Conexiones IA", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Bandeja de novedades" })).toBeVisible();
   const headers = { "X-Hoard-Request": "1", "X-Hoard-Space": "personal" };
   await page.request.post("/api/agents/switch", { headers, data: { enabled: true } });
@@ -52,7 +51,7 @@ test("files an MCP report as a source and opens it directly", async ({ page }) =
     author: "Synthetic filing agent",
     kind: "assistant",
   });
-  await openSection(page, "Conexiones IA");
+  await page.getByRole("button", { name: "Conexiones IA", exact: true }).click();
   await report.getByRole("button", { name: "Guardar en el archivo" }).click();
   await expect(saved).toHaveAttribute("href", "#/source/" + id);
 });
@@ -67,7 +66,7 @@ test("finds reports by provenance on a phone", async ({ page }) => {
     }],
   } }));
   await page.goto("/");
-  await openSection(page, "Conexiones IA");
+  await page.getByRole("button", { name: "Conexiones IA", exact: true }).click();
   await page.getByRole("button", { name: "Todas", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Buscar en la bandeja" });
   await search.fill("agata");

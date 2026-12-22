@@ -196,7 +196,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
       {loadError && (
         <p role="alert">
           {t("No se pudo cargar el material.", "Could not load comparison material.")}{" "}
-          <button type="button" className="h-btn h-btn-0" onClick={load}>{t("Reintentar", "Retry")}</button>
+          <button type="button" className="text-button" onClick={load}>{t("Reintentar", "Retry")}</button>
         </p>
       )}
       {material && (
@@ -212,7 +212,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                   <li key={id ?? operation + receipt.request_id} id={id ? "comparison-receipt-" + id : undefined}
                     tabIndex={-1} data-request-id={receipt.request_id}>
                     {backToComparisons && target?.id === id && (
-                      <button type="button" className="h-btn h-btn-0" onClick={backToComparisons}>
+                      <button type="button" className="text-button" onClick={backToComparisons}>
                         {t("Volver a Comparaciones", "Back to Comparisons")}
                       </button>
                     )}
@@ -228,7 +228,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     )}
                     {operation === "compare_style_pair" && receipt.status === "done" && receipt.result?.uri.startsWith("hoard://atlas/file/") && (
                       attached ? <p>{t("Juicio adjunto a esta ficha.", "Judgment attached to this card.")}</p> : !historyOnly && (
-                        <button type="button" className="h-btn" disabled={sending} onClick={() =>
+                        <button type="button" className="secondary small" disabled={sending} onClick={() =>
                           deliver(path + "/comparisons/" + encodeURIComponent(receipt.request_id) + "/attach", {}, true)
                         }>{t("Adjuntar juicio a la ficha", "Attach judgment to card")}</button>
                       )
@@ -236,7 +236,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                     {related_receipts?.length ? (
                       <div className="family-source-actions">
                         {related_receipts.map((related, index) => (
-                          <a key={related.id} className="h-btn h-btn-0" href={comparisonHref(related.id)}>
+                          <a key={related.id} className="text-button" href={comparisonHref(related.id)}>
                             {operation === "compare_style_pair" ? t("Abrir juicio adjunto", "Open attached judgment")
                               : t("Abrir envío original", "Open original delivery")}
                             {related_receipts.length > 1 && " " + (index + 1)}
@@ -252,18 +252,18 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
                           : undefined} />
                     )}
                     {!historyOnly && variants && operation === "review_style_pair" && (
-                      <button type="button" className="h-btn h-btn-0" disabled={sending}
+                      <button type="button" className="text-button" disabled={sending}
                         onClick={() => restoreStylePair(variants, receipt.details?.prompt ?? "")}>
                         {t("Recuperar este par", "Reuse these replies")}
                       </button>
                     )}
                     {!historyOnly && variants && configuration && (
                       <div className="family-source-actions">
-                        <button type="button" className="h-btn h-btn-0" disabled={sending} onClick={() => restore(variants, configuration)}>
+                        <button type="button" className="text-button" disabled={sending} onClick={() => restore(variants, configuration)}>
                           {t("Reutilizar configuración", "Reuse settings")}
                         </button>
                         {evaluation?.cases.some(hasEvaluationIssue) && configuration.cases && (
-                          <button type="button" className="h-btn h-btn-0" disabled={sending}
+                          <button type="button" className="text-button" disabled={sending}
                             onClick={() => restore(variants, configuration, new Set(
                               evaluation.cases.filter(hasEvaluationIssue).map(({ key }) => key),
                             ))}>
@@ -292,7 +292,7 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
             {material.replies.length > 0 && (
               <>
                 <label className="inbox-search">{t("Buscar respuestas", "Find replies")}
-                  <input className="h-campo" type="search" value={replyQuery} onChange={(event) => setReplyQuery(event.target.value)}
+                  <input type="search" value={replyQuery} onChange={(event) => setReplyQuery(event.target.value)}
                     placeholder={t("Pregunta o texto", "Question or text")} />
                 </label>
                 {matchingIds.size === 0 && <p role="status">{t("No hay respuestas con esa búsqueda.", "No replies match this search.")}</p>}
@@ -319,9 +319,9 @@ export function CardComparisons({ api, cardId, initialReplyId, target, historyOn
               }}>
                 <label>
                   {t("Pregunta de comparación", "Comparison prompt")}
-                  <input className="h-campo" ref={promptRef} value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
+                  <input ref={promptRef} value={prompt} placeholder={left.question} onChange={(event) => setPrompt(event.target.value)} />
                 </label>
-                <button type="submit" className="h-btn" disabled={sending || !projectReady}>
+                <button type="submit" className="secondary small" disabled={sending || !projectReady}>
                   {t("Comparar estilo en Hyde", "Compare style in Hyde")}
                 </button>
               </form>
@@ -364,14 +364,14 @@ function ProjectPicker({ api, path, value, change }: {
     <div>
       <div className="family-source-search">
         {!choices && (
-          <button type="button" className="h-btn" disabled={loading} onClick={load}>
+          <button type="button" className="secondary small" disabled={loading} onClick={load}>
             {loading ? t("Buscando proyectos…", "Loading projects…") : t("Buscar proyectos en Atlas", "Find projects in Atlas")}
           </button>
         )}
         {choices && choices.projects.length > 0 && (
           <label>
             {t("Proyecto de Atlas", "Atlas project")}
-            <select className="h-sel" aria-label={t("Proyecto de Atlas", "Atlas project")} value={selected?.ref.uri ?? ""} onChange={(event) => {
+            <select aria-label={t("Proyecto de Atlas", "Atlas project")} value={selected?.ref.uri ?? ""} onChange={(event) => {
               const found = choices.projects.find(({ ref }) => ref.uri === event.target.value);
               change(found?.ref ?? emptyRef);
             }}>
@@ -384,7 +384,7 @@ function ProjectPicker({ api, path, value, change }: {
           <>
             <p role="status">{choices.unavailable ? t("Atlas no está disponible.", "Atlas is unavailable.")
               : t("Atlas no ha devuelto proyectos.", "Atlas returned no projects.")}</p>
-            <button type="button" className="h-btn h-btn-0" disabled={loading} onClick={load}>{t("Reintentar", "Retry")}</button>
+            <button type="button" className="text-button" disabled={loading} onClick={load}>{t("Reintentar", "Retry")}</button>
           </>
         )}
       </div>
@@ -453,7 +453,7 @@ function ComparisonInputs({ api, requestId, variants, ownerReview, attachmentPat
       {attachmentPath && loading && !pair && <p role="status">{t("Cargando las respuestas…", "Loading replies…")}</p>}
       {error && <div className="family-source-actions">
         <span role="alert">{error}</span>
-        <button type="button" className="h-btn" onClick={() => void load()} disabled={loading}>
+        <button type="button" className="secondary small" onClick={() => void load()} disabled={loading}>
           {t("Reintentar", "Retry")}
         </button>
       </div>}
@@ -476,7 +476,7 @@ function ComparisonInputs({ api, requestId, variants, ownerReview, attachmentPat
                 <>
                   <p>{input.question ?? input.title}</p>
                   <blockquote>{input.text}</blockquote>
-                  <a className="h-btn h-btn-0" href={"#" + input.ref.uri.slice("hoard://dorian".length)}>
+                  <a className="text-button" href={"#" + input.ref.uri.slice("hoard://dorian".length)}>
                     {t("Abrir en Dorian", "Open in Dorian")}
                   </a>
                 </>
@@ -502,7 +502,7 @@ function OwnerStyleReview({ sending, save }: { sending: boolean; save: (judgment
         if (chosen) void save({ chosen, reason });
       }}>
         <label>{t("Elección", "Choice")}
-          <select className="h-sel" required value={chosen} onChange={(event) => setChosen(event.target.value as Judgment["chosen"] | "")}>
+          <select required value={chosen} onChange={(event) => setChosen(event.target.value as Judgment["chosen"] | "")}>
             <option value="">{t("Elige una opción", "Choose an option")}</option>
             <option value="left">{t("Respuesta A", "Reply A")}</option>
             <option value="right">{t("Respuesta B", "Reply B")}</option>
@@ -510,9 +510,9 @@ function OwnerStyleReview({ sending, save }: { sending: boolean; save: (judgment
           </select>
         </label>
         <label>{t("Motivo", "Reason")}
-          <textarea className="h-campo" value={reason} onChange={(event) => setReason(event.target.value)} />
+          <textarea value={reason} onChange={(event) => setReason(event.target.value)} />
         </label>
-        <button type="submit" className="h-btn" disabled={sending}>
+        <button type="submit" className="secondary small" disabled={sending}>
           {t("Guardar juicio", "Save judgment")}
         </button>
       </form>
@@ -533,14 +533,14 @@ function RefFields({ label, value, change, locator = false, catalogue }: {
           choose={(ref) => change(ref.uri === value.uri ? { ...ref, locator: value.locator } : ref)} />
       )}
       <label>{t("Dirección", "Address")}
-        <input className="h-campo" name="uri" required value={value.uri} onChange={(event) => change({ ...value, uri: event.target.value })} />
+        <input name="uri" required value={value.uri} onChange={(event) => change({ ...value, uri: event.target.value })} />
       </label>
       <label>{t("Revisión", "Revision")}
-        <input className="h-campo" required value={value.revision} onChange={(event) => change({ ...value, revision: event.target.value })} />
+        <input required value={value.revision} onChange={(event) => change({ ...value, revision: event.target.value })} />
       </label>
       {locator && (
         <label>{t("Localizador (opcional)", "Locator (optional)")}
-          <input className="h-campo" value={value.locator ?? ""} onChange={(event) => change({
+          <input value={value.locator ?? ""} onChange={(event) => change({
             ...value, locator: event.target.value || undefined,
           })} />
         </label>
@@ -628,39 +628,39 @@ function ProcedureForm({ api, project, source, sending, send, draft }: {
               change={(input) => updateCase(index, { input })} locator catalogue={catalogue} />
             <RefFields label={t("Resultado esperado", "Expected output")} value={item.expected}
               change={(expected) => updateCase(index, { expected })} locator catalogue={catalogue} />
-            {cases.length > 1 && <button type="button" className="h-btn h-btn-0" onClick={() =>
+            {cases.length > 1 && <button type="button" className="text-button" onClick={() =>
               setCases((items) => items.filter((entry) => entry.key !== item.key))
             }>{t("Quitar caso", "Remove case")}</button>}
           </fieldset>
         ))}
-        <button type="button" className="h-btn h-btn-0" onClick={() =>
+        <button type="button" className="text-button" onClick={() =>
           setCases((items) => [...items, { key: nextKey("case-", items), input: emptyRef, expected: emptyRef }])
         }>{t("Añadir caso", "Add case")}</button>
         {checks.map((check, index) => (
           <fieldset className="form-two" key={check.key}>
             <legend>{t("Criterio de éxito", "Success criterion")}{checks.length > 1 ? " " + (index + 1) : ""}</legend>
             <label>{t("Campo JSON", "JSON field")}
-              <input className="h-campo" required value={check.field} placeholder="/status" onChange={(event) => updateCheck(index, { field: event.target.value })} />
+              <input required value={check.field} placeholder="/status" onChange={(event) => updateCheck(index, { field: event.target.value })} />
             </label>
             <label>{t("Operación", "Operator")}
-              <select className="h-sel" value={check.op} onChange={(event) => updateCheck(index, { op: event.target.value })}>
+              <select value={check.op} onChange={(event) => updateCheck(index, { op: event.target.value })}>
                 <option value="eq">{t("Igual a", "Equals")}</option>
                 <option value="contains">{t("Contiene", "Contains")}</option>
                 <option value="gte">{t("Mayor o igual que", "Greater than or equal to")}</option>
               </select>
             </label>
             <label>{t("Valor esperado", "Expected value")}
-              <input className="h-campo" value={check.value} onChange={(event) => updateCheck(index, { value: event.target.value })} />
+              <input value={check.value} onChange={(event) => updateCheck(index, { value: event.target.value })} />
             </label>
-            {checks.length > 1 && <button type="button" className="h-btn h-btn-0" onClick={() =>
+            {checks.length > 1 && <button type="button" className="text-button" onClick={() =>
               setChecks((items) => items.filter((entry) => entry.key !== check.key))
             }>{t("Quitar criterio", "Remove criterion")}</button>}
           </fieldset>
         ))}
-        <button type="button" className="h-btn h-btn-0" onClick={() =>
+        <button type="button" className="text-button" onClick={() =>
           setChecks((items) => [...items, { key: nextKey("check-", items), field: "", op: "eq", value: "" }])
         }>{t("Añadir criterio", "Add criterion")}</button>
-        <button type="submit" className="h-btn" disabled={sending}>
+        <button type="submit" className="secondary small" disabled={sending}>
           {t("Enviar evaluación", "Send evaluation")}
         </button>
       </form>
@@ -687,7 +687,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
           ? t("El destino está preparando la comparación.", "The destination is preparing the comparison.")
           : t("El destino no completó la comparación.", "The destination did not complete the comparison.")}</p>
         {(pending || receipt.retryable) && (
-          <button type="button" className="h-btn" disabled={sending} onClick={retry}>
+          <button type="button" className="secondary small" disabled={sending} onClick={retry}>
             {pending ? t("Consultar resultado", "Check result") : t("Reintentar envío", "Retry delivery")}
           </button>
         )}
@@ -718,7 +718,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       ) : (
         <>
           <OpenComparisonRef api={api} destination={destination} label={openLabel} />
-          <p className="muted">{t("Revisión", "Revision")}: {destination.revision}
+          <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
             {destination.locator && ` · ${destination.locator}`}
           </p>
         </>
@@ -772,7 +772,7 @@ export function ComparisonArchive({ api, path, savedUri, fileLabel, openLabel }:
   return (
     <div className="family-source-actions">
       {destination ? <OpenComparisonRef api={api} destination={{ uri: destination }} label={openLabel ?? t("Abrir informe en Kafka", "Open report in Kafka")} /> : (
-        <button type="button" className="h-btn" disabled={busy} onClick={() => void archive()}>
+        <button type="button" className="secondary small" disabled={busy} onClick={() => void archive()}>
           {busy ? t("Archivando informe…", "Filing report…") : fileLabel}
         </button>
       )}
@@ -810,25 +810,25 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
       {evaluation && (
         <p>
           <strong>{t("A cumple", "A passes")} {evaluation.left_passes} {t("de", "of")} {cases.length}</strong>
-          {", "}
+          {" · "}
           <strong>{t("B cumple", "B passes")} {evaluation.right_passes} {t("de", "of")} {cases.length}</strong>
           {evaluation.unreported > 0 && (
-            <span>, {t("Casos sin resultado", "Cases missing an outcome")} {evaluation.unreported}</span>
+            <span> · {t("Casos sin resultado", "Cases missing an outcome")} {evaluation.unreported}</span>
           )}
         </p>
       )}
       {cases.length > 0 && <div className="family-source-actions">
         <label className="inbox-search">{t("Buscar casos", "Find cases")}
-          <input className="h-campo" type="search" value={caseQuery} onChange={(event) => setCaseQuery(event.target.value)} />
+          <input type="search" value={caseQuery} onChange={(event) => setCaseQuery(event.target.value)} />
         </label>
-        <button type="button" className="h-btn h-btn-0" aria-pressed={issuesOnly} onClick={() => setIssuesOnly((only) => !only)}>
+        <button type="button" className="text-button" aria-pressed={issuesOnly} onClick={() => setIssuesOnly((only) => !only)}>
           {t("Solo incidencias", "Issues only")}
         </button>
       </div>}
       {prepareCases && selectedCases.size > 0 && (
         <div className="family-source-actions">
           <span role="status">{t("Casos seleccionados", "Selected cases")} {selectedCases.size}</span>
-          <button type="button" className="h-btn" disabled={sending} onClick={() => prepareCases(selectedCases)}>
+          <button type="button" className="secondary small" disabled={sending} onClick={() => prepareCases(selectedCases)}>
             {t("Preparar casos seleccionados", "Prepare selected cases")}
           </button>
         </div>
@@ -843,7 +843,7 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
             {!matchingCases.has(item) && <p className="muted">{t("Caso abierto por enlace.", "Case opened from a link.")}</p>}
             <div className="family-source-actions">
               {prepareCases && <label className="evaluation-case-check">
-                <input className="h-cas" type="checkbox" checked={selectedCases.has(item.key)} disabled={sending}
+                <input type="checkbox" checked={selectedCases.has(item.key)} disabled={sending}
                   aria-label={t("Seleccionar caso", "Select case") + " " + item.key}
                   onChange={(event) => selectCase(item.key, event.target.checked)} />
                 {t("Seleccionar", "Select")}
@@ -871,7 +871,7 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
 function JudgmentSummary({ chosen, reason }: Judgment) {
   const t = useText();
   const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };
-  return <p className="comparison-judgment"><strong>{choices[chosen]}</strong>{reason && <>, {reason}</>}</p>;
+  return <p className="comparison-judgment"><strong>{choices[chosen]}</strong>{reason && <> · {reason}</>}</p>;
 }
 
 function StyleContrast({ api, path }: { api: API; path: string }) {
@@ -906,7 +906,7 @@ function StyleContrast({ api, path }: { api: API; path: string }) {
       {contrast && contrast.matches.length > 1 && (
         <label>
           {t("Juicio externo", "External judgment")}
-          <select className="h-sel" value={selected} disabled={loading} onChange={(event) => void load(event.target.value)}>
+          <select value={selected} disabled={loading} onChange={(event) => void load(event.target.value)}>
             {contrast.matches.map((item, index) => (
               <option key={item.request_id} value={item.request_id}>
                 {index + 1}. {item.prompt || t("Juicio externo", "External judgment")}
@@ -930,7 +930,7 @@ function StyleContrast({ api, path }: { api: API; path: string }) {
               <strong>{t("Juicio externo", "External judgment")}</strong>
               {external.prompt && <p>{external.prompt}</p>}
               {external.chosen && <JudgmentSummary chosen={external.chosen} reason={external.reason ?? ""} />}
-              <a className="h-btn h-btn-0" href={comparisonHref(external.id)}>
+              <a className="text-button" href={comparisonHref(external.id)}>
                 {t("Abrir recibo externo", "Open external receipt")}
               </a>
             </div>
@@ -946,7 +946,7 @@ function StyleContrast({ api, path }: { api: API; path: string }) {
       {!loading && (error || external?.error) && (
         <div className="family-source-actions">
           <span role="alert">{t("No se pudo leer el juicio externo.", "Could not read the external judgment.")}</span>
-          <button type="button" className="h-btn" onClick={() => void load(selected)}>
+          <button type="button" className="secondary small" onClick={() => void load(selected)}>
             {t("Reintentar", "Retry")}
           </button>
         </div>
@@ -978,7 +978,7 @@ function StyleJudgment({ api, path }: { api: API; path: string }) {
   return (
     <div aria-live="polite">
       {judgment ? <JudgmentSummary {...judgment} /> : (
-        <button type="button" className="h-btn" disabled={loading} onClick={() => void load()}>
+        <button type="button" className="secondary small" disabled={loading} onClick={() => void load()}>
           {loading ? t("Leyendo el juicio…", "Reading judgment…") : t("Ver juicio aquí", "Read judgment here")}
         </button>
       )}
@@ -993,7 +993,7 @@ export function OpenComparisonRef({ api, destination, label }: { api: API; desti
   const [error, setError] = useState(false);
   return (
     <>
-      <button type="button" className="h-btn" disabled={opening} onClick={async () => {
+      <button type="button" className="secondary small" disabled={opening} onClick={async () => {
         setOpening(true);
         setError(false);
         try {
@@ -1018,11 +1018,11 @@ function ReplyPicker({ label, replies, selected, excluded, choose, pickerRef }: 
     <div>
       <label>
         {label}
-        <select className="h-sel" ref={pickerRef} value={selected?.id ?? ""} onChange={(event) => choose(event.target.value)}>
+        <select ref={pickerRef} value={selected?.id ?? ""} onChange={(event) => choose(event.target.value)}>
           <option value="">{t("Elige una respuesta", "Choose a reply")}</option>
           {replies.map((reply) => (
             <option key={reply.id} value={reply.id} disabled={reply.id === excluded}>
-              {reply.question.slice(0, 70)}, {reply.text.slice(0, 50)}
+              {reply.question.slice(0, 70)} · {reply.text.slice(0, 50)}
             </option>
           ))}
         </select>
@@ -1032,7 +1032,7 @@ function ReplyPicker({ label, replies, selected, excluded, choose, pickerRef }: 
           <p>{selected.text}</p>
           <p className="muted">{selected.direct ? t("Cita esta ficha", "Cites this card")
             : t("Cita otra ficha de la misma fuente", "Cites another item from the same source")}</p>
-          <a className="h-btn h-btn-0" href={`#/turn/${encodeURIComponent(selected.id)}`}>
+          <a className="text-button" href={`#/turn/${encodeURIComponent(selected.id)}`}>
             {t("Abrir turno", "Open turn")}
           </a>
         </>

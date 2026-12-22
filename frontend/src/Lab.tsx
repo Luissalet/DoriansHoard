@@ -1,7 +1,6 @@
-import { Frame } from "./Shell";
 import { CopyFamilyAddress, MissingFamilyItem, useFamilyArrival } from "./Family";
 import { LinkedItem } from "./open-uri";
-import { ReactNode, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   Leaf,
   Palette,
@@ -34,17 +33,34 @@ export function Lab(props: LabProps) {
     props.clearTarget();
     setMode(next);
   };
-  const modes = (
-    <div className="h-seg" role="group" aria-label={t("Modo del laboratorio", "Laboratory mode")}>
-      <button type="button" aria-pressed={activeMode === "decisions"} onClick={() => changeMode("decisions")} disabled={props.busy}>
-        {t("Tus decisiones", "Your decisions")}
-      </button>
-      <button type="button" aria-pressed={activeMode === "manual"} onClick={() => changeMode("manual")} disabled={props.busy}>
-        {t("Demostración manual", "Manual demonstration")}
-      </button>
-    </div>
+  return (
+    <>
+      <nav
+        className="decision-modes"
+        aria-label={t("Modo del laboratorio", "Laboratory mode")}
+      >
+        <button
+          aria-pressed={activeMode === "decisions"}
+          onClick={() => changeMode("decisions")}
+          disabled={props.busy}
+        >
+          {t("Tus decisiones", "Your decisions")}
+        </button>
+        <button
+          aria-pressed={activeMode === "manual"}
+          onClick={() => changeMode("manual")}
+          disabled={props.busy}
+        >
+          {t("Demostración manual", "Manual demonstration")}
+        </button>
+      </nav>
+      {activeMode === "decisions" ? (
+        <Decisions {...props} />
+      ) : (
+        <ManualLab {...props} />
+      )}
+    </>
   );
-  return activeMode === "decisions" ? <Decisions {...props} modes={modes} /> : <ManualLab {...props} modes={modes} />;
 }
 type Option = {
   id: string;
@@ -76,13 +92,12 @@ type Trial = {
   canonical_payload?: string;
 };
 function ManualLab({
-  modes,
   api,
   busy,
   act,
   target,
   clearTarget,
-}: LabProps & { modes: ReactNode }) {
+}: LabProps) {
   const t = useText(),
     lang = useContext(Locale),
     [scenarios, setScenarios] = useState<Scenario[]>([]),
@@ -157,18 +172,38 @@ function ManualLab({
         ? t("Pregunta saltada", "Question skipped")
         : t("Ninguna opción", "None of these"));
   return (
-    <Frame title={t("Laboratorio", "Laboratory")} tools={modes}>
+    <>
       {arrival}
       {target && missingTrial === target.id && <MissingFamilyItem back={() => {
         setTrial(null);
         clearTarget();
       }} />}
-      <div className="h-aviso d-plain"><span className="h-crece">{t(
-        "Agente de demostración: usa las prioridades que ajustes, no tu archivo.",
-        "Demonstration agent: it uses the priorities you set, not your archive.",
-      )}</span></div>
-      <div className="d-two lab-grid">
+      <div className="page-heading">
+        <h1>
+          {t("Pon las decisiones", "Put decisions")}
+          <br />
+          <span>{t("en movimiento.", "in motion.")}</span>
+        </h1>
+        <p>
+          {t(
+            "Un pequeño mundo para observar, elegir y comparar.",
+            "A small world to observe, choose, and compare.",
+          )}
+        </p>
+      </div>
+      <div className="lab-disclosure">
+        <FlaskIcon />
         <div>
+          <strong>{t("Agente de demostración", "Demonstration agent")}</strong>
+          <p>
+            {t(
+              "Usa prioridades que ajustas a mano. Todavía no aprende de tu archivo ni representa tu personalidad.",
+              "Uses priorities you adjust by hand. It does not yet learn from your archive or represent your personality.",
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="lab-grid">
         <section className="arena-section" id="manual-trial" tabIndex={-1}>
           <div className="section-line">
             <h2>
@@ -188,7 +223,6 @@ function ManualLab({
             <svg
               className="arena-paths"
               viewBox="0 0 600 340"
-              preserveAspectRatio="none"
               role="img"
               aria-label={t(
                 "Tres caminos conectan al agente con sus opciones.",
@@ -260,8 +294,14 @@ function ManualLab({
           {trial && <CopyFamilyAddress key={trial.id} kind="trial" id={trial.id} />}
           {!trial ? (
             <div className="arena-bottom">
+              <p>
+                {t(
+                  "La predicción se guardará antes de mostrarte las opciones de respuesta.",
+                  "The prediction is saved before response controls appear.",
+                )}
+              </p>
               <button
-                className="h-btn h-btn-1"
+                className="primary"
                 disabled={busy || !scenario}
                 onClick={() =>
                   act(async () => {
@@ -295,25 +335,25 @@ function ManualLab({
               <div className="choice-buttons">
                 {options.map((o) => (
                   <button
-                    className="h-btn"
+                    className="secondary"
                     disabled={busy || o.minutes > trial.minutes}
                     key={o.id}
                     onClick={() => selectAnswer(o.id)}
                   >
                     {o.label[lang]}
                     {o.minutes > trial.minutes &&
-                      ", " + t("Sin tiempo", "Not enough time")}
+                      " · " + t("Sin tiempo", "Not enough time")}
                   </button>
                 ))}
                 <button
-                  className="h-btn h-btn-0"
+                  className="text-button"
                   disabled={busy}
                   onClick={() => selectAnswer("none")}
                 >
                   {t("Ninguna", "None")}
                 </button>
                 <button
-                  className="h-btn h-btn-0"
+                  className="text-button"
                   disabled={busy}
                   onClick={() => selectAnswer("skip")}
                 >
@@ -346,130 +386,31 @@ function ManualLab({
                 {t("Tú elegiste", "You chose")}:{" "}
                 <strong>{name(trial.choice)}</strong>
               </p>
-              <button className="h-btn h-btn-1" onClick={() => { clearTarget(); setTrial(null); }}>
+              <p className="small-note">
+                {t(
+                  "Es el resultado de una regla de puntuación, no una medida de fidelidad personal.",
+                  "This is the result of a scoring rule, not a measure of personal fidelity.",
+                )}
+              </p>
+              <button className="primary" onClick={() => { clearTarget(); setTrial(null); }}>
                 <RotateCcw size={16} />
                 {t("Probar otro contexto", "Try another context")}
               </button>
             </div>
           )}
         </section>
-      <section className="trial-history">
-        <div className="section-line">
-          <h2>
-            {t("Tus pruebas", "Your trials")} <span>{history.length}</span>
-          </h2>
-          <button
-            className="h-btn h-btn-0"
-            disabled={!history.length}
-            onClick={() => {
-              const url = URL.createObjectURL(
-                new Blob(
-                  [
-                    JSON.stringify(
-                      {
-                        format: "selfhoard.lab.demo",
-                        version: 1,
-                        trials: history,
-                      },
-                      null,
-                      2,
-                    ),
-                  ],
-                  { type: "application/json" },
-                ),
-              );
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = "Dorian-lab.json";
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }}
-          >
-            <Download size={16} />
-            {t("Exportar registro", "Export record")}
-          </button>
-        </div>
-        {history.length > 0 && <div className="section-line">
-          <label>{t('Mostrar pruebas', 'Show trials')}
-            <select className="h-sel" aria-label={t('Mostrar pruebas', 'Show trials')} value={historyFilter} disabled={busy}
-              onChange={event => {setHistoryFilter(event.target.value); setHistoryOffset(0);}}>
-              <option value="all">{t('Todas', 'All')}</option>
-              <option value="pending">{t('Pendientes', 'Pending')}</option>
-              <option value="answered">{t('Respondidas', 'Answered')}</option>
-            </select>
-          </label>
-          <p role="status" className="small-note">{filteredHistory.length ? `${pageOffset + 1}–${Math.min(pageOffset + 8, filteredHistory.length)} / ${filteredHistory.length}` : t('No hay pruebas con este filtro.', 'No trials match this filter.')}</p>
-        </div>}
-        {filteredHistory.slice(pageOffset, pageOffset + 8).map((h) => (
-          <button className="d-row d-trial trial-row" key={h.id} onClick={() => { clearTarget(); setTrial(h); }}>
-            <span>
-              {h.scenario.title[lang]}
-              <small>
-                {new Date(h.created_at).toLocaleString(lang)}, {h.minutes} min
-              </small>
-            </span>
-            <span>
-              {h.answered
-                ? t("Ver resultado", "View result")
-                : t("Continuar", "Continue")}
-              <ArrowRight size={15} />
-            </span>
-          </button>
-        ))}
-        {filteredHistory.length > 8 && <nav className="section-line" aria-label={t('Páginas de pruebas', 'Trial pages')}>
-          <button className="h-btn" disabled={busy || pageOffset === 0} onClick={() => setHistoryOffset(Math.max(0, pageOffset - 8))}>{t('Anteriores', 'Previous')}</button>
-          <button className="h-btn" disabled={busy || pageOffset + 8 >= filteredHistory.length} onClick={() => setHistoryOffset(pageOffset + 8)}>{t('Siguientes', 'Next')}</button>
-        </nav>}
-        {history.length > 0 && (
-          <div className="history-delete">
-            {clearing ? (
-              <>
-                <span>
-                  {t(
-                    "¿Eliminar todos los registros de este laboratorio?",
-                    "Delete all records in this laboratory?",
-                  )}
-                </span>
-                <button
-                  className="h-btn h-btn-x h-lleno"
-                  disabled={busy}
-                  onClick={() =>
-                    act(async () => {
-                      await api("/lab/trials", undefined, "DELETE");
-                      setHistory([]);
-                      setTrial(null);
-                      setClearing(false);
-                    })
-                  }
-                >
-                  {t("Eliminar", "Delete")}
-                </button>
-                <button
-                  className="h-btn h-btn-0"
-                  onClick={() => setClearing(false)}
-                >
-                  {t("Cancelar", "Cancel")}
-                </button>
-              </>
-            ) : (
-              <button
-                className="h-btn h-btn-0 h-btn-x"
-                onClick={() => setClearing(true)}
-              >
-                <Trash2 size={15} />
-                {t("Eliminar registros", "Delete records")}
-              </button>
-            )}
-          </div>
-        )}
-      </section>
-        </div>
         <aside className="lab-controls">
           <h2>{t("El criterio del agente", "The agent’s criteria")}</h2>
+          <p className="small-note">
+            {t(
+              "Estas prioridades configuran la demostración. No son rasgos psicológicos medidos.",
+              "These priorities configure the demo. They are not measured psychological traits.",
+            )}
+          </p>
           <fieldset disabled={!!trial || busy}>
             <label>
               {t("Escenario", "Scenario")}
-              <select className="h-sel"
+              <select
                 value={trial?.scenario.id ?? scenarioId}
                 onChange={(e) => setScenarioId(e.target.value)}
               >
@@ -482,7 +423,7 @@ function ManualLab({
             </label>
             <label>
               {t("Tiempo disponible", "Available time")}
-              <select className="h-sel"
+              <select
                 value={trial?.minutes ?? minutes}
                 onChange={(e) => setMinutes(Number(e.target.value))}
               >
@@ -499,7 +440,7 @@ function ManualLab({
                   {labels[key]}
                   <strong>{value}</strong>
                 </span>
-                <input className="h-des"
+                <input
                   type="range"
                   min="0"
                   max="5"
@@ -520,8 +461,8 @@ function ManualLab({
               <code>{trial.digest}</code>
               <p>
                 {t(
-                  "Sello SHA-256, comprobable en la exportación.",
-                  "SHA-256 seal, verifiable in the export.",
+                  "Sello SHA-256 con un valor aleatorio privado hasta responder. Verificable en la exportación.",
+                  "SHA-256 seal with a random value kept private until you answer. Verifiable in the export.",
                 )}
               </p>
             </details>
@@ -531,8 +472,8 @@ function ManualLab({
               <h3>{t("Cómo decidió", "How it decided")}</h3>
               <p className="small-note">
                 {t(
-                  "Prioridad por atributo de cada actividad que cabe. Con empate, se abstiene.",
-                  "Priority times attribute of each activity that fits. It abstains on a tie.",
+                  "Suma de prioridad × atributo para cada actividad que cabe en el tiempo. Los empates producen abstención.",
+                  "Sum of priority × attribute for each activity that fits the time budget. Ties produce abstention.",
                 )}
               </p>
               {Object.entries(trial.payload!.scores).map(([id, value]) => (
@@ -545,6 +486,129 @@ function ManualLab({
           )}
         </aside>
       </div>
-    </Frame>
+      <section className="trial-history">
+        <div className="section-line">
+          <h2>
+            {t("Tus pruebas", "Your trials")} <span>{history.length}</span>
+          </h2>
+          <button
+            className="text-button"
+            disabled={!history.length}
+            onClick={() => {
+              const url = URL.createObjectURL(
+                new Blob(
+                  [
+                    JSON.stringify(
+                      {
+                        format: "selfhoard.lab.demo",
+                        version: 1,
+                        trials: history,
+                      },
+                      null,
+                      2,
+                    ),
+                  ],
+                  { type: "application/json" },
+                ),
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "SelfHoard-lab.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}
+          >
+            <Download size={16} />
+            {t("Exportar registro", "Export record")}
+          </button>
+        </div>
+        <p className="small-note">
+          {t(
+            "Se guardan aparte de la memoria personal. Las respuestas no se convierten en biografía.",
+            "Stored separately from personal memory. Answers do not become biography.",
+          )}
+        </p>
+        {history.length > 0 && <div className="section-line">
+          <label>{t('Mostrar pruebas', 'Show trials')}
+            <select aria-label={t('Mostrar pruebas', 'Show trials')} value={historyFilter} disabled={busy}
+              onChange={event => {setHistoryFilter(event.target.value); setHistoryOffset(0);}}>
+              <option value="all">{t('Todas', 'All')}</option>
+              <option value="pending">{t('Pendientes', 'Pending')}</option>
+              <option value="answered">{t('Respondidas', 'Answered')}</option>
+            </select>
+          </label>
+          <p role="status" className="small-note">{filteredHistory.length ? `${pageOffset + 1}–${Math.min(pageOffset + 8, filteredHistory.length)} / ${filteredHistory.length}` : t('No hay pruebas con este filtro.', 'No trials match this filter.')}</p>
+        </div>}
+        {filteredHistory.slice(pageOffset, pageOffset + 8).map((h) => (
+          <button className="trial-row" key={h.id} onClick={() => { clearTarget(); setTrial(h); }}>
+            <span>
+              {h.scenario.title[lang]}
+              <small>
+                {new Date(h.created_at).toLocaleString(lang)} · {h.minutes} min
+              </small>
+            </span>
+            <span>
+              {h.answered
+                ? t("Ver resultado", "View result")
+                : t("Continuar", "Continue")}
+              <ArrowRight size={15} />
+            </span>
+          </button>
+        ))}
+        {filteredHistory.length > 8 && <nav className="section-line" aria-label={t('Páginas de pruebas', 'Trial pages')}>
+          <button className="secondary" disabled={busy || pageOffset === 0} onClick={() => setHistoryOffset(Math.max(0, pageOffset - 8))}>{t('Anteriores', 'Previous')}</button>
+          <button className="secondary" disabled={busy || pageOffset + 8 >= filteredHistory.length} onClick={() => setHistoryOffset(pageOffset + 8)}>{t('Siguientes', 'Next')}</button>
+        </nav>}
+        {history.length > 0 && (
+          <div className="history-delete">
+            {clearing ? (
+              <>
+                <span>
+                  {t(
+                    "¿Eliminar todos los registros de este laboratorio?",
+                    "Delete all records in this laboratory?",
+                  )}
+                </span>
+                <button
+                  className="danger-button"
+                  disabled={busy}
+                  onClick={() =>
+                    act(async () => {
+                      await api("/lab/trials", undefined, "DELETE");
+                      setHistory([]);
+                      setTrial(null);
+                      setClearing(false);
+                    })
+                  }
+                >
+                  {t("Eliminar", "Delete")}
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() => setClearing(false)}
+                >
+                  {t("Cancelar", "Cancel")}
+                </button>
+              </>
+            ) : (
+              <button
+                className="text-button danger"
+                onClick={() => setClearing(true)}
+              >
+                <Trash2 size={15} />
+                {t("Borrar registros", "Delete records")}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+function FlaskIcon() {
+  return (
+    <span className="demo-symbol">
+      <LockKeyhole size={22} />
+    </span>
   );
 }

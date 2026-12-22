@@ -44,18 +44,18 @@ export function EvaluationFilePreview({ api, path, caseKey, files }: {
       <summary>{t("Vista previa de archivos del caso", "Preview case files")}</summary>
       {choices.length > 1 && <label>
         {t("Archivo del caso", "Case file")}
-        <select className="h-sel" value={active} disabled={loading} onChange={(event) => void load(event.target.value as FileRole)}>
+        <select value={active} disabled={loading} onChange={(event) => void load(event.target.value as FileRole)}>
           {choices.map((role) => <option key={role} value={role}>{labels[role]}</option>)}
         </select>
       </label>}
       {loading && <p role="status">{t("Cargando vista previa…", "Loading preview…")}</p>}
       {error && <div className="family-source-actions">
         <span role="alert">{t("No se pudo consultar Atlas.", "Could not reach Atlas.")}</span>
-        <button type="button" className="h-btn" onClick={() => void load(active)}>
+        <button type="button" className="secondary small" onClick={() => void load(active)}>
           {t("Reintentar", "Retry")}
         </button>
       </div>}
-      {preview && <p className="muted">{labels[active]}, {t("Revisión", "Revision")} <code>{preview.ref.revision}</code></p>}
+      {preview && <p className="muted">{labels[active]} · {t("Revisión", "Revision")} <code>{preview.ref.revision}</code></p>}
       {preview?.state === "unavailable" &&
         <p>{t("No hay vista previa para la revisión guardada.", "There is no preview for the saved revision.")}</p>}
       {preview?.state === "ready" && (

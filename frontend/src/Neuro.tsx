@@ -1,4 +1,3 @@
-import { Frame } from "./Shell";
 import { useState } from "react";
 import { ArrowUpRight, Network, Activity, Footprints } from "lucide-react";
 import { useText } from "./shared";
@@ -88,8 +87,20 @@ export function Neuro() {
     },
   ];
   return (
-    <Frame title={t("Neurociencia", "Neuroscience")}>
-    <div className="d-page">
+    <>
+      <div className="page-heading">
+        <h1>
+          {t("De las conexiones", "From connections")}
+          <br />
+          <span>{t("a las decisiones.", "to decisions.")}</span>
+        </h1>
+        <p>
+          {t(
+            "La ciencia que inspira preguntas mejores para Self Hoard.",
+            "The science that inspires better questions for Self Hoard.",
+          )}
+        </p>
+      </div>
       <section className="neuro-explainer">
         <div className={"network-figure layer-" + layer}>
           <svg
@@ -128,16 +139,16 @@ export function Neuro() {
           </svg>
           <span>
             {t(
-              "Esquema ilustrativo: no son datos neuronales",
-              "Illustrative schematic: not neuronal data",
+              "Esquema ilustrativo · No son datos neuronales",
+              "Illustrative schematic · Not neuronal data",
             )}
           </span>
         </div>
         <div className="neuro-caption">
-          <div className="h-seg">
+          <div className="tabs">
             {steps.map(({ name, Icon }, i) => (
               <button
-                type="button"
+                className={layer === i ? "selected" : ""}
                 aria-pressed={layer === i}
                 onClick={() => setLayer(i)}
                 key={name}
@@ -151,12 +162,12 @@ export function Neuro() {
           <p>{steps[layer].text}</p>
         </div>
       </section>
-      <div className="d-side-head">
+      <div className="section-line research-heading">
         <h2>
           {t("Cinco proyectos para explorar", "Five projects to explore")}
         </h2>
         <span className="muted">
-          {t("Fuentes revisadas el 12 de septiembre de 2026", "Sources checked on 12 September 2026")}
+          {t("Fuentes revisadas el 12 sep 2026", "Sources checked 12 Sep 2026")}
         </span>
       </div>
       <div className="research-list">
@@ -197,7 +208,6 @@ export function Neuro() {
           )}
         </p>
       </section>
-    </div>
-    </Frame>
+    </>
   );
 }

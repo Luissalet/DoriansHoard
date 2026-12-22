@@ -44,7 +44,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
     ...(profile.median_pause_seconds === null ? [] : [
       t("Mediana ", "Median ") + profile.median_pause_seconds + " s",
     ]),
-  ].join(", ");
+  ].join(" · ");
 
   async function load(file: File) {
     setAnalysis(undefined);
@@ -62,7 +62,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
 
   return (
     <details className="family-sources">
-      <summary>{t("Analizar el ritmo de una transcripción", "Analyse transcript rhythm")}</summary>
+      <summary>{t("Analizar el ritmo de una transcripción", "Analyze transcript rhythm")}</summary>
       <p>{t(
         "Importa un JSON con segmentos o palabras y tiempos en segundos. Revisa las etiquetas de hablante y elige hasta ocho fragmentos. Solo se guardan los elegidos y el resumen del hablante.",
         "Import JSON with timed segments or words in seconds. Check speaker labels and pick up to eight excerpts. Only your picks and the speaker summary are saved.",
@@ -75,7 +75,7 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           }} />
         </label>
         {analysis && profile && <label>{t("Hablante", "Speaker")}
-          <select className="h-sel" disabled={busy} value={index} onChange={(event) => {
+          <select disabled={busy} value={index} onChange={(event) => {
             setIndex(Number(event.target.value));
             setSelected([]);
           }}>
@@ -96,9 +96,9 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
         <p>{t(
           "Estimación sobre los intervalos marcados. Se omiten los solapamientos y los cambios de hablante no cuentan como pausas.",
           "Estimated from timed intervals. Overlaps are omitted and speaker changes do not count as pauses.",
-        )} {t("Marcas omitidas por solapamiento", "Overlapping marks omitted")}: {analysis.overlapping_marks}</p>
+        )} {t("Marcas omitidas por solapamiento", "Overlapping marks omitted")} · {analysis.overlapping_marks}</p>
         <div className="family-source-actions">
-          <button type="button" className="h-btn" disabled={busy}
+          <button type="button" className="secondary" disabled={busy}
             onClick={() => downloadCadence(profile.cadence)}>
             {t("Descargar cadencia (JSON)", "Download cadence (JSON)")}
           </button>
@@ -111,13 +111,13 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           {profile.samples.map((sample, i) => (
             <li key={i}>
               <label>
-                <input className="h-cas" type="checkbox" checked={selected.includes(i)}
+                <input type="checkbox" checked={selected.includes(i)}
                   disabled={busy || sample.text.length > 1000 || (selected.length >= 8 && !selected.includes(i))}
                   onChange={(e) => setSelected(e.target.checked ? [...selected, i] : selected.filter(n => n !== i))} />
                 <span>{sample.text}
                   <small>{sample.start}–{sample.end} s
-                    {sample.min_probability !== undefined && <>, {t("Probabilidad mínima", "Minimum probability")} {Math.round(sample.min_probability * 100)}%</>}
-                    {sample.text.length > 1000 && t(", supera los 1000 caracteres por ejemplo", ", exceeds 1000 characters per example")}
+                    {sample.min_probability !== undefined && <> · {t("Probabilidad mínima", "Minimum probability")} {Math.round(sample.min_probability * 100)}%</>}
+                    {sample.text.length > 1000 && t(" · Supera los 1000 caracteres por ejemplo", " · Exceeds 1000 characters per example")}
                   </small>
                 </span>
               </label>
@@ -125,15 +125,15 @@ export function SpeechRhythm({ api, act, busy, onSaved }: {
           ))}
         </ul>
         <div className="family-source-actions">
-          <button type="button" className="h-btn h-btn-1" disabled={busy || !selected.length}
+          <button type="button" className="primary" disabled={busy || !selected.length}
             onClick={(event) => {
               const details = event.currentTarget.closest("details");
               const picks = profile.samples.filter((_, i) => selected.includes(i));
               void act(async () => {
                 await api("/reflection/cards", {
                   kind: "voice",
-                  title: t("Ritmo del habla", "Speech rhythm") + ", " + label(profile).slice(0, 100),
-                  author: (t("Transcripción", "Transcript") + ", " + label(profile)).slice(0, 100),
+                  title: t("Ritmo del habla", "Speech rhythm") + " · " + label(profile).slice(0, 100),
+                  author: (t("Transcripción", "Transcript") + " · " + label(profile)).slice(0, 100),
                   attribution: "attributed",
                   text: [summary, ...picks.map(s => `[${s.start}–${s.end} s] ${s.text}`)].join("\n"),
                   expression: {

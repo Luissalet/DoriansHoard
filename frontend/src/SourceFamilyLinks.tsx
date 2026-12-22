@@ -47,13 +47,13 @@ export function SourceFamilyLinks({ api, sourceId }: { api: API; sourceId: strin
       }}>
         <label>
           {t("Dirección del vínculo", "Link address")}
-          <input className="h-campo" value={uri} onChange={(event) => setUri(event.target.value)} />
+          <input value={uri} onChange={(event) => setUri(event.target.value)} />
         </label>
         <label>
           {t("Nombre del vínculo (opcional)", "Link name (optional)")}
-          <input className="h-campo" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <input value={title} onChange={(event) => setTitle(event.target.value)} />
         </label>
-        <button type="submit" className="h-btn" disabled={busy || !uri.trim()}>
+        <button type="submit" className="secondary small" disabled={busy || !uri.trim()}>
           {t("Añadir vínculo", "Add link")}
         </button>
       </form>
@@ -63,12 +63,12 @@ export function SourceFamilyLinks({ api, sourceId }: { api: API; sourceId: strin
         <ul className="family-source-results">
           {links.map((link) => (
             <li className="family-source-actions" key={link.uri}>
-              <button type="button" className="h-btn h-btn-0" disabled={busy} onClick={() =>
+              <button type="button" className="text-button" disabled={busy} onClick={() =>
                 run(async () => { await openFamilyItem(api, link.uri); }, t("No se ha podido abrir el vínculo.", "Could not open the link."))
               }>
                 {link.title || link.uri}
               </button>
-              <button type="button" className="h-btn h-btn-0" disabled={busy} onClick={() =>
+              <button type="button" className="text-button" disabled={busy} onClick={() =>
                 run(async () => setLinks(await api<Link[]>(path, { uri: link.uri }, "DELETE")),
                   t("No se ha podido quitar el vínculo.", "Could not remove the link."))
               }>

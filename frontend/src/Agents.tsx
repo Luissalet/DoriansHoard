@@ -1,4 +1,3 @@
-import { Frame } from "./Shell";
 import { useEffect, useState } from "react";
 import {
   Cable,
@@ -202,23 +201,38 @@ export function Agents({
     (!matches || fold([report.title, report.text, report.agent_name, report.source_reference].join("\n")).includes(matches)),
   ) ?? [];
   return (
-    <Frame title={t("Conexiones IA", "AI connections")} tools={hub && (
-      <>
-        <input className="h-campo d-grow" type="search" aria-label={t("Buscar en la bandeja", "Search the inbox")}
-          placeholder={t("Buscar en la bandeja", "Search the inbox")} value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className="h-seg" role="group" aria-label={t("Estado de novedades", "Update status")}>
-          {["pending", "accepted", "rejected", "all"].map((state) => (
-            <button type="button" key={state} aria-pressed={filter === state} onClick={() => setFilter(state)}>
-              {state === "all" ? t("Todas", "All") : stateLabel(state)}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="h-btn h-btn-0 d-last" disabled={busy} onClick={() => act(refresh)}>
-          <RefreshCw size={15} />{t("Actualizar", "Refresh")}
-        </button>
-      </>
-    )}>
     <div className="agents-page">
+      <div className="section-heading">
+        <div>
+          <h1>{t("Tus IA, con contexto", "Your AI, with context")}</h1>
+          <p>
+            {t(
+              "Decide quién puede consultar tu archivo y qué puede aportar. Tú revisas lo que entra.",
+              "Choose who can consult your archive and what they can contribute. You review what comes in.",
+            )}
+          </p>
+        </div>
+        <Cable size={30} />
+      </div>
+      <FamilySources api={api} />
+      {personal && knowledge && (
+        <label>
+          {t("Búsqueda de recuerdos y contexto", "Memory and context search")}
+          <select value={knowledge} disabled={busy} onChange={(event) => {
+            const value = event.target.value;
+            act(async () => {
+              await api("/settings", { "knowledge.backend": value }, "PATCH");
+              setKnowledge(value);
+            });
+          }}>
+            <option value="local">{t("Solo local", "Local only")}</option>
+            <option value="shadow">{t("Comparar con Mopple", "Compare with Mopple")}</option>
+            <option value="mopple">{t("Buscar con Mopple", "Search with Mopple")}</option>
+          </select>
+          <small>{t("Comparar y buscar envían la consulta a Mopple. Las citas proceden del archivo autorizado.",
+            "Compare and search send the query to Mopple. Quotes come from the authorised archive.")}</small>
+        </label>
+      )}
       {loadError && (
         <p role="alert">
           {t(
@@ -229,22 +243,28 @@ export function Agents({
       )}
       {!hub ? (
         loadError ? (
-          <button onClick={() => act(refresh)} className="h-btn">
+          <button onClick={() => act(refresh)} className="secondary">
             {t("Reintentar", "Retry")}
           </button>
         ) : <p role="status">{t("Cargando la bandeja…", "Loading the inbox…")}</p>
       ) : (
         <>
-          <section className="h-aviso agent-access" data-paused={hub.enabled ? undefined : ""} aria-labelledby="access-heading">
+          <section className="agent-access" aria-labelledby="access-heading">
             <div>
               <h2 id="access-heading">
                 {hub.enabled
                   ? t("Conexiones habilitadas", "Connections enabled")
                   : t("Conexiones en pausa", "Connections paused")}
               </h2>
+              <p>
+                {t(
+                  "Acceso local por MCP. Una IA conectada puede procesar el contexto con su proveedor. Cada permiso se limita a este archivo.",
+                  "Local access through MCP. A connected AI may process the context with its provider. Each permission is limited to this archive.",
+                )}
+              </p>
             </div>
             <button
-              className="h-btn"
+              className="secondary"
               disabled={busy}
               onClick={() =>
                 change(() => api("/agents/switch", { enabled: !hub.enabled }))
@@ -256,7 +276,7 @@ export function Agents({
                 : t("Habilitar conexiones", "Enable connections")}
             </button>
           </section>
-          <div className="d-two agents-layout">
+          <div className="agents-layout">
             <div className="agent-inbox">
               <div className="agent-title-row">
                 <h2>
@@ -265,9 +285,43 @@ export function Agents({
                     {hub.updates.filter((u) => u.state === "pending").length}
                   </span>
                 </h2>
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => act(refresh)}
+                >
+                  <RefreshCw size={15} />
+                  {t("Actualizar", "Refresh")}
+                </button>
+              </div>
+              <p className="muted">
+                {t(
+                  "Aceptar permite compartir la aportación con otras IA autorizadas. Conserva su autor y categoría; no se convierte en una declaración tuya.",
+                  "Accepting makes a report available to other authorized AI. It keeps its author and category; it does not become your own statement.",
+                )}
+              </p>
+              <label className="inbox-search">
+                {t("Buscar en la bandeja", "Search the inbox")}
+                <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </label>
+              <div
+                className="filters"
+                aria-label={t("Estado de novedades", "Update status")}
+              >
+                {["pending", "accepted", "rejected", "all"].map((state) => (
+                  <button
+                    key={state}
+                    aria-pressed={filter === state}
+                    className={filter === state ? "active" : ""}
+                    onClick={() => setFilter(state)}
+                  >
+                    {state === "all" ? t("Todas", "All") : stateLabel(state)}
+                  </button>
+                ))}
               </div>
               {reports.length === 0 ? (
-                <div className="h-vacio">
+                <div className="agent-empty">
+                  <Cable size={28} />
                   <h3>
                     {matches ? t("Sin aportaciones que coincidan", "No matching reports") : filter === "pending"
                       ? t("Todo al día", "All caught up")
@@ -276,6 +330,12 @@ export function Agents({
                           "No reports here yet",
                         )}
                   </h3>
+                  {!matches && <p>
+                    {t(
+                      "Cuando una IA conectada aporte algo sobre ti, aparecerá aquí con su procedencia.",
+                      "When a connected AI contributes knowledge about you, it will appear here with its origin.",
+                    )}
+                  </p>}
                 </div>
               ) : (
                 reports.map((u) => (
@@ -289,7 +349,7 @@ export function Agents({
                         </time>
                       </div>
                       <h3>{u.title}</h3>
-                      <span className="h-ins">
+                      <span className="status proposed">
                         {kindLabel(u.kind)}
                       </span>
                       <p className="agent-original">{u.text}</p>
@@ -300,8 +360,7 @@ export function Agents({
                       <div className="agent-actions">
                         {u.state === "pending" && (
                           <button
-                            title={t("La verán también las demás IA autorizadas", "Other authorised AI will see it too")}
-                            className="h-btn h-btn-1"
+                            className="primary small"
                             disabled={busy}
                             onClick={() =>
                               change(() =>
@@ -317,7 +376,7 @@ export function Agents({
                         )}
                         {u.state !== "rejected" && (
                           <button
-                            className="h-btn"
+                            className="secondary small"
                             disabled={busy}
                             onClick={() =>
                               change(() =>
@@ -334,12 +393,12 @@ export function Agents({
                           </button>
                         )}
                         {filed[u.id] ? (
-                          <a className="h-btn h-btn-0" href={`#/source/${encodeURIComponent(filed[u.id])}`}>
+                          <a className="text-button" href={`#/source/${encodeURIComponent(filed[u.id])}`}>
                             {t("Abrir fuente guardada", "Open saved source")}
                           </a>
                         ) : (
                           <button
-                            className="h-btn"
+                            className="secondary small"
                             disabled={busy}
                             onClick={() => fileReport(u)}
                           >
@@ -347,7 +406,7 @@ export function Agents({
                           </button>
                         )}
                         <button
-                          className="h-btn h-btn-0 h-btn-x"
+                          className="text-button danger"
                           disabled={busy}
                           onClick={() => setDeleting(u.id)}
                         >
@@ -359,13 +418,13 @@ export function Agents({
                         <div className="inline-confirm">
                           <p>
                             {t(
-                              "Se eliminará esta aportación del equipo. Las copias que otra IA ya haya recibido no se pueden retirar desde aquí.",
+                              "Se borrará esta aportación del equipo. Las copias que otra IA ya haya recibido no se pueden retirar desde aquí.",
                               "This report will be deleted from this device. Copies already received by another AI cannot be withdrawn here.",
                             )}
                           </p>
                           <button
                             disabled={busy}
-                            className="h-btn h-btn-x h-lleno"
+                            className="danger"
                             onClick={() =>
                               change(async () => {
                                 await api(
@@ -382,7 +441,7 @@ export function Agents({
                               "Delete permanently",
                             )}
                           </button>
-                          <button type="button" className="h-btn" onClick={() => setDeleting(null)}>
+                          <button onClick={() => setDeleting(null)}>
                             {t("Cancelar", "Cancel")}
                           </button>
                         </div>
@@ -392,6 +451,12 @@ export function Agents({
               )}
               <details className="agent-history">
                 <summary>{t("Actividad reciente", "Recent activity")}</summary>
+                <p className="muted">
+                  {t(
+                    "Últimas 100 acciones. El registro no guarda el texto consultado ni claves.",
+                    "Last 100 actions. The log does not store retrieved text or keys.",
+                  )}
+                </p>
                 {hub.audit.length === 0 ? (
                   <p>{t("Sin actividad aún.", "No activity yet.")}</p>
                 ) : (
@@ -408,7 +473,7 @@ export function Agents({
                             ? (hub.grants.find((g) => g.id === a.agent_id)
                                 ?.name ?? t("IA", "AI"))
                             : t("Tú", "You")}{" "}
-                          <code>{a.action}</code>
+                          · <code>{a.action}</code>
                         </span>
                         <span>
                           {a.outcome === "ok"
@@ -420,13 +485,13 @@ export function Agents({
                   </ul>
                 )}
                 <button
-                  className="h-btn h-btn-0"
+                  className="text-button"
                   disabled={busy}
                   onClick={() =>
                     act(async () =>
                       saveFile(
                         await api("/agents/export"),
-                        "Dorian-AI-reports.json",
+                        "SelfHoard-AI-reports.json",
                       ),
                     )
                   }
@@ -446,6 +511,12 @@ export function Agents({
               <h2 id="connections-heading">
                 {t("Conectar una IA", "Connect an AI")}
               </h2>
+              <p>
+                {t(
+                  "Dale un nombre reconocible y solo los permisos que necesite.",
+                  "Give it a recognizable name and only the permissions it needs.",
+                )}
+              </p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -462,7 +533,7 @@ export function Agents({
               >
                 <label>
                   {t("Nombre de la IA", "AI name")}
-                  <input className="h-campo"
+                  <input
                     required
                     maxLength={80}
                     value={name}
@@ -474,7 +545,7 @@ export function Agents({
                   <legend>{t("Permisos", "Permissions")}</legend>
                   {scopeCopy.map(([id, es, en, descEs, descEn]) => (
                     <label key={id}>
-                      <input className="h-cas"
+                      <input
                         type="checkbox"
                         checked={scopes.includes(id)}
                         onChange={(e) =>
@@ -494,7 +565,7 @@ export function Agents({
                 </fieldset>
                 <label>
                   {t("Caduca en", "Expires in")}
-                  <select className="h-sel"
+                  <select
                     value={days}
                     onChange={(e) => setDays(Number(e.target.value))}
                   >
@@ -504,7 +575,7 @@ export function Agents({
                   </select>
                 </label>
                 <button
-                  className="h-btn h-btn-1"
+                  className="primary"
                   disabled={
                     busy ||
                     !name.trim() ||
@@ -526,13 +597,13 @@ export function Agents({
                   </h3>
                   <p>
                     {t(
-                      "Contiene una clave y solo se muestra ahora.",
-                      "It contains a key and is only shown now.",
+                      "Descarga la configuración y añádela a un cliente MCP local. Contiene una clave: guárdala como una contraseña. Solo se muestra en este paso.",
+                      "Download the configuration and add it to a local MCP client. It contains a key: store it like a password. It is only shown in this step.",
                     )}
                   </p>
                   <button
-                    className="h-btn"
-                    onClick={() => saveFile(config, "Dorian-MCP.json")}
+                    className="secondary"
+                    onClick={() => saveFile(config, "SelfHoard-MCP.json")}
                   >
                     <Download size={16} />
                     {t(
@@ -541,7 +612,7 @@ export function Agents({
                     )}
                   </button>
                   <button
-                    className="h-btn h-btn-0"
+                    className="text-button"
                     onClick={() => setConfig(null)}
                   >
                     {t("Ya la he guardado", "I have saved it")}
@@ -549,8 +620,8 @@ export function Agents({
                   {!hub.enabled && (
                     <p>
                       {t(
-                        "Las conexiones están en pausa.",
-                        "Connections are paused.",
+                        "Habilita las conexiones arriba para permitir el acceso.",
+                        "Enable connections above to allow access.",
                       )}
                     </p>
                   )}
@@ -585,11 +656,11 @@ export function Agents({
                             const copy = scopeCopy.find((c) => c[0] === s);
                             return copy ? t(copy[1], copy[2]) : s;
                           })
-                          .join(", ")}
+                          .join(" · ")}
                       </p>
                       {!g.revoked && (
                         <button
-                          className="h-btn h-btn-0 h-btn-x"
+                          className="text-button danger"
                           disabled={busy}
                           onClick={() =>
                             change(() =>
@@ -610,33 +681,14 @@ export function Agents({
               </div>
               <p className="muted agent-footnote">
                 {t(
-                  "Revocar corta las consultas nuevas; lo ya recibido por un proveedor no se borra.",
-                  "Revoking stops new queries; what a provider already received is not erased.",
+                  "Self Hoard debe estar abierto. Revocar bloquea futuras consultas; no borra las copias recibidas por un proveedor. Las novedades se envían cuando la IA usa la herramienta; no hay envíos automáticos en segundo plano.",
+                  "Self Hoard must be running. Revocation blocks future queries; it does not erase copies received by a provider. Updates arrive when the AI calls the tool; there is no automatic background sending.",
                 )}
               </p>
-      {personal && knowledge && (
-        <label className="agent-knowledge">
-          {t("Búsqueda de recuerdos y contexto", "Memory and context search")}
-          <select className="h-sel" value={knowledge} disabled={busy} onChange={(event) => {
-            const value = event.target.value;
-            act(async () => {
-              await api("/settings", { "knowledge.backend": value }, "PATCH");
-              setKnowledge(value);
-            });
-          }}>
-            <option value="local">{t("Solo local", "Local only")}</option>
-            <option value="shadow">{t("Comparar con Mopple", "Compare with Mopple")}</option>
-            <option value="mopple">{t("Buscar con Mopple", "Search with Mopple")}</option>
-          </select>
-          <small>{t("La consulta se envía a Mopple.", "The query is sent to Mopple.")}</small>
-        </label>
-      )}
-      <FamilySources api={api} />
             </aside>
           </div>
         </>
       )}
     </div>
-    </Frame>
   );
 }

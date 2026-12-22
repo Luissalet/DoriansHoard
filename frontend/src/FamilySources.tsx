@@ -5,6 +5,7 @@ import { API, Source, useText } from "./shared";
 import { familyUri } from "./open-uri";
 import { openFamilyItem } from "./Family";
 import { SourceFamilyLinks } from "./SourceFamilyLinks";
+import "./family-sources.css";
 
 type Reference = {
   uri: string;
@@ -63,7 +64,7 @@ export function FileFamilyItem({ api, id, kind }: { api: API; id: string; kind: 
 
   return (
     <div className="family-source-actions">
-      <button type="button" className="h-btn" disabled={pending} onClick={fileOrOpen}>
+      <button type="button" className="secondary small" disabled={pending} onClick={fileOrOpen}>
         {pending ? t("En curso…", "Working…") : highlight
           ? destination ? t("Abrir subrayado en Links", "Open highlight in Links") : t("Subrayar en Links", "Highlight in Links")
           : destination ? t("Abrir documento en Kafka", "Open document in Kafka")
@@ -112,7 +113,7 @@ export function PublishSourceReference({ api, source }: { api: API; source: Sour
 
   return (
     <div className="family-source-actions">
-      <button type="button" className="h-btn" disabled={pending} onClick={() => setPublished(!state.published)}>
+      <button type="button" className="secondary small" disabled={pending} onClick={() => setPublished(!state.published)}>
         {state.published ? t("Retirar referencia de la memoria", "Withdraw reference from memory")
           : t("Publicar referencia en la memoria", "Publish reference to memory")}
       </button>
@@ -181,7 +182,7 @@ function ReviewDeadline({ api, source, people = false }: { api: API; source: Sou
       }}>
         <label>
           {people ? t("Fecha del recordatorio", "Reminder date") : t("Fecha de revisión", "Review date")}
-          <input className="h-campo" type="date" value={day} disabled={saving} onChange={(event) => {
+          <input type="date" value={day} disabled={saving} onChange={(event) => {
             setDay(event.target.value);
             if (people) setResult(undefined);
           }} required />
@@ -189,13 +190,13 @@ function ReviewDeadline({ api, source, people = false }: { api: API; source: Sou
         {people && (
           <label>
             {t("Texto del recordatorio", "Reminder text")}
-            <input className="h-campo" value={note} disabled={saving} maxLength={1998 - familyUri("source", source.id).length} onChange={(event) => {
+            <input value={note} disabled={saving} maxLength={1998 - familyUri("source", source.id).length} onChange={(event) => {
               setNote(event.target.value);
               setResult(undefined);
             }} required />
           </label>
         )}
-        <button type="submit" className="h-btn"
+        <button type="submit" className="secondary"
           disabled={saving || !day || (people && (!note.trim() || Boolean(resultUri)))}>
           {saving ? t("Guardando…", "Saving…") : people
             ? t("Guardar recordatorio", "Save reminder")
@@ -206,7 +207,7 @@ function ReviewDeadline({ api, source, people = false }: { api: API; source: Sou
         <div className="family-source-actions">
           <span role="status">{people ? t("Recordatorio guardado.", "Reminder saved.")
             : t("Plazo guardado.", "Deadline saved.")}</span>
-          <button type="button" className="h-btn h-btn-0" disabled={opening} onClick={() => openFollowUp(resultUri)}>
+          <button type="button" className="text-button" disabled={opening} onClick={() => openFollowUp(resultUri)}>
             {opening ? t("Abriendo…", "Opening…") : people
               ? t("Abrir recordatorio en People", "Open reminder in People")
               : t("Abrir plazo en Kafka", "Open deadline in Kafka")}
@@ -264,7 +265,7 @@ export function RelatedSources({ api, sourceId }: { api: API; sourceId: string }
       {opened && <SourceFamilyLinks api={api} sourceId={sourceId} />}
       {message && <p role="status">{message}</p>}
       {results?.error && (
-        <button type="button" className="h-btn" onClick={load}>{t("Reintentar", "Retry")}</button>
+        <button type="button" className="secondary small" onClick={load}>{t("Reintentar", "Retry")}</button>
       )}
       <SourceResults api={api} results={results} />
     </details>
@@ -341,17 +342,17 @@ export function FamilySources({ api, onImported }: {
       }}>
         <label>
           {t("Palabras o dirección de familia", "Words or family address")}
-          <input className="h-campo" value={query} onChange={(event) => {
+          <input value={query} onChange={(event) => {
             setQuery(event.target.value);
             setImportError("");
           }} />
         </label>
-        <button type="submit" className="h-btn h-btn-1" disabled={searching || Boolean(importing) || !query.trim()}>
+        <button type="submit" className="primary" disabled={searching || Boolean(importing) || !query.trim()}>
           <Search size={16} />
           {results?.error && results.error !== "demo" ? t("Reintentar", "Retry") : t("Buscar", "Search")}
         </button>
         {onImported && /^hoard:\/\//i.test(query.trim()) && (
-          <button type="button" className="h-btn" disabled={searching || Boolean(importing)}
+          <button type="button" className="secondary" disabled={searching || Boolean(importing)}
             onClick={() => importOriginal(query.trim())}>
             {importing === query.trim() ? t("Importando el original…", "Importing original…") : t("Importar original", "Import original")}
           </button>
@@ -425,20 +426,20 @@ function FamilySource({ api, item, onImport, importing }: { api: API; item: Refe
       {item.snippet && <p>{item.snippet}</p>}
       <div className="family-source-actions">
         {onImport && originalUri && (
-          <button type="button" className="h-btn" disabled={pending || Boolean(importing)}
+          <button type="button" className="secondary small" disabled={pending || Boolean(importing)}
             onClick={() => onImport(originalUri)}>
             {importing === originalUri ? t("Importando el original…", "Importing original…") : t("Importar original", "Import original")}
           </button>
         )}
-        <button type="button" className="h-btn" onClick={open} disabled={pending}>
+        <button type="button" className="secondary small" onClick={open} disabled={pending}>
           <ExternalLink size={15} />{t("Abrir original", "Open original")}
         </button>
         {sourceId ? (
-          <a className="h-btn h-btn-0" href={`#/source/${encodeURIComponent(sourceId)}`}>
+          <a className="text-button" href={`#/source/${encodeURIComponent(sourceId)}`}>
             {t("Abrir fuente guardada", "Open saved source")}
           </a>
         ) : (
-          <button type="button" className="h-btn" onClick={save} disabled={pending}>
+          <button type="button" className="secondary small" onClick={save} disabled={pending}>
             {t("Guardar en el archivo", "Save to archive")}
           </button>
         )}
