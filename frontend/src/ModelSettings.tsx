@@ -97,7 +97,7 @@ export function ModelSettings({
               {p.local ? t("Local", "Local") : t("Externo", "External")}
             </p>
             <small>
-              {p.base_url} · {p.calls_per_day} {t("llamadas/día", "calls/day")}
+              {p.base_url}, {p.calls_per_day} {t("llamadas/día", "calls/day")}
             </small>
           </div>
           <button

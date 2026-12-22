@@ -404,7 +404,7 @@ function CaseSummary({ value }: { value: Case }) {
             <span>
               {Object.entries(option.features)
                 .map(([key, rating]) => `${key}: ${rating}/5`)
-                .join(" · ") || t("Sin criterios", "No criteria")}
+                .join(", ") || t("Sin criterios", "No criteria")}
             </span>
           </li>
         ))}
@@ -663,7 +663,7 @@ export function Decisions({ api, busy, act, target, clearTarget }: Props) {
           disabled={busy}
           onClick={() => { clearTarget(); setSection("trials"); }}
         >
-          {t("Pruebas ciegas", "Blind trials")} · {data.trials.length}
+          {t("Pruebas ciegas", "Blind trials")}: {data.trials.length}
         </button>
       </nav>
       {notice && (
@@ -1019,7 +1019,7 @@ export function Decisions({ api, busy, act, target, clearTarget }: Props) {
           {trialId && !trial && (
             <p role="status">
               {t(
-                "La prueba ya no está disponible: se retiró su modelo o se borraron sus datos.",
+                "La prueba ya no está disponible: se retiró su modelo o se eliminaron sus datos.",
                 "This trial is no longer available: its model was withdrawn or its data was deleted.",
               )}
             </p>
@@ -1241,7 +1241,7 @@ export function Decisions({ api, busy, act, target, clearTarget }: Props) {
                 <span>
                   <strong>{current.case.situation}</strong>
                   <small>
-                    {current.case.domain} · {current.created_at}
+                    {current.case.domain}, {current.created_at}
                   </small>
                 </span>
                 <span>

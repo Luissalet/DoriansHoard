@@ -342,7 +342,7 @@ function ManualLab({
                   >
                     {o.label[lang]}
                     {o.minutes > trial.minutes &&
-                      " · " + t("Sin tiempo", "Not enough time")}
+                      ", " + t("Sin tiempo", "Not enough time")}
                   </button>
                 ))}
                 <button
@@ -544,7 +544,7 @@ function ManualLab({
             <span>
               {h.scenario.title[lang]}
               <small>
-                {new Date(h.created_at).toLocaleString(lang)} · {h.minutes} min
+                {new Date(h.created_at).toLocaleString(lang)}, {h.minutes} min
               </small>
             </span>
             <span>
@@ -596,7 +596,7 @@ function ManualLab({
                 onClick={() => setClearing(true)}
               >
                 <Trash2 size={15} />
-                {t("Borrar registros", "Delete records")}
+                {t("Eliminar registros", "Delete records")}
               </button>
             )}
           </div>

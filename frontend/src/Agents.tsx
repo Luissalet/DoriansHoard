@@ -418,7 +418,7 @@ export function Agents({
                         <div className="inline-confirm">
                           <p>
                             {t(
-                              "Se borrará esta aportación del equipo. Las copias que otra IA ya haya recibido no se pueden retirar desde aquí.",
+                              "Se eliminará esta aportación del equipo. Las copias que otra IA ya haya recibido no se pueden retirar desde aquí.",
                               "This report will be deleted from this device. Copies already received by another AI cannot be withdrawn here.",
                             )}
                           </p>
@@ -656,7 +656,7 @@ export function Agents({
                             const copy = scopeCopy.find((c) => c[0] === s);
                             return copy ? t(copy[1], copy[2]) : s;
                           })
-                          .join(" · ")}
+                          .join(", ")}
                       </p>
                       {!g.revoked && (
                         <button
@@ -681,7 +681,7 @@ export function Agents({
               </div>
               <p className="muted agent-footnote">
                 {t(
-                  "Self Hoard debe estar abierto. Revocar bloquea futuras consultas; no borra las copias recibidas por un proveedor. Las novedades se envían cuando la IA usa la herramienta; no hay envíos automáticos en segundo plano.",
+                  "Self Hoard debe estar abierto. Revocar bloquea futuras consultas; no elimina las copias recibidas por un proveedor. Las novedades se envían cuando la IA usa la herramienta; no hay envíos automáticos en segundo plano.",
                   "Self Hoard must be running. Revocation blocks future queries; it does not erase copies received by a provider. Updates arrive when the AI calls the tool; there is no automatic background sending.",
                 )}
               </p>

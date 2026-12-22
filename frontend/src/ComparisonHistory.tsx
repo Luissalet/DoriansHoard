@@ -21,7 +21,7 @@ type Delivery = {
 
 const states: Record<DeliveryStatus, [string, string]> = {
   pending: ["Pendiente", "Pending"],
-  failed: ["Fallida", "Failed"],
+  failed: ["Ha fallado", "Failed"],
   done: ["Completada", "Completed"],
 };
 const priority: Record<DeliveryStatus, number> = { pending: 0, failed: 1, done: 2 };
@@ -75,7 +75,7 @@ export function ComparisonHistory({ api, filters, changeFilters, openReceipt, fo
       ...row, receipt, destination: receipt.details?.comparison?.file ?? receipt.result,
       case_counts: receipt.case_counts,
     } : row));
-    setNotice(t("Estado actualizado", "Status updated") + " · " + item.card_title + " · " + t(...states[receipt.status]));
+    setNotice(t("Estado actualizado", "Status updated") + " · " + item.card_title + ", " + t(...states[receipt.status]));
   }
 
   return (
@@ -163,7 +163,7 @@ function ComparisonHistoryRow({ api, item, update, openReceipt, saveName }: {
     <li id={"comparison-list-" + item.id} tabIndex={-1}>
       <h3>{item.evaluation_name || item.card_title}</h3>
       {item.evaluation_name && <p className="muted">{item.card_title}</p>}
-      <p>{item.title} · {t(...states[receipt.status])}</p>
+      <p>{item.title}, {t(...states[receipt.status])}</p>
       {item.case_counts && (
         <p>{t("Casos con incidencias", "Cases with issues")} {item.case_counts.issues} {t("de", "of")} {item.case_counts.cases}</p>
       )}
@@ -183,7 +183,7 @@ function ComparisonHistoryRow({ api, item, update, openReceipt, saveName }: {
         {item.matchingCases.map((caseKey) => (
           <a className="text-button" key={caseKey} href={comparisonHref(item.id, caseKey)}
             onClick={(event) => followReceipt(event, { caseKey })}>
-            {t("Abrir caso", "Open case")} · {caseKey}
+            {t("Abrir caso", "Open case")}: {caseKey}
           </a>
         ))}
       </div>}
@@ -196,13 +196,13 @@ function ComparisonHistoryRow({ api, item, update, openReceipt, saveName }: {
       {item.operation === "evaluate_procedure_pair" &&
         <EvaluationNameEditor api={api} item={item} saved={saveName} />}
       {!!item.archived_contrasts?.length && <details>
-        <summary>{t("Contrastes archivados", "Archived comparisons")} · {item.archived_contrasts.length}</summary>
+        <summary>{t("Contrastes archivados", "Archived comparisons")}: {item.archived_contrasts.length}</summary>
         {item.archived_contrasts.map(({ previous_request_id, archive_uri, previous_name }, index, contrasts) => (
           <div className="family-source-actions" key={previous_request_id}>
             <a className="text-button" href={comparisonHref(item.id, undefined, previous_request_id)}
               onClick={(event) => followReceipt(event, { previousRequestId: previous_request_id })}>
               {t("Abrir contraste", "Open comparison")}
-              {previous_name ? " · " + previous_name : contrasts.length > 1 && " " + (index + 1)}
+              {previous_name ? ", " + previous_name : contrasts.length > 1 && " " + (index + 1)}
             </a>
             <OpenComparisonRef api={api} destination={{ uri: archive_uri }}
               label={t("Abrir informe en Kafka", "Open report in Kafka")} />

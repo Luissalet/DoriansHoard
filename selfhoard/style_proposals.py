@@ -13,7 +13,7 @@ STOP = frozenset('a al con de del el en la las lo los o para por que se un una y
 FILLERS = frozenset(('a ver', 'bueno', 'en fin', 'o sea', 'pues', 'vaya', 'i mean', 'well', 'you know'))
 CONNECTORS = frozenset(('además', 'al final', 'así que', 'en cambio', 'entonces', 'por tanto', 'sin embargo',
                         'also', 'however', 'in contrast', 'so', 'therefore'))
-HUMOR = frozenset(('de broma', 'es broma', 'just kidding', 'sólo bromeo', 'solo bromeo', 'it was a joke'))
+HUMOR = frozenset(('de broma', 'es broma', 'just kidding', 'solo bromeo', 'solo bromeo', 'it was a joke'))
 REGISTER = {
     'casual': frozenset(('anda', 'genial', 'oye', 'qué tal', 'hey', 'cool')),
     'formal': frozenset(('agradezco', 'atentamente', 'por favor', 'thank you', 'kind regards', 'please')),

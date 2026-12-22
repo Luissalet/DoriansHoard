@@ -194,7 +194,7 @@ test("checks and retries comparison deliveries from the overview and opens their
   const second = overview.getByRole("listitem").filter({ hasText: retryable.card_title });
   await first.getByRole("button", { name: "Consultar resultado" }).click();
   await expect(first).toContainText("Completada");
-  await expect(second).toContainText("Fallida");
+  await expect(second).toContainText("Ha fallado");
   await first.getByRole("button", { name: "Abrir juicio de estilo" }).click();
   await expect.poll(() => opened).toEqual([{ uri: result.uri, locator: result.locator, start: true }]);
   await second.getByRole("button", { name: "Reintentar envío" }).click();

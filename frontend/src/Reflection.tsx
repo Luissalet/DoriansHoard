@@ -351,8 +351,8 @@ export function Reflection({
                     </h2>
                     <p>
                       {t(
-                        "Representación conversacional · respuestas generadas",
-                        "Conversational representation · generated answers",
+                        "Representación conversacional, respuestas generadas",
+                        "Conversational representation, generated answers",
                       )}
                     </p>
                   </div>
@@ -451,7 +451,7 @@ export function Reflection({
                               <div>{turn.usage.provider || t("Proveedor desconocido", "Unknown provider")}{turn.usage.model ? ` · ${turn.usage.model}` : ""}</div>
                               <div>
                                 {t("Tokens de entrada", "Input tokens")}: {turn.usage.input_tokens ?? "—"}
-                                {" · "}{t("salida", "output")}: {turn.usage.output_tokens ?? "—"}
+                                {", "}{t("salida", "output")}: {turn.usage.output_tokens ?? "—"}
                               </div>
                               {typeof turn.usage.estimated_max_cost === "number" && (
                                 <div>{t("Techo estimado, no factura", "Estimated ceiling, not a bill")}: ${turn.usage.estimated_max_cost.toFixed(4)}</div>
@@ -581,7 +581,7 @@ export function Reflection({
                               [
                                 "analysis",
                                 "Cómo lo analizaría",
-                                "How they might analyze it",
+                                "How they might analyse it",
                               ],
                               ["anecdote", "Anécdotas", "Anecdotes"],
                               ["advice", "Consejo", "Advice"],
@@ -890,7 +890,7 @@ function Portrait({
     [
       "thinking_style",
       "Cómo analiza, elige y cambia de opinión",
-      "How they analyze, choose and change their mind",
+      "How they analyse, choose and change their mind",
       2000,
     ],
     ["values", "Lo que le importa", "What matters to them", 2000],
@@ -1553,7 +1553,7 @@ function Memories({
                 {t("Audiencia", "Audience")}: {t(...audienceLabels[c.style_proposal.audience])} ·{" "}
                 {t("Fuentes", "Sources")}: {c.style_proposal.source_count} ·{" "}
                 {t("Confianza", "Confidence")}: {t(...confidenceLabels[c.style_proposal.confidence])}
-                {c.expression?.feature === "rhythm" && <> · {t(...(rhythmLabels[c.style_proposal.signal] ?? styleLabels.rhythm))}</>}
+                {c.expression?.feature === "rhythm" && <>, {t(...(rhythmLabels[c.style_proposal.signal] ?? styleLabels.rhythm))}</>}
               </p>
             )}
             {c.expression && (

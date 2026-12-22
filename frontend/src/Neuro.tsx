@@ -139,8 +139,8 @@ export function Neuro() {
           </svg>
           <span>
             {t(
-              "Esquema ilustrativo · No son datos neuronales",
-              "Illustrative schematic · Not neuronal data",
+              "Esquema ilustrativo: no son datos neuronales",
+              "Illustrative schematic: not neuronal data",
             )}
           </span>
         </div>

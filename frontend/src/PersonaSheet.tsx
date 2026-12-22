@@ -183,7 +183,7 @@ function SourceEditor({
         {t("Añadir tramo marcado", "Add selected excerpt")}
       </button>
       <p className="muted" aria-live="polite">
-        {t("Tramos marcados", "Selected excerpts")} · {spans.length} / 50
+        {t("Tramos marcados", "Selected excerpts")}: {spans.length} / 50
       </p>
       {spans.length > 0 && (
         <ol className="persona-excerpts">
@@ -258,13 +258,13 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
         <li key={trait.id} className="persona-trait">
           <div>
             <h3>{trait.kind === "verbal_style"
-              ? t("Estilo verbal", "Verbal style") + " · " + label(t, styleFeatures[trait.feature])
+              ? t("Estilo verbal", "Verbal style") + ", " + label(t, styleFeatures[trait.feature])
               : label(t, kinds[trait.kind])}</h3>
             {trait.kind === "verbal_style" ? (
               <>
                 <p className="persona-meta">
-                  {t("Contexto", "Context")} · {label(t, contexts[trait.context])}
-                  {" / "}{t("Frecuencia", "Frequency")} · {label(t, frequencies[trait.frequency])}
+                  {t("Contexto", "Context")}: {label(t, contexts[trait.context])}
+                  {" / "}{t("Frecuencia", "Frequency")}: {label(t, frequencies[trait.frequency])}
                 </p>
                 {trait.examples.map((example, index) => (
                   <blockquote key={example.source_id + "-" + index}>
@@ -275,7 +275,7 @@ function SheetTraits({ traits, titles }: { traits: Trait[]; titles: Map<string, 
               </>
             ) : <p className="persona-exact">{trait.text}</p>}
             <p className="persona-meta">
-              {t("Confianza", "Confidence")} · {trait.confidence === "high" ? t("Alta", "High") : t("Moderada", "Moderate")}
+              {t("Confianza", "Confidence")}: {trait.confidence === "high" ? t("Alta", "High") : t("Moderada", "Moderate")}
             </p>
           </div>
           <div className="persona-evidence">

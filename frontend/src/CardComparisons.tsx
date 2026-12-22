@@ -718,7 +718,7 @@ function ComparisonResult({ api, path, operation, receipt, deliveryId, targetCas
       ) : (
         <>
           <OpenComparisonRef api={api} destination={destination} label={openLabel} />
-          <p className="muted">{t("Revisión", "Revision")} · {destination.revision}
+          <p className="muted">{t("Revisión", "Revision")}: {destination.revision}
             {destination.locator && ` · ${destination.locator}`}
           </p>
         </>
@@ -810,10 +810,10 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
       {evaluation && (
         <p>
           <strong>{t("A cumple", "A passes")} {evaluation.left_passes} {t("de", "of")} {cases.length}</strong>
-          {" · "}
+          {", "}
           <strong>{t("B cumple", "B passes")} {evaluation.right_passes} {t("de", "of")} {cases.length}</strong>
           {evaluation.unreported > 0 && (
-            <span> · {t("Casos sin resultado", "Cases missing an outcome")} {evaluation.unreported}</span>
+            <span>, {t("Casos sin resultado", "Cases missing an outcome")} {evaluation.unreported}</span>
           )}
         </p>
       )}
@@ -871,7 +871,7 @@ function EvaluationResults({ api, evaluation, cases, deliveryId, targetCaseKey, 
 function JudgmentSummary({ chosen, reason }: Judgment) {
   const t = useText();
   const choices = { left: t("Respuesta A", "Reply A"), right: t("Respuesta B", "Reply B"), tie: t("Empate", "Tie") };
-  return <p className="comparison-judgment"><strong>{choices[chosen]}</strong>{reason && <> · {reason}</>}</p>;
+  return <p className="comparison-judgment"><strong>{choices[chosen]}</strong>{reason && <>, {reason}</>}</p>;
 }
 
 function StyleContrast({ api, path }: { api: API; path: string }) {
@@ -1022,7 +1022,7 @@ function ReplyPicker({ label, replies, selected, excluded, choose, pickerRef }: 
           <option value="">{t("Elige una respuesta", "Choose a reply")}</option>
           {replies.map((reply) => (
             <option key={reply.id} value={reply.id} disabled={reply.id === excluded}>
-              {reply.question.slice(0, 70)} · {reply.text.slice(0, 50)}
+              {reply.question.slice(0, 70)}, {reply.text.slice(0, 50)}
             </option>
           ))}
         </select>

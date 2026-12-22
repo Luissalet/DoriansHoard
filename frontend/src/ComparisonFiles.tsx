@@ -60,7 +60,7 @@ export function ComparisonFiles({ api, project, value, choose }: {
 
   return (
     <div className="comparison-file-picker">
-      {picked?.uri === value && <p role="status">{t("Archivo de Atlas", "Atlas file")} · {picked.title}</p>}
+      {picked?.uri === value && <p role="status">{t("Archivo de Atlas", "Atlas file")}: {picked.title}</p>}
       <details ref={picker}>
         <summary>{t("Buscar archivo en Atlas", "Find a file in Atlas")}</summary>
         <div className="family-source-search">

@@ -55,7 +55,7 @@ export function EvaluationFilePreview({ api, path, caseKey, files }: {
           {t("Reintentar", "Retry")}
         </button>
       </div>}
-      {preview && <p className="muted">{labels[active]} · {t("Revisión", "Revision")} <code>{preview.ref.revision}</code></p>}
+      {preview && <p className="muted">{labels[active]}, {t("Revisión", "Revision")} <code>{preview.ref.revision}</code></p>}
       {preview?.state === "unavailable" &&
         <p>{t("No hay vista previa para la revisión guardada.", "There is no preview for the saved revision.")}</p>}
       {preview?.state === "ready" && (

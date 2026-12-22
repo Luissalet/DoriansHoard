@@ -363,7 +363,7 @@ function Workspace({
   return (
     <div className="app-shell">
       <a className="skip" href="#main">
-        {t("Ir al contenido", "Skip to content")}
+        {t("Saltar al contenido", "Skip to content")}
       </a>
       <aside className="sidebar">
         <a
@@ -901,7 +901,7 @@ function Workspace({
                               <div>
                                 <h3>{s.title}</h3>
                                 <p>
-                                  {t(...kindLabels[s.kind])} · {s.author}
+                                  {t(...kindLabels[s.kind])}, {s.author}
                                 </p>
                               </div>
                               <ChevronRight size={17} />
@@ -1092,13 +1092,13 @@ function Workspace({
                       <div>
                         <h2>
                           {t(
-                            "Borrado con sus derivados",
+                            "Eliminado con sus derivados",
                             "Delete with its derivatives",
                           )}
                         </h2>
                         <p>
                           {t(
-                            "Abre una fuente para ver qué afirmaciones y derivados se eliminarían. El borrado también retira sus registros de revisión. Las copias que hayas descargado deben borrarse por separado.",
+                            "Abre una fuente para ver qué afirmaciones y derivados se eliminarían. El borrado también retira sus registros de revisión. Las copias que hayas descargado deben eliminarse por separado.",
                             "Open a source to see which claims and derivatives would be removed. Deletion also removes their review records. Downloaded copies must be deleted separately.",
                           )}
                         </p>
@@ -1119,7 +1119,7 @@ function Workspace({
         </main>
         <footer>
           <span>
-            Self Hoard · {t("Primera versión local", "First local release")}
+            Self Hoard: {t("Primera versión local", "First local release")}
           </span>
         </footer>
       </div>
@@ -1182,7 +1182,7 @@ function ClaimDetail({
         <dd><a href={`#/source/${encodeURIComponent(source.id)}`}>{source.title}</a></dd>
         <dt>{t("Atribución", "Attribution")}</dt>
         <dd>
-          {source.author} · {t(...kindLabels[claim.kind])}
+          {source.author}, {t(...kindLabels[claim.kind])}
         </dd>
         <dt>{t("Se refiere a", "Subject")}</dt>
         <dd>
@@ -1510,7 +1510,7 @@ function SourceDetail({
         </a>
       )}
       <p className="muted">
-        {source.author} · {t(...kindLabels[source.kind])}
+        {source.author}, {t(...kindLabels[source.kind])}
       </p>
       {["attributed", "assistant"].includes(source.kind) && (
         <PublishSourceReference key={source.id} source={source} api={api} />
