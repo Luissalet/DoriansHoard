@@ -105,7 +105,7 @@ def test_session_identifies_the_app_and_links_use_the_existing_owner_session(tmp
         assert client.post('/api/family/open', json=params, headers={'X-Hoard-Request': '1'}).json()['opened']
     assert calls == [
         (uri, 'page:2', {'timeout_s': 3.0, 'full': True}),
-        (uri, 'page:2', {'start': False, 'mode': 'window', 'timeout_s': 3.0}),
+        (uri, 'page:2', {'start': False, 'mode': 'window', 'timeout_s': 3.0, 'title': None, 'origin': {}}),
     ]
 
 
