@@ -1057,7 +1057,7 @@ function Memories({
     setAdding(true);
     setPrompt(null);
   };
-  // The list on the left, one card on the right. The others stay mounted: what was typed in them is kept.
+  // The list on the left, one card on the right. Those already opened stay mounted: what was typed in them is kept.
   const [picked, setPicked] = useState<string>();
   useEffect(() => {
     if (targetCardId) setPicked(targetCardId);
@@ -1074,6 +1074,9 @@ function Memories({
     setPicked(added.id);
   }, [cards]);
   const current = visibleCards.find((card) => card.id === (targetCardId ?? picked))?.id ?? visibleCards[0]?.id;
+  // Only the cards that were opened: an archive can hold hundreds.
+  const opened = useRef(new Set<string>());
+  if (current) opened.current.add(current);
   const cardTitle = (card: Card) => card.style_proposal && card.expression
     ? t(...(styleLabels[card.expression.feature] ?? styleLabels.vocabulary)) : card.title;
   const guide = () => void act(async () => {
@@ -1106,7 +1109,7 @@ function Memories({
           </button>
         </>
       }
-      detail={visibleCards.length > 0 && <>{visibleCards.map((c) => (
+      detail={visibleCards.length > 0 && <>{visibleCards.filter((c) => opened.current.has(c.id)).map((c) => (
           <article className="reflection-memory" hidden={c.id !== current} key={c.id} id={"reflection-card-" + c.id} tabIndex={-1}>
             <div className="d-detail-bar return-to-claim">
               <button type="button" className="h-btn h-btn-0" onClick={() => {

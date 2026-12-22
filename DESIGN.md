@@ -23,4 +23,4 @@ Colours, type, spacing and components come from the family theme, `frontend/src/
 - A state always carries its name; the colour only accompanies it.
 - No text explains the page. A short line stays where an action has a consequence that is not visible.
 - Original words are shown on paper (`source-original`) and are never translated.
-- Hidden cards stay mounted, so what was typed in one survives looking at another.
+- Cards already opened stay mounted, so what was typed in one survives looking at another.

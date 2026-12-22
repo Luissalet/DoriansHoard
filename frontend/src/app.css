@@ -55,7 +55,7 @@
 .h-seg > button { white-space: nowrap; }
 
 /* Lists: one row, one thing */
-.d-row { display: grid; align-items: center; gap: 0 12px; width: 100%; min-height: 32px; padding: 5px 12px; border: 0; border-bottom: 1px solid var(--hoard-linea-suave); background: none; color: var(--hoard-tinta-2); text-align: left; cursor: pointer; }
+.d-row { display: grid; align-items: center; gap: 0 12px; width: 100%; min-height: 32px; padding: 5px 12px; border: 0; border-bottom: 1px solid var(--hoard-linea-suave); background: none; color: var(--hoard-tinta-2); text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-height: auto 32px; }
 .d-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .d-row > b { font-weight: 500; color: var(--hoard-tinta); }
 .d-row:hover { background: var(--hoard-pasar); }
