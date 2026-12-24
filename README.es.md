@@ -71,7 +71,7 @@ npm --prefix frontend run build
 .venv/bin/python -m selfhoard   # http://127.0.0.1:8741
 ```
 
-Abre **http://127.0.0.1:8741** y elige English o Español en la barra. El lateral agrupa las secciones y **Ctrl K** busca en el archivo y lleva a cualquiera de ellas. **Explorar una demo** abre un archivo separado con datos de ejemplo y **Volver a mis datos** te devuelve al tuyo. Ambos espacios comparten la configuración de modelos. **Detener Self Hoard.cmd** detiene el servidor que inició el lanzador.
+Abre **http://127.0.0.1:8741** y elige English o Español en la barra. El lateral lleva a las secciones. **Explorar una demo** abre un archivo separado con datos de ejemplo y **Volver a mis datos** te devuelve al tuyo. Ambos espacios comparten la configuración de modelos. **Detener Self Hoard.cmd** detiene el servidor que inició el lanzador.
 
 Prepara y autoriza el retrato en **El reflejo → Retrato** y revisa las fichas de recuerdos y expresión antes de conversar. En **El reflejo → Recuerdos y expresión**, **Guiarme con una pregunta** propone una pregunta de un repertorio bilingüe según las fichas revisadas y las preguntas recientes. Guarda la respuesta como ficha para revisarla o elige otra pregunta.
 
